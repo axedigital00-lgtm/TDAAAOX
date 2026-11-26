@@ -15,7 +15,7 @@ type Element = {
   id: string; statutConfirmation: string; tentatives: number; rappelA: string | null; note: string | null; quartier: string | null; repere: string | null;
   latitude: number | null; longitude: number | null; scoreRisque: number | null; facteursRisque: { code: string; points: number; libelle: string }[] | null; champs: { libelle: string; valeur: string }[] | null; source: Record<string, string>; createdAt: string; aTraiter: boolean;
   commande: { id: string; numero: string; clientNom: string; clientTelephone: string; montantTotal: number; devise: string; ville: string; adresse: string; statut: string; livraisonStatut: string; produits: string };
-  lienAppel: string | null; lienWhatsApp: string | null; appels: Appel[];
+  lienAppel: string | null; lienWhatsApp: string | null; appels: Appel[]; aMoi: boolean; script: string | null;
 };
 type Stats = { total: number; parStatut: Record<string, number>; tauxConfirmation: number | null; tauxLivraison: number | null; appelsAujourdhui: number; agents: { nom: string; appels: number; confirmees: number; aujourdhui: number }[] };
 
@@ -35,9 +35,11 @@ function creneaux(): { label: string; date: Date }[] {
 export default function CentreConfirmationPage() {
   const t = useT();
   const [vue, setVue] = useState("a_traiter");
+  const [mes, setMes] = useState(false);
+  const [equipeActive, setEquipeActive] = useState(false);
   const [elements, setElements] = useState<Element[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
-  const charger = useCallback((v: string) => fetch(`/api/commande-express/confirmation?vue=${v}`).then((r) => (r.ok ? r.json() : null)).then((x) => { if (x) { setElements(x.elements); setStats(x.stats); } }), []);
+  const charger = useCallback((v: string) => fetch(`/api/commande-express/confirmation?vue=${v}${mes ? "&agent=moi" : ""}`).then((r) => (r.ok ? r.json() : null)).then((x) => { if (x) { setElements(x.elements); setStats(x.stats); setEquipeActive(x.equipeActive); } }), [mes]);
   useEffect(() => { setElements(null); charger(vue); }, [vue, charger]);
 
   return (
@@ -49,6 +51,12 @@ export default function CentreConfirmationPage() {
         <nav className="axd-tabs" aria-label={t("Filtre")}>
           {VUES.map((v) => <button key={v.id} type="button" className="axd-tab" aria-current={vue === v.id ? "page" : undefined} onClick={() => setVue(v.id)}>{t(v.label)}{v.id === "a_traiter" && vue === v.id && elements ? ` (${elements.length})` : ""}</button>)}
         </nav>
+        {equipeActive && (
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" className={`axd-btn axd-btn--sm${!mes ? " axd-btn--primary" : ""}`} onClick={() => setMes(false)}>{t("Toute l'équipe")}</button>
+            <button type="button" className={`axd-btn axd-btn--sm${mes ? " axd-btn--primary" : ""}`} onClick={() => setMes(true)}>{t("Mes appels")}</button>
+          </div>
+        )}
         {!elements ? <Card><p className="axd-muted" style={{ margin: 0 }}>{t("Chargement...")}</p></Card>
           : !elements.length ? (
             <Card>
@@ -183,6 +191,12 @@ function FicheAppel({ e, apres }: { e: Element; apres: () => void }) {
           </>
         )}
 
+        {e.script && (
+          <details open={e.aTraiter}>
+            <summary style={{ fontSize: 13, cursor: "pointer", fontWeight: 600 }}>{t("Script d'appel")}</summary>
+            <p style={{ whiteSpace: "pre-wrap", fontSize: 13.5, margin: "8px 0 0", padding: 10, borderRadius: 10, background: "var(--color-surface-secondary)" }}>{e.script}</p>
+          </details>
+        )}
         {e.appels.length > 0 && (
           <details>
             <summary className="axd-muted" style={{ fontSize: 13, cursor: "pointer" }}>{t("Historique des appels ({0})", e.appels.length)}</summary>

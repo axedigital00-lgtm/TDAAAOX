@@ -114,6 +114,7 @@ export const APPS: NavSection[] = [
       { label: "Statistiques", href: "/dashboard/commande-express/statistiques", moduleKey: "commandes" },
       { label: "Anti-fraude", href: "/dashboard/commande-express/anti-fraude", moduleKey: "commandes" },
       { label: "Intégrations", href: "/dashboard/commande-express/integrations", moduleKey: "commandes" },
+      { label: "Réglages", href: "/dashboard/commande-express/reglages", moduleKey: "commandes" },
     ],
   },
   {
@@ -198,6 +199,7 @@ export const ESPACES_MOBILE: (NavSection & { sub: NavLink[]; /** Libellé de l'o
       { label: "Statistiques", href: "/dashboard/commande-express/statistiques", moduleKey: "commandes" },
       { label: "Anti-fraude", href: "/dashboard/commande-express/anti-fraude", moduleKey: "commandes" },
       { label: "Intégrations", href: "/dashboard/commande-express/integrations", moduleKey: "commandes" },
+      { label: "Réglages", href: "/dashboard/commande-express/reglages", moduleKey: "commandes" },
       { label: "Devis", href: "/dashboard/commandes/devis", moduleKey: "commandes" },
       { label: "Retours", href: "/dashboard/retours", moduleKey: "commandes", match: ["/dashboard/logistique/retours", "/dashboard/pos/retours"] },
       { label: "Clients", href: "/dashboard/clients", moduleKey: "clients" },

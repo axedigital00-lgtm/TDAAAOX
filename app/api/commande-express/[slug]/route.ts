@@ -17,14 +17,17 @@ import { normaliserTelephone } from "@/lib/devise-convert";
 import { empreinteIp, jetonValide } from "@/lib/commande-express/risque";
 import { controlerCommande, evaluerCommande } from "@/lib/commande-express/anti-fraude";
 import { compterOffres, jetonAjout } from "@/lib/commande-express/offres";
-import { lireFormulaire, lireReponses } from "@/lib/commande-express/formulaire";
+import { formulairePour, lireFormulaire, lireReponses } from "@/lib/commande-express/formulaire";
 import { marquerRecuperee } from "@/lib/commande-express/abandons";
 import { envoyerAchatCommande } from "@/lib/commande-express/pixels-serveur";
+import { attribuer } from "@/lib/commande-express/equipe";
+import { envoyerLigneSheets } from "@/lib/commande-express/sheets";
+import { codeDejaVerifie, codeRequis, envoyerCode, lireOtp, masquer, verifierCode } from "@/lib/commande-express/otp";
 
 const limite = rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "commande-express" });
 
 async function boutique(slug: string) {
-  return prisma.tenant.findUnique({ where: { slug }, select: { id: true, slug: true, statut: true, devise: true, pays: true, parametresLivraison: true, parametresPaiement: true } });
+  return prisma.tenant.findUnique({ where: { slug }, select: { id: true, slug: true, statut: true, devise: true, pays: true, nomBoutique: true, parametresLivraison: true, parametresPaiement: true } });
 }
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
@@ -54,14 +57,36 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   const telephone = normaliserTelephone(String(b.client?.telephone ?? ""), String(b.client?.pays ?? t.pays ?? ""));
   const ipHash = empreinteIp(getClientIp(req));
   // Champs personnalisés de l'éditeur : seuls ceux configurés, obligatoires vérifiés ici.
-  const cfg = await prisma.reglagesCommandeExpress.findUnique({ where: { tenantId: t.id }, select: { formulaire: true } });
-  const reponses = lireReponses(lireFormulaire(cfg?.formulaire), b.champs);
+  const cfg = await prisma.reglagesCommandeExpress.findUnique({ where: { tenantId: t.id }, select: { formulaire: true, otp: true } });
+  const formulaire = await formulairePour(t.id, typeof b.produitId === "string" ? b.produitId : null, cfg?.formulaire);
+  const reponses = lireReponses(lireFormulaire(formulaire.formulaire), b.champs);
   if (!reponses.ok) return NextResponse.json({ error: reponses.erreur }, { status: 400 });
   const dureeMs = typeof b.duree === "number" && Number.isFinite(b.duree) && b.duree >= 0 ? Math.min(Math.round(b.duree), 86_400_000) : null;
 
+  // Code de vérification WhatsApp (si le marchand l'a activé) : demandé avant toute création. Si WhatsApp
+  // ne peut pas l'envoyer, la commande passe sans code — jamais de commande perdue.
+  const otp = lireOtp(cfg?.otp);
+  let otpVerifie = false;
+  if (otp.actif && telephone) {
+    if (await codeDejaVerifie(t.id, b.cle)) otpVerifie = true;
+    else if (typeof b.otp === "string" && b.otp.trim()) {
+      const v = await verifierCode(t.id, b.cle, b.otp);
+      if (!v.ok) return NextResponse.json({ error: v.erreur, code: "otp" }, { status: 400 });
+      otpVerifie = true;
+    } else {
+      const items = Array.isArray(b.items) ? b.items.slice(0, 20) : [];
+      const prix = await prisma.produit.findMany({ where: { tenantId: t.id, id: { in: items.map((i: { produitId?: unknown }) => String(i?.produitId)) } }, select: { id: true, prix: true } });
+      const montant = items.reduce((n: number, i: { produitId?: unknown; quantite?: unknown }) => n + (prix.find((p) => p.id === String(i?.produitId))?.prix ?? 0) * (Number(i?.quantite) || 1), 0);
+      const score = otp.siRisque ? (await evaluerCommande({ tenantId: t.id, ficheId: "-", telephone, ipHash, nom: String(b.client?.nom ?? ""), dureeMs, jetonValide: jetonValide(b.jeton, t.id), quantite: 1 }).catch(() => null))?.score ?? 0 : 0;
+      if (codeRequis(otp, montant, score) && (await envoyerCode({ tenantId: t.id, cle: b.cle, telephone, boutique: t.nomBoutique })).envoye) {
+        return NextResponse.json({ requiresOtp: true, telephone: masquer(telephone) }, { status: 202 });
+      }
+    }
+  }
+
   // Verrou d'idempotence posé AVANT la création : deux envois simultanés ne passent jamais tous les deux.
   try {
-    await prisma.commandeExpress.create({ data: { tenantId: t.id, cleIdempotence: b.cle, produitId: typeof b.produitId === "string" ? b.produitId : null, source: lireSource(b.source) as Prisma.InputJsonValue, telephone, ipHash, dureeRemplissage: dureeMs,
+    await prisma.commandeExpress.create({ data: { tenantId: t.id, cleIdempotence: b.cle, produitId: typeof b.produitId === "string" ? b.produitId : null, source: lireSource(b.source) as Prisma.InputJsonValue, telephone, ipHash, dureeRemplissage: dureeMs, otpVerifie,
       ...(reponses.champs.length && { champs: reponses.champs as Prisma.InputJsonValue }), variante: b.variante === "B" ? "B" : b.variante === "A" ? "A" : null } });
   } catch (e) {
     if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
@@ -114,7 +139,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     },
   });
   await marquerRecuperee(t.id, b.cle, data.commandeId).catch(() => {});
+  // Tourniquet : la commande est attribuée au prochain agent de confirmation.
+  if (fiche) await attribuer(t.id, fiche.id).catch(() => null);
   // Conversion serveur (Meta, TikTok) après la réponse : l'acheteur n'attend pas.
-  if (fiche) after(() => envoyerAchatCommande(t.id, fiche.id, "creation", { ip: getClientIp(req), userAgent: req.headers.get("user-agent") }).catch(() => null));
+  // Après la réponse (l'acheteur n'attend pas) : conversion serveur et ligne dans la feuille Google.
+  if (fiche) after(async () => {
+    await envoyerAchatCommande(t.id, fiche.id, "creation", { ip: getClientIp(req), userAgent: req.headers.get("user-agent") }).catch(() => null);
+    await envoyerLigneSheets(t.id, fiche.id).catch(() => null);
+  });
   return NextResponse.json(reponse);
 }

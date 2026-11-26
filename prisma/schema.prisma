@@ -4954,8 +4954,40 @@ model ReglagesCommandeExpress {
   abTest        Json? // test A/B du texte du bouton : { actif, texteB, debut }
   relances      Json? // abandons : { actif, etapes: [minutes], message }
   pixelsServeur Json? // { metaToken, tiktokToken (chiffrés), metaTestCode, modePurchase: creation | confirmation }
+  equipe        Json? // confirmation : { tourniquet, agents: [userId], prochain } — attribution automatique des appels
+  scripts       Json? // scripts d'appel : { defaut, parProduit: { [produitId]: texte } }
+  reputationPartagee Boolean @default(false) // option : numéros signalés chez plusieurs marchands AXSO (comptes seulement)
+  otp           Json? // code de vérification WhatsApp : { actif, seuil (montant), siRisque (score) }
+  sheets        Json? // Google Sheets : { refreshToken (chiffré), spreadsheetId, url, compte, colonnes, erreur, dernierEnvoi }
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+// Formulaire Releasit propre à un produit (remplace le formulaire par défaut de la boutique sur sa fiche).
+model FormulaireProduitReleasit {
+  id         String   @id @default(cuid())
+  tenantId   String
+  produitId  String
+  formulaire Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([tenantId, produitId])
+}
+
+// Code de vérification envoyé sur WhatsApp avant une commande Releasit (code haché, 5 min, 5 essais).
+model OtpReleasit {
+  id        String    @id @default(cuid())
+  tenantId  String
+  cle       String    @unique // clé du formulaire
+  telephone String
+  codeHash  String
+  essais    Int       @default(0)
+  expireA   DateTime
+  verifieA  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([tenantId, telephone])
 }
 
 // Formulaire Releasit commencé puis abandonné : capturé dès que le téléphone est valide (consentement
@@ -5055,6 +5087,8 @@ model CommandeExpress {
   champs             Json? // réponses aux champs personnalisés du formulaire [{ libelle, valeur }]
   variante           String? // variante du test A/B vue par l'acheteur (A | B)
   pixels             Json? // envoi serveur des conversions : { meta: { ok, at }, tiktok: { ok, at } }
+  otpVerifie         Boolean @default(false)
+  sheetsLigne        Int? // ligne de la commande dans la feuille Google du marchand
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 

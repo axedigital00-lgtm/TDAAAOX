@@ -1,5 +1,15 @@
 # Releasit COD AXSO — journal des phases
 
+## Compléments (2026-11-26)
+
+- **Formulaire propre à un produit** et **CSS personnalisé** (nettoyé : ni balise, ni import, ni ressource externe, ni script).
+- **Équipe** (onglet Réglages) : attribution des commandes à tour de rôle, filtre « Mes appels », **scripts d'appel** par défaut et par produit.
+- **Réputation partagée** (option réciproque) : facteur de risque « signalé par d'autres boutiques AXSO », comptes seulement.
+- **Code WhatsApp** avant commande (toujours / au-dessus d'un montant / risque élevé), code haché, 5 min, 5 essais ; sans WhatsApp disponible, la commande passe. À brancher : `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE`.
+- **Google Sheets** : connexion Google (drive.file), feuille créée et mise en forme, une ligne par commande en temps réel, statut mis à jour, retour des statuts depuis la feuille (Apps Script signé par boutique), renvoi des 30 derniers jours. À brancher : `GOOGLE_SHEETS_CLIENT_ID`, `GOOGLE_SHEETS_CLIENT_SECRET`.
+- Logique d'appel partagée (`lib/commande-express/appel.ts`) entre le centre de confirmation et la feuille.
+- Migration `20261204090000_releasit_extensions` (ajouts seulement). Tests : `tests/commande-express-extensions.test.ts`.
+
 ## Phases 6 à 10 — Éditeur, abandons, conversions serveur, statistiques, durcissement (2026-11-26)
 
 - **Éditeur** (onglet Formulaire) : 6 modèles, animation du bouton (pulsation, secousse, halo), ordre des champs par glisser-déposer ou flèches, libellés, champs affichés / obligatoires, jusqu'à 6 champs personnalisés (texte, liste, case) vérifiés côté serveur et affichés dans le centre de confirmation, titre, sous-titre, bouton et message de succès, aperçu en direct sur téléphone.

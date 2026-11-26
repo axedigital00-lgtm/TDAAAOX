@@ -16,6 +16,8 @@ export type Indices = {
   historique: { livrees: number; refusees: number; fauxNumero: number; dernieres24h: number };
   /** Commandes venues de la même connexion dans les dernières 24 h. */
   memeIp24h: number;
+  /** Réputation partagée (option) : autres boutiques AXSO ayant signalé ce numéro. */
+  ailleurs?: number;
 };
 
 const NOM_SUSPECT = /^(test|essai|aaa+|xxx+|azer|qwer|asdf|abc|toto|null|undefined|client|fake)\b/i;
@@ -25,6 +27,7 @@ export function scoreRisque(i: Indices): { score: number; niveau: "faible" | "mo
   const f: Facteur[] = [];
   const nom = i.nom.trim();
   if (i.historique.fauxNumero > 0) f.push({ code: "faux_numero", points: 45, libelle: "Numéro déjà signalé comme faux dans votre boutique" });
+  if (i.ailleurs) f.push({ code: "signale_ailleurs", points: i.ailleurs >= 2 ? 35 : 20, libelle: i.ailleurs >= 2 ? "Numéro signalé par plusieurs autres boutiques AXSO" : "Numéro signalé par une autre boutique AXSO" });
   if (i.historique.refusees > 0) f.push({ code: "refus_livraison", points: Math.min(40, 25 + 10 * (i.historique.refusees - 1)), libelle: "Commande déjà refusée ou annulée à la livraison" });
   if (!i.telephoneValide) f.push({ code: "telephone_invalide", points: 25, libelle: "Numéro de téléphone au format inhabituel" });
   if (i.dureeMs !== null && i.dureeMs < 4000) f.push({ code: "remplissage_rapide", points: 30, libelle: "Formulaire rempli en moins de 4 secondes (robot probable)" });

@@ -8,6 +8,7 @@ import { Page, PageHeader, Card, Badge, Button, Banner } from "@/components/dash
 import { OngletsCommandeExpress } from "@/components/dashboard/commande-express/OngletsApp";
 import { useT } from "@/components/I18nProvider";
 
+type Sheets = { disponible: boolean; connecte: boolean; url: string | null; compte: string | null; erreur: string | null; dernierEnvoi: string | null; script: string | null };
 type Etat = { metaPixels: string[]; tiktokPixels: string[]; metaConfigure: boolean; tiktokConfigure: boolean; metaTestCode: string; modePurchase: "creation" | "confirmation" };
 
 export default function IntegrationsPage() {
@@ -15,6 +16,14 @@ export default function IntegrationsPage() {
   const [e, setE] = useState<Etat | null>(null);
   const [meta, setMeta] = useState(""), [tiktok, setTiktok] = useState(""), [code, setCode] = useState("");
   const [envoi, setEnvoi] = useState(false);
+  const [sheets, setSheets] = useState<Sheets | null>(null);
+  const chargerSheets = useCallback(() => fetch("/api/commande-express/sheets").then((r) => (r.ok ? r.json() : null)).then((x) => x && setSheets(x)), []);
+  useEffect(() => {
+    chargerSheets();
+    const retour = new URLSearchParams(window.location.search).get("sheets");
+    const messages: Record<string, [boolean, string]> = { ok: [true, "Google Sheets connecté : la feuille « Commandes Releasit » est créée"], refuse: [false, "Connexion Google annulée"], expire: [false, "La connexion a expiré : recommencez"], erreur: [false, "Google a refusé la connexion : réessayez"], indisponible: [false, "Google Sheets n'est pas encore activé sur AXSO"] };
+    if (retour && messages[retour]) { const [ok, m] = messages[retour]; (ok ? toast.success : toast.error)(t(m)); window.history.replaceState(null, "", window.location.pathname); }
+  }, [chargerSheets, t]);
   const charger = useCallback(() => fetch("/api/commande-express/integrations").then((r) => (r.ok ? r.json() : null)).then((x) => { if (x) { setE(x); setCode(x.metaTestCode); } }), []);
   useEffect(() => { charger(); }, [charger]);
 
@@ -79,6 +88,39 @@ export default function IntegrationsPage() {
             </div>
           </Card>
         ))}
+
+        <Card title="Google Sheets" actions={<Badge tone={sheets?.connecte ? "success" : "neutral"}>{t(sheets?.connecte ? "Connecté" : "Non connecté")}</Badge>}>
+          {!sheets ? <p className="axd-muted" style={{ margin: 0 }}>{t("Chargement...")}</p> : !sheets.disponible ? (
+            <p className="axd-muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Bientôt disponible : chaque commande s'ajoutera en temps réel dans une feuille Google, et les statuts changés dans la feuille reviendront dans AXSO.")}</p>
+          ) : !sheets.connecte ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <p className="axd-muted" style={{ margin: 0, fontSize: 13.5 }}>{t("AXSO crée une feuille « Commandes Releasit » dans votre Google Drive et y ajoute chaque commande en temps réel. AXSO ne voit que cette feuille, aucun autre fichier.")}</p>
+              <div><a className="axd-btn axd-btn--primary" href="/api/commande-express/sheets/connexion">{t("Connecter Google Sheets")}</a></div>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gap: 10 }}>
+              <div style={{ fontSize: 13.5 }}>{sheets.compte && <><span className="axd-muted">{t("Compte")} :</span> {sheets.compte} · </>}{sheets.url && <a href={sheets.url} target="_blank" rel="noreferrer">{t("Ouvrir la feuille")}</a>}</div>
+              {sheets.dernierEnvoi && <div className="axd-muted" style={{ fontSize: 13 }}>{t("Dernière commande envoyée : {0}", new Date(sheets.dernierEnvoi).toLocaleString(t.loc))}</div>}
+              {sheets.erreur && <Banner tone="critical" title={t("Dernier envoi refusé par Google")}>{sheets.erreur}</Banner>}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <Button disabled={envoi} onClick={async () => { setEnvoi(true); const r = await fetch("/api/commande-express/sheets", { method: "POST" }); const x = await r.json().catch(() => ({})); setEnvoi(false); toast.success(t("{0} commande(s) ajoutée(s) à la feuille", x.envoyees ?? 0)); chargerSheets(); }}>{t("Envoyer les commandes des 30 derniers jours")}</Button>
+                <Button variant="plain" disabled={envoi} onClick={async () => { if (!confirm(t("Déconnecter Google Sheets ? La feuille reste dans votre Drive."))) return; await fetch("/api/commande-express/sheets", { method: "DELETE" }); chargerSheets(); }}>{t("Déconnecter")}</Button>
+              </div>
+              {sheets.script && (
+                <details>
+                  <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 13.5 }}>{t("Faire revenir dans AXSO les statuts changés dans la feuille")}</summary>
+                  <ol style={{ fontSize: 13, paddingLeft: 18, margin: "8px 0" }}>
+                    <li>{t("Dans la feuille : Extensions → Apps Script.")}</li>
+                    <li>{t("Remplacez tout le code par celui ci-dessous, puis Enregistrer.")}</li>
+                    <li>{t("Déclencheurs (icône horloge) → Ajouter : fonction « envoyerStatut », « Depuis une feuille de calcul », « Lors de la modification » → Enregistrer et autoriser.")}</li>
+                  </ol>
+                  <textarea className="axd-input" readOnly rows={8} value={sheets.script} style={{ fontFamily: "monospace", fontSize: 12, minHeight: 160, padding: 10 }} onFocus={(e) => e.currentTarget.select()} />
+                  <div style={{ marginTop: 6 }}><Button size="sm" onClick={() => { navigator.clipboard?.writeText(sheets.script!); toast.success(t("Code copié")); }}>{t("Copier le code")}</Button></div>
+                </details>
+              )}
+            </div>
+          )}
+        </Card>
 
         <Card title={t("Vérifier")}>
           <div style={{ display: "grid", gap: 8 }}>

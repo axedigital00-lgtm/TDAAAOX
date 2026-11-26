@@ -59,6 +59,8 @@
     ".axce-barre button{animation:" + anim + "}@media (prefers-reduced-motion:reduce){.axce-barre button{animation:none}}" +
     ".axce-boite textarea{width:100%;box-sizing:border-box;min-height:80px;border:1.5px solid #e3e3e3;border-radius:12px;padding:10px 12px;font:16px/1.4 inherit;font-family:inherit}" +
     ".axce-sous{margin:-6px 0 10px;font-size:13.5px;color:#555}.axce-cons{font-size:11.5px;color:#888;margin:8px 0 0}.axce-chk{display:flex;gap:10px;align-items:center;font-weight:500!important}.axce-chk input{width:20px!important;height:20px!important}";
+  // CSS personnalisé du marchand (nettoyé à l'enregistrement), appliqué en dernier.
+  if (F.css) css += F.css;
   var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
 
   // Test A/B du texte du bouton : variante tirée une fois par visiteur, gardée sur cet appareil.
@@ -244,8 +246,10 @@
       }, 1500);
     });
 
+    var attenteCode = null;
     form.addEventListener("submit", function (e) {
       e.preventDefault(); err.hidden = true;
+      if (attenteCode) return attenteCode();
       var v = function (n) { var x = form.querySelector('[name="' + n + '"]'); return x ? x.value.trim() : ""; };
       if (v("site")) return; // champ piège : robot
       if (v("nom").length < 2) return erreur(t("errNom", "Indiquez votre nom."));
@@ -277,6 +281,9 @@
           .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, statut: r.status, d: d }; }); })
           .then(function (x) {
             if (x.statut === 409 && /cours/.test(x.d.error || "") && essai++ < 5) return setTimeout(envoyer, 1500);
+            // Code de vérification WhatsApp demandé par la boutique.
+            if (x.statut === 202 && x.d.requiresOtp) return demanderCode(x.d.telephone, function (code) { corps.otp = code; essai = 0; envoyer(); });
+            if (x.d && x.d.code === "otp") { envoi.disabled = false; envoi.textContent = (F.boutonEnvoi ? echap(F.boutonEnvoi) : t("valider", "Commander · paiement à la livraison")); var zc = boite.querySelector(".axce-otp input"); if (zc) { zc.value = ""; zc.focus(); } return erreur(x.d.error); }
             if (!x.ok) { envoi.disabled = false; envoi.textContent = (F.boutonEnvoi ? echap(F.boutonEnvoi) : t("valider", "Commander · paiement à la livraison")); return erreur(x.d.error || t("errServeur", "Commande impossible pour le moment.")); }
             try { localStorage.removeItem(cleStock); } catch (e) {}
             try { localStorage.removeItem(ATTENTE); } catch (e) {}
@@ -293,6 +300,25 @@
       })();
     });
     function erreur(m) { err.textContent = m; err.hidden = false; }
+    function demanderCode(tel, valider) {
+      envoi.disabled = false; envoi.textContent = t("validerCode", "Valider le code");
+      var bloc = boite.querySelector(".axce-otp");
+      if (!bloc) {
+        bloc = el("div", { class: "axce-otp" }, "<label>" + t("codeTitre", "Code reçu sur WhatsApp au {0}").replace("{0}", echap(tel)) + '</label><input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" style="letter-spacing:6px;text-align:center;font-size:22px">' +
+          '<button type="button" class="axce-pos axce-renvoi" disabled>' + t("renvoyer", "Renvoyer le code") + "</button>");
+        envoi.parentNode.insertBefore(bloc, envoi);
+        var renvoi = bloc.querySelector(".axce-renvoi");
+        setTimeout(function () { renvoi.disabled = false; }, 60000);
+        renvoi.addEventListener("click", function () { renvoi.disabled = true; delete corps.otp; setTimeout(function () { renvoi.disabled = false; }, 60000); valider(undefined); });
+      }
+      var champ = bloc.querySelector("input"); champ.focus();
+      // « Valider le code » (même bouton) renvoie la commande avec le code saisi.
+      attenteCode = function () {
+        var code = champ.value.replace(/D/g, "");
+        if (code.length !== 6) return erreur(t("errCode", "Entrez les 6 chiffres du code."));
+        envoi.disabled = true; envoi.textContent = t("envoi", "Envoi de la commande…"); valider(code);
+      };
+    }
     function succes(d) {
       fait = true;
       var up = O.apresAchat;

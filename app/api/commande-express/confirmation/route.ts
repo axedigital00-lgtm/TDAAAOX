@@ -6,6 +6,7 @@ import { contexteMarchand } from "@/lib/commande-express/acces";
 import { TENTATIVES_MAX, aTraiter, messageConfirmation, trierFile } from "@/lib/commande-express/confirmation";
 import { normaliserTelephone } from "@/lib/devise-convert";
 import { formatMontant } from "@/lib/utils";
+import { lireScripts, scriptPour } from "@/lib/commande-express/equipe";
 
 const JOUR = 86_400_000;
 
@@ -13,18 +14,22 @@ export async function GET(req: NextRequest) {
   const c = await contexteMarchand("lecture");
   if ("erreur" in c) return c.erreur;
   const vue = req.nextUrl.searchParams.get("vue") ?? "a_traiter";
+  const mesAppels = req.nextUrl.searchParams.get("agent") === "moi" && c.userId;
   const depuis = new Date(Date.now() - 60 * JOUR);
   const filtre = vue === "a_traiter"
     ? { OR: [{ statutConfirmation: { in: ["a_confirmer", "rappeler"] } }, { statutConfirmation: "injoignable", tentatives: { lt: TENTATIVES_MAX } }] }
     : vue === "traitees" ? { statutConfirmation: { in: ["confirmee", "annulee", "faux_numero"] } } : {};
-  const [fiches, tenant] = await Promise.all([
-    prisma.commandeExpress.findMany({ where: { tenantId: c.tenantId, commandeId: { not: null }, createdAt: { gte: depuis }, ...filtre }, orderBy: { createdAt: "desc" }, take: 200 }),
+  const [fiches, tenant, reglages] = await Promise.all([
+    prisma.commandeExpress.findMany({ where: { tenantId: c.tenantId, commandeId: { not: null }, createdAt: { gte: depuis }, ...filtre, ...(mesAppels && { agentId: c.userId }) }, orderBy: { createdAt: "desc" }, take: 200 }),
     prisma.tenant.findUnique({ where: { id: c.tenantId }, select: { nomBoutique: true, pays: true } }),
+    prisma.reglagesCommandeExpress.findUnique({ where: { tenantId: c.tenantId }, select: { scripts: true, equipe: true } }),
   ]);
+  const scripts = lireScripts(reglages?.scripts);
+  const equipeActive = !!(reglages?.equipe as { tourniquet?: boolean } | null)?.tourniquet;
   const [commandes, appels] = await Promise.all([
     prisma.commande.findMany({
       where: { tenantId: c.tenantId, id: { in: fiches.map((f) => f.commandeId!) } },
-      select: { id: true, numero: true, clientNom: true, clientTelephone: true, montantTotal: true, devise: true, ville: true, pays: true, adresseLivraison: true, statut: true, livraisonStatut: true, lignes: { select: { nom: true, quantite: true } } },
+      select: { id: true, numero: true, clientNom: true, clientTelephone: true, montantTotal: true, devise: true, ville: true, pays: true, adresseLivraison: true, statut: true, livraisonStatut: true, lignes: { select: { nom: true, quantite: true, produitId: true } } },
     }),
     prisma.appelConfirmation.findMany({
       where: { tenantId: c.tenantId, commandeExpressId: { in: fiches.map((f) => f.id) } }, orderBy: { createdAt: "desc" },
@@ -41,14 +46,16 @@ export async function GET(req: NextRequest) {
     return [{
       id: f.id, statutConfirmation: f.statutConfirmation, tentatives: f.tentatives, rappelA: f.rappelA, note: f.noteConfirmation,
       quartier: f.quartier, repere: f.repere, latitude: f.latitude, longitude: f.longitude, scoreRisque: f.scoreRisque, facteursRisque: f.facteursRisque, champs: f.champs, source: f.source, createdAt: f.createdAt,
-      montant: cmd.montantTotal, aTraiter: aTraiter(f),
+      montant: cmd.montantTotal, aTraiter: aTraiter(f), agentId: f.agentId, aMoi: !!c.userId && f.agentId === c.userId,
+      // Script d'appel : {nom}, {produits} et {total} remplacés pour cette commande.
+      script: scriptPour(scripts, cmd.lignes.map((l) => l.produitId))?.replace(/\{nom\}/g, cmd.clientNom.split(/\s+/)[0] ?? "").replace(/\{produits\}/g, produits).replace(/\{total\}/g, formatMontant(cmd.montantTotal, cmd.devise)) ?? null,
       commande: { id: cmd.id, numero: cmd.numero, clientNom: cmd.clientNom, clientTelephone: cmd.clientTelephone, montantTotal: cmd.montantTotal, devise: cmd.devise, ville: cmd.ville, adresse: cmd.adresseLivraison, statut: cmd.statut, livraisonStatut: cmd.livraisonStatut, produits },
       lienAppel: tel ? `tel:${tel}` : null,
       lienWhatsApp: tel ? `https://wa.me/${tel.slice(1)}?text=${encodeURIComponent(message)}` : null,
       appels: appels.filter((a) => a.commandeExpressId === f.id).slice(0, 5),
     }];
   });
-  return NextResponse.json({ vue, elements: vue === "a_traiter" ? trierFile(elements) : elements, stats: await chiffres(c.tenantId) });
+  return NextResponse.json({ vue, equipeActive, elements: vue === "a_traiter" ? trierFile(elements) : elements, stats: await chiffres(c.tenantId) });
 }
 
 /** Taux de confirmation, taux de livraison et activité par agent sur 30 jours. */

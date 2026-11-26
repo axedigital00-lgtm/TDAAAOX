@@ -2,6 +2,13 @@
 // obligation des champs, champs personnalisés, message de succès. Lecture tolérante (valeurs par défaut).
 import { z } from "zod";
 
+/** CSS personnalisé rendu inoffensif : pas de fermeture de balise, pas d'import, pas de ressource externe ni de JavaScript. */
+export function nettoyerCss(css: string): string {
+  return css.replace(/<script[\s\S]*?<\/script\s*>/gi, "").replace(/<[^>]*>/g, "").replace(/<\/?\s*style/gi, "").replace(/</g, "").replace(/@import[^;]*;?/gi, "")
+    .replace(/url\s*\(\s*(?!['"]?data:image\/)[^)]*\)/gi, "none")
+    .replace(/expression\s*\(/gi, "").replace(/javascript:/gi, "").replace(/behavior\s*:/gi, "").trim().slice(0, 8000);
+}
+
 export const MODELES = {
   minimal: { nom: "Minimal", fond: "#FFFFFF", texte: "#111111", champ: "#FFFFFF", bordure: "#E3E3E3", rayon: 12, ombre: "0 -10px 40px rgba(0,0,0,.25)" },
   sombre: { nom: "Premium sombre", fond: "#0F1115", texte: "#F5F5F5", champ: "#1A1D24", bordure: "#2C313B", rayon: 14, ombre: "0 -10px 40px rgba(0,0,0,.5)" },
@@ -44,6 +51,8 @@ export const schemaFormulaire = z.object({
   perso: z.array(champPerso).max(6).default([]),
   succes: z.string().trim().max(300).optional(),
   boutonEnvoi: z.string().trim().max(50).optional(),
+  // CSS du marchand, limité au formulaire : sans balise, sans @import ni url() externe, sans expression.
+  css: z.string().max(8000).transform(nettoyerCss).optional(),
 });
 export type Formulaire = z.infer<typeof schemaFormulaire>;
 
@@ -62,6 +71,16 @@ export function lireFormulaire(brut: unknown, demanderEmail = false): Formulaire
       requis: CHAMPS_FIXES.includes(c.cle) ? true : c.cle === "position" ? false : !!c.requis,
     })),
   };
+}
+
+/** Formulaire en vigueur sur une fiche : celui du produit s'il en a un, sinon celui de la boutique. */
+export async function formulairePour(tenantId: string, produitId: string | null | undefined, defaut: unknown) {
+  if (produitId) {
+    const { prisma } = await import("@/lib/prisma");
+    const propre = await prisma.formulaireProduitReleasit.findUnique({ where: { tenantId_produitId: { tenantId, produitId } }, select: { formulaire: true } }).catch(() => null);
+    if (propre) return { formulaire: propre.formulaire, propre: true };
+  }
+  return { formulaire: defaut, propre: false };
 }
 
 /** Réponses aux champs personnalisés envoyées par le navigateur : seuls les champs configurés, bornées. */

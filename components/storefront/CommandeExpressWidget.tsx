@@ -9,7 +9,7 @@ import { exempleTelephone } from "@/lib/devise-convert";
 import { TYPES_NUMERIQUES } from "@/lib/pricing";
 import { signerJeton } from "@/lib/commande-express/risque";
 import { offresPourProduit } from "@/lib/commande-express/offres";
-import { lireFormulaire, LIBELLES_DEFAUT, MODELES, type ChampBase } from "@/lib/commande-express/formulaire";
+import { formulairePour, lireFormulaire, LIBELLES_DEFAUT, MODELES, type ChampBase } from "@/lib/commande-express/formulaire";
 import { prisma } from "@/lib/prisma";
 
 type Props = {
@@ -24,7 +24,7 @@ export async function CommandeExpressWidget({ tenant, produit }: Props) {
   const t = await getT();
   const offres = await offresPourProduit(tenant.id, produit.id).catch(() => null);
   const brut = await prisma.reglagesCommandeExpress.findUnique({ where: { tenantId: tenant.id }, select: { formulaire: true, abTest: true, pixelsServeur: true } }).catch(() => null);
-  const f = lireFormulaire(brut?.formulaire, r.demanderEmail);
+  const f = lireFormulaire((await formulairePour(tenant.id, produit.id, brut?.formulaire)).formulaire, r.demanderEmail);
   const ab = brut?.abTest as { actif?: boolean; texteB?: string } | null;
   const modePurchase = (brut?.pixelsServeur as { modePurchase?: string } | null)?.modePurchase === "confirmation" ? "confirmation" : "creation";
   const T = (s: string) => t(s);
@@ -34,7 +34,7 @@ export async function CommandeExpressWidget({ tenant, produit }: Props) {
     zones: lireReglagesLivraison(tenant.parametresLivraison).zones.map((z) => z.nom),
     exempleTelephone: exempleTelephone(tenant.pays), jeton: signerJeton(tenant.id),
     form: {
-      modele: MODELES[f.modele], animation: f.animation, titre: f.titre && T(f.titre), sousTitre: f.sousTitre && T(f.sousTitre), succes: f.succes && T(f.succes), boutonEnvoi: f.boutonEnvoi && T(f.boutonEnvoi),
+      modele: MODELES[f.modele], animation: f.animation, css: f.css || undefined, titre: f.titre && T(f.titre), sousTitre: f.sousTitre && T(f.sousTitre), succes: f.succes && T(f.succes), boutonEnvoi: f.boutonEnvoi && T(f.boutonEnvoi),
       champs: f.champs.map((c) => ({ cle: c.cle, libelle: T(c.libelle || LIBELLES_DEFAUT[c.cle as ChampBase]), visible: c.visible, requis: c.requis })),
       perso: f.perso.map((c) => ({ ...c, libelle: T(c.libelle), options: c.options?.map(T) })),
     },
@@ -53,6 +53,7 @@ export async function CommandeExpressWidget({ tenant, produit }: Props) {
       whatsapp: "Envoyer ma commande sur WhatsApp", suivi: "Suivre ma commande",
       unite: "l'unité", pour: "Pour {0}", ajouter: "Ajouter", ajoutOk: "Ajouté à votre commande. Nouveau total : {0}.", attendre: "Attendez !",
       consentement: "En indiquant votre numéro, vous acceptez que la boutique vous recontacte au sujet de cette commande.", errChamp: "Champ obligatoire : {0}", hors: "Pas de réseau : votre commande partira dès que la connexion revient.", envoyeeApres: "Votre commande en attente a bien été envoyée.",
+      validerCode: "Valider le code", codeTitre: "Code reçu sur WhatsApp au {0}", renvoyer: "Renvoyer le code", errCode: "Entrez les 6 chiffres du code.",
       profiter: "Profiter de l'offre", nonMerci: "Non merci", codeApplique: "Code {0} appliqué à votre commande.", ajoutUnClic: "Ajouter en 1 clic", economie: "Économisez {0}",
     }).map(([k, v]) => [k, T(v)])),
   };

@@ -13,6 +13,7 @@ export const PAGES_COMMANDE_EXPRESS = [
   { id: "statistiques", label: "Statistiques", href: "/dashboard/commande-express/statistiques" },
   { id: "anti-fraude", label: "Anti-fraude", href: "/dashboard/commande-express/anti-fraude" },
   { id: "integrations", label: "Intégrations", href: "/dashboard/commande-express/integrations" },
+  { id: "reglages", label: "Réglages", href: "/dashboard/commande-express/reglages" },
 ];
 
 export function OngletsCommandeExpress() {
