@@ -125,6 +125,7 @@ const MODULES_API: [string, ModuleKey | null][] = [
   ["/api/lancements", "boutique"],
   ["/api/tenant/marches", "parametres"],
   ["/api/connecteurs", "parametres"],
+  ["/api/visuels-ia", null], // images publiques des designs ; la gestion exige le module « boutique » dans la route
   ["/api/themes", "boutique"],
   ["/api/preview-theme", "boutique"],
 ];

@@ -39,7 +39,7 @@ import { PlanBadge } from "@/components/dashboard/PlanBadge";
 import { NouvelleBoutiqueModal } from "@/components/dashboard/NouvelleBoutiqueModal";
 import { ModuleTutorial, BoutonRevoirTutoriel } from "@/components/dashboard/ModuleTutorial";
 import { urlBoutique } from "@/lib/utils";
-import { PAYS_DEVISES } from "@/lib/ai-agent";
+import { PAYS_DEVISES } from "@/lib/devise-convert";
 import { SelectPays } from "@/components/ui/SelectPays";
 import { aAcces, NOMS_PALIERS, type Palier } from "@/lib/plans";
 import { iconePlateforme } from "@/components/brand/LogoPlateforme";

@@ -11,7 +11,7 @@ import { signIn } from "next-auth/react";
 import { Package, Download, Eye, EyeOff, Copy, Check, ExternalLink, Globe, Star } from "lucide-react";
 import { useT } from "@/components/I18nProvider";
 import type { PlanBoutique } from "@/lib/ai-agent";
-import { PAYS_DEVISES, PAYS_OPTIONS } from "@/lib/ai-agent";
+import { PAYS_DEVISES, PAYS_OPTIONS } from "@/lib/devise-convert";
 import { exempleTelephone } from "@/lib/devise-convert";
 import { SelectPays, Drapeau } from "@/components/ui/SelectPays";
 import { MANIFESTE_LIBRAIRIE, choisir4Themes } from "@/lib/axso-design-manifest";

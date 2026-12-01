@@ -1,3 +1,6 @@
+import { usageImagesDuJour } from "@/lib/ia/cloudflare-images";
+import { PLAFOND_UNITES } from "@/lib/ia/cloudflare-regles";
+import { etatFile } from "@/lib/visuels-ia/service";
 import { contexteCC } from "@/lib/command-center/serveur";
 import { mesurer, serie } from "@/lib/command-center/moteur";
 import { analyseIA } from "@/lib/command-center/ia";
@@ -22,6 +25,7 @@ function Chiffre({ nom, valeur, sous }: { nom: string; valeur: string; sous?: st
 
 export default async function PageIA({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [c, tx] = await Promise.all([contexteCC("ia", searchParams), getT()]);
+  const [images, file] = await Promise.all([usageImagesDuJour(), etatFile()]).catch(() => [{ unites: 0, images: 0 }, {} as Record<string, number>] as const);
   const { formatValeur, dateCourte } = formats(tx);
   const { vue: v, fen: f, filtres, session } = c;
   const L = (p: string) => lien(p, filtres);
@@ -48,6 +52,15 @@ export default async function PageIA({ searchParams }: { searchParams: Promise<R
         <Chiffre nom={tx("Coût par requête")} valeur={formatValeur(a.coutParRequete, "xaf")} sous={tx("Coût IA ÷ requêtes")} />
         <Chiffre nom={tx("Marchands utilisateurs")} valeur={formatValeur(a.utilisateurs, "nombre")} sous={tx("Au moins une requête Stella")} />
       </GrilleKpi>
+
+      <GrilleKpi colonnes={6}>
+        <Chiffre nom={tx("Images IA aujourd'hui")} valeur={formatValeur(images.images, "nombre")} sous={tx("Cloudflare Workers AI")} />
+        <Chiffre nom={tx("Quota gratuit d'images")} valeur={`${Math.round((images.unites / PLAFOND_UNITES) * 100)} %`} sous={tx("{0} unités sur {1}", images.unites, PLAFOND_UNITES)} />
+        <Chiffre nom={tx("Images en attente")} valeur={formatValeur((file.attente ?? 0) + (file.encours ?? 0), "nombre")} sous={tx("Toutes boutiques")} />
+        <Chiffre nom={tx("Images en échec")} valeur={formatValeur(file.echec ?? 0, "nombre")} sous={tx("Image de base affichée")} />
+      </GrilleKpi>
+
+      {images.unites >= PLAFOND_UNITES * 0.9 && <Note ton="warn">{tx("Quota gratuit d'images presque épuisé : les suivantes attendent la recharge (00 h UTC).")}</Note>}
 
       {!a.requetes ? (
         <Carte><EtatVide titre={tx("Aucune requête Stella sur la période")} explication={tx("Les requêtes apparaissent ici dès que des marchands utilisent Stella (descriptions, images, publicités, conversations, agents). Élargissez la période ou les filtres.")} /></Carte>

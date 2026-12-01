@@ -18,6 +18,7 @@ const FONCTIONS: { titre: string; liens: { label: string; desc: string; href: st
   { titre: "Apparence", liens: [
     { label: "Thèmes", desc: "Choisir le design de la boutique", href: "/dashboard/themes", icon: "grid" },
     { label: "Constructeur", desc: "Modifier textes, images et sections", href: "/dashboard/builder", icon: "pen" },
+    { label: "Images IA", desc: "Les images créées pour votre boutique", href: "/dashboard/images-ia", icon: "image" },
     { label: "Médias", desc: "Vos images et vidéos", href: "/dashboard/medias", icon: "image" },
   ] },
   { titre: "Réglages", liens: [

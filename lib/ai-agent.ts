@@ -1,5 +1,7 @@
 import { completionAuto } from "./llm-client";
-import { selectionnerGabaritLibrairie } from "./axso-design-manifest";
+import { detecterCategorie, selectionnerGabaritLibrairie } from "./axso-design-manifest";
+import { lireFiche, type Fiche } from "./visuels-ia/regles";
+import { slugify } from "./utils";
 
 export interface PlanProduit {
   nom: string;
@@ -37,6 +39,8 @@ export interface PlanBoutique {
   produits: PlanProduit[];
   livraison: PlanLivraison;
   sections?: PlanSection[];
+  // Ce que vend la boutique, pour ses images et ses textes (lib/visuels-ia).
+  contexte?: Fiche;
 }
 
 export { PAYS_DEVISES, PAYS_AFRICAINS, PAYS_OPTIONS, deviseDuPays } from "./devise-convert";
@@ -57,6 +61,9 @@ Règles strictes :
 - Prix livraison locale adaptés au pays et au contexte (0 si digital)
 - Crée entre 2 et 4 sections pertinentes pour la boutique
 - Pour les sections "gallery", génère 3 descriptions d'images précises en anglais (tu ne mets que le texte descriptif, l'image sera générée automatiquement)
+- contexte : guide les images de la boutique. Pars UNIQUEMENT de ce que le marchand dit vendre, jamais d'un autre métier. Champs d'images en anglais, concrets et visuels (forme, matière, couleur, lieu) : pour un objet rare ou local, décris-le au lieu de seulement le nommer. Si la description est vague, reste neutre. Ni marque, ni texte écrit, ni promesse.
+- contexte.univers : 3 ou 4 rayons réellement différents, titre de 14 caractères au plus (1 ou 2 mots simples)
+- contexte.produits : une clé par produit proposé (nom exact), valeur = description visuelle en anglais
 - Réponds UNIQUEMENT avec le JSON, aucun texte avant ou après
 
 Format JSON attendu :
@@ -72,6 +79,17 @@ Format JSON attendu :
     { "nom": "...", "description": "...", "prix": 0, "stock": 0, "categorie": "...", "type": "physique" }
   ],
   "livraison": { "locale": 0, "nationale": 0, "gratuite": 0 },
+  "contexte": {
+    "activite": "ce que vend la boutique, en français, une phrase",
+    "activiteEn": "what the shop sells, in English",
+    "ambiance": "mood in English",
+    "aEviter": "unrelated things that must never appear, in English",
+    "banniere": "wide hero scene in English",
+    "apropos": "scene telling the craft or daily life of this business, in English",
+    "univers": [{ "titre": "nom de rayon court en français", "description": "image in English" }],
+    "galerie": ["image 1 in English", "image 2", "image 3"],
+    "produits": { "<nom exact du produit>": "visual description in English" }
+  },
   "sections": [
     {
       "type": "features",
@@ -112,12 +130,12 @@ export async function analyserBusinessEtCreerPlan(
     { role: "user" as const, content: description },
   ];
 
-  // Essaie jusqu'à 3 fois avec la chaîne de fallback automatique
+  // Essaie jusqu'à 2 fois avec la chaîne de fallback automatique
   let texte = "";
   let lastError: Error | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const result = await completionAuto(messages, 2000);
+      const result = await completionAuto(messages, 4000, true);
       texte = result.text;
       // Vérifie que la réponse contient bien du JSON avant d'accepter
       if (texte.includes("{")) break;
@@ -126,11 +144,14 @@ export async function analyserBusinessEtCreerPlan(
     }
   }
 
-  if (!texte || !texte.includes("{")) {
-    throw new Error(lastError?.message ?? "Aucun fournisseur IA disponible — réessaie dans quelques secondes");
+  let plan: any = null;
+  try { plan = extraireJSON(texte); } catch { /* réponse absente ou illisible */ }
+  // Aucun modèle ne répond : la boutique est créée sans IA, l'inscription n'est jamais bloquée.
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) {
+    console.warn("[inscription] plan sans IA :", lastError?.message?.slice(0, 120) ?? "réponse illisible");
+    plan = planSansIA(description);
   }
-
-  const plan = extraireJSON(texte);
+  plan = completerPlan(plan, description);
 
   // Corriger la devise selon le pays (carte mondiale)
   if (plan.pays && PAYS_DEVISES[plan.pays]) {
@@ -152,6 +173,37 @@ export async function analyserBusinessEtCreerPlan(
   }
 
   return plan;
+}
+
+/** Plan créé sans modèle : catégorie par mots-clés, texte du marchand, aucun produit ni prix inventé. */
+export function planSansIA(description: string): PlanBoutique & { messageIA: string } {
+  const vente = description.split('. Nom de boutique choisi')[0].trim().slice(0, 300);
+  const nom = description.match(/Nom de boutique choisi par le marchand: "([^"]+)"/)?.[1]?.trim() || "Ma boutique";
+  const pays = description.match(/Pays: [^(]*\(([A-Z]{2})\)/)?.[1] ?? "CM";
+  return {
+    nomBoutique: nom, slug: slugify(nom) || "boutique", categorie: detecterCategorie(vente), pays, devise: PAYS_DEVISES[pays] ?? "XAF",
+    themeId: "", description: vente, produits: [], livraison: { locale: 0, nationale: 0, gratuite: 0 }, sections: [],
+    messageIA: "Ta boutique est prête à être créée. Ajoute ensuite tes produits, leurs photos et leurs prix.",
+  };
+}
+
+/** Réponse de l'IA incomplète ou mal typée : chaque champ exigé ensuite par la création est rempli. */
+export function completerPlan(p: any, description: string): PlanBoutique & { messageIA: string } {
+  const base = planSansIA(description);
+  const texte = (v: unknown, repli: string) => (typeof v === "string" && v.trim() ? v.trim() : repli);
+  const montant = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : 0);
+  return {
+    ...p,
+    nomBoutique: texte(p.nomBoutique, base.nomBoutique), slug: texte(p.slug, base.slug), categorie: texte(p.categorie, base.categorie),
+    pays: /^[A-Z]{2}$/.test(p.pays ?? "") ? p.pays : base.pays, devise: texte(p.devise, base.devise),
+    description: texte(p.description, base.description), messageIA: texte(p.messageIA, base.messageIA), themeId: "",
+    produits: (Array.isArray(p.produits) ? p.produits : []).filter((x: any) => typeof x?.nom === "string" && x.nom.trim()).slice(0, 5).map((x: any) => ({
+      nom: x.nom.trim().slice(0, 120), description: texte(x.description, ""), prix: montant(x.prix), stock: 0, categorie: texte(x.categorie, texte(p.categorie, base.categorie)), ...(x.type === "digital" && { type: "digital" as const }),
+    })),
+    livraison: { locale: montant(p.livraison?.locale), nationale: montant(p.livraison?.nationale), gratuite: montant(p.livraison?.gratuite) },
+    sections: (Array.isArray(p.sections) ? p.sections : []).filter((s: any) => typeof s?.type === "string" && typeof s?.label === "string" && s.config && typeof s.config === "object"),
+    contexte: lireFiche(p.contexte),
+  };
 }
 
 // Outils pour le copilote dashboard (tool use — moteur Gemini)

@@ -1,5 +1,6 @@
 // WhatsApp Business notifications : Cloud API officielle de Meta, sinon lien
 // wa.me que le marchand envoie lui-même.
+import { suivreFetch } from "./services-suivi/compteur";
 import { lienBoutique } from "./origine-site";
 import { quotaCommandesAtteint } from "./abonnement";
 
@@ -48,7 +49,7 @@ async function envoyerViaCloudAPI(telephone: string, message: string): Promise<b
   if (!numero || numero.length < 8) return false;
 
   try {
-    const res = await fetch(
+    const res = await suivreFetch("whatsapp", () => fetch(
       `https://graph.facebook.com/v21.0/${phoneId}/messages`,
       {
         method: "POST",
@@ -63,7 +64,7 @@ async function envoyerViaCloudAPI(telephone: string, message: string): Promise<b
           text: { body: message, preview_url: true },
         }),
       }
-    );
+    ));
     return res.ok;
   } catch {
     return false;

@@ -6,7 +6,7 @@ import {
   Settings, MessageCircle, ChevronRight, ClipboardList, CreditCard,
 } from "lucide-react";
 import Link from "next/link";
-import { PAYS_DEVISES, PAYS_OPTIONS } from "@/lib/ai-agent";
+import { PAYS_DEVISES, PAYS_OPTIONS } from "@/lib/devise-convert";
 import { SelectPays } from "@/components/ui/SelectPays";
 import { ModuleTutorial, BoutonRevoirTutoriel } from "@/components/dashboard/ModuleTutorial";
 import { useT } from "@/components/I18nProvider";

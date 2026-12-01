@@ -65,6 +65,12 @@ function withDeadline<T>(promise: Promise<T>, ms: number, label: string): Promis
   });
 }
 
+/** Texte d'un message, image jointe mise à part. */
+function texteDuMessage(content: unknown): string {
+  if (Array.isArray(content)) return content.filter((b) => b?.type === "text").map((b) => b.text).join("\n");
+  return String(content ?? "");
+}
+
 function buildSynthesisUserMessage(originalQuestion: string, toolResults: string[]): string {
   if (toolResults.length === 0) return originalQuestion;
   const ctx = toolResults.join("\n\n");
@@ -171,7 +177,7 @@ export async function runAxia(
     return { reponse: phase1Text, actions: actionsEffectuees };
   }
 
-  const originalQ = messages[messages.length - 1]?.content ?? "";
+  const originalQ = texteDuMessage(messages[messages.length - 1]?.content);
   const synthMsg = buildSynthesisUserMessage(originalQ, toolResults);
   const prevMessages = messages.slice(0, -1).map(m => ({ role: m.role, content: m.content }));
   const synthMessages = [...prevMessages, { role: "user" as const, content: synthMsg }];
@@ -224,10 +230,9 @@ export function runAxiaStream(
         try { controller.close(); } catch {}
       };
 
-      const flatMessages = messages.map(m => ({
-        role: m.role,
-        content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
-      })) as Array<{ role: "user" | "assistant"; content: string }>;
+      // Les blocs texte + image partent tels quels : lib/llm-client.ts les envoie au modèle (les convertir
+      // en texte empêchait Stella de voir la photo jointe et gonflait la requête de son base64).
+      const flatMessages = messages as Array<{ role: "user" | "assistant"; content: string }>;
 
       const { actionsEffectuees, toolResults, phase1Text } = await toolPhase(systemPrompt, flatMessages, tools, tenantId, executeOutil, opts);
 
@@ -239,7 +244,7 @@ export function runAxiaStream(
         return;
       }
 
-      const originalQuestion = flatMessages[flatMessages.length - 1]?.content ?? "";
+      const originalQuestion = texteDuMessage(flatMessages[flatMessages.length - 1]?.content);
       const prevMessages = flatMessages.slice(0, -1);
       const synthesisMsg = toolResults.length > 0 ? buildSynthesisUserMessage(originalQuestion, toolResults) : originalQuestion;
       const synthMessages: Array<{ role: "user" | "assistant"; content: string }> = [...prevMessages, { role: "user", content: synthesisMsg }];

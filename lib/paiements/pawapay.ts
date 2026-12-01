@@ -1,6 +1,7 @@
 // Client pawaPay API v2 : dépôts (page de paiement), versements (payouts), opérateur d'un numéro
 // et configuration active du compte. Sans PAWAPAY_API_TOKEN, aucun paiement ; l'URL par défaut
 // est le bac à sable (production : PAWAPAY_API_URL=https://api.pawapay.io).
+import { suivreFetch } from "@/lib/services-suivi/compteur";
 
 // Pays couverts par pawaPay : code ISO3 et monnaie Mobile Money. Le compte n'en ouvre qu'une partie :
 // la configuration active (configuration()) dit lesquels sont réellement disponibles.
@@ -98,7 +99,7 @@ export const messageClient = (texte: string) => {
   return m.length >= 4 ? m : "AXSO";
 };
 
-export function clientPawapay(env: Record<string, string | undefined> = process.env, f: typeof fetch = fetch) {
+export function clientPawapay(env: Record<string, string | undefined> = process.env, f: typeof fetch = (u, i) => suivreFetch("pawapay", () => fetch(u, i))) {
   if (!env.PAWAPAY_API_TOKEN) return null;
   const base = (env.PAWAPAY_API_URL || "https://api.sandbox.pawapay.io").replace(/\/$/, "");
   const entetes = { Authorization: `Bearer ${env.PAWAPAY_API_TOKEN}`, "Content-Type": "application/json" };

@@ -69,7 +69,7 @@ export default async function ProduitPage({ params }: Props) {
     produit = await prisma.produit.findFirst({ where: { tenantId: tenant.id, slug: id }, include: produitInclude });
   }
 
-  if (!produit || produit.tenantId !== tenant.id || !produit.actif) notFound();
+  if (!produit || produit.tenantId !== tenant.id || (!produit.actif && tenant.statut === "active")) notFound();
   // Événement live / bootcamp : page d'inscription dédiée (date, places, billetterie).
   if (produit.type === "evenement" || produit.type === "bootcamp") redirect(`/${slug}/evenements/${produit.id}`);
 

@@ -17,8 +17,11 @@ import { normaliserTelephone } from "@/lib/devise-convert";
 import { empreinteIp, jetonValide } from "@/lib/commande-express/risque";
 import { controlerCommande, evaluerCommande } from "@/lib/commande-express/anti-fraude";
 import { compterOffres, jetonAjout } from "@/lib/commande-express/offres";
-import { lireFormulaire, lireReponses } from "@/lib/commande-express/formulaire";
+import { choisirFormulaire, lireFormulaire, lireReponses } from "@/lib/commande-express/formulaire";
 import { marquerRecuperee } from "@/lib/commande-express/abandons";
+import { codeConfigure, verifierNumero } from "@/lib/commande-express/code-whatsapp";
+import { attribuer } from "@/lib/commande-express/equipe";
+import { synchroniserSheets } from "@/lib/commande-express/sheets";
 import { envoyerAchatCommande } from "@/lib/commande-express/pixels-serveur";
 
 const limite = rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "commande-express" });
@@ -54,14 +57,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   const telephone = normaliserTelephone(String(b.client?.telephone ?? ""), String(b.client?.pays ?? t.pays ?? ""));
   const ipHash = empreinteIp(getClientIp(req));
   // Champs personnalisés de l'éditeur : seuls ceux configurés, obligatoires vérifiés ici.
-  const cfg = await prisma.reglagesCommandeExpress.findUnique({ where: { tenantId: t.id }, select: { formulaire: true } });
-  const reponses = lireReponses(lireFormulaire(cfg?.formulaire), b.champs);
+  const cfg = await prisma.reglagesCommandeExpress.findUnique({ where: { tenantId: t.id }, select: { formulaire: true, verifWhatsapp: true } });
+  const propre = typeof b.produitId === "string" ? await prisma.formulaireProduit.findUnique({ where: { tenantId_produitId: { tenantId: t.id, produitId: b.produitId } }, select: { formulaire: true } }) : null;
+  const reponses = lireReponses(lireFormulaire(choisirFormulaire(propre?.formulaire, cfg?.formulaire)), b.champs);
   if (!reponses.ok) return NextResponse.json({ error: reponses.erreur }, { status: 400 });
   const dureeMs = typeof b.duree === "number" && Number.isFinite(b.duree) && b.duree >= 0 ? Math.min(Math.round(b.duree), 86_400_000) : null;
 
+  // Numéro à vérifier par code WhatsApp. Un renvoi de la même commande (déjà enregistrée) n'est pas revérifié.
+  let verifiee = false;
+  if (cfg?.verifWhatsapp && codeConfigure() && !(await prisma.commandeExpress.findUnique({ where: { cleIdempotence: b.cle }, select: { id: true } }))) {
+    // Liste noire et limite par jour d'abord : aucun code n'est envoyé à un numéro déjà refusé.
+    const refusAvant = await controlerCommande({ tenantId: t.id, telephone, ipHash, limiteParJour: reglages.limiteParJour });
+    if (refusAvant) return NextResponse.json({ error: refusAvant.message, code: refusAvant.code }, { status: 403 });
+    const v = await verifierNumero({ tenantId: t.id, telephone, code: b.codeWhatsapp, renvoyer: b.renvoyerCode === true });
+    if (v.suite === "demander") return NextResponse.json({ error: v.message, code: "code_whatsapp" }, { status: 428 });
+    verifiee = v.verifiee;
+  }
+
   // Verrou d'idempotence posé AVANT la création : deux envois simultanés ne passent jamais tous les deux.
   try {
-    await prisma.commandeExpress.create({ data: { tenantId: t.id, cleIdempotence: b.cle, produitId: typeof b.produitId === "string" ? b.produitId : null, source: lireSource(b.source) as Prisma.InputJsonValue, telephone, ipHash, dureeRemplissage: dureeMs,
+    await prisma.commandeExpress.create({ data: { tenantId: t.id, cleIdempotence: b.cle, produitId: typeof b.produitId === "string" ? b.produitId : null, source: lireSource(b.source) as Prisma.InputJsonValue, telephone, ipHash, verifiee, dureeRemplissage: dureeMs,
       ...(reponses.champs.length && { champs: reponses.champs as Prisma.InputJsonValue }), variante: b.variante === "B" ? "B" : b.variante === "A" ? "A" : null } });
   } catch (e) {
     if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;
@@ -114,7 +129,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     },
   });
   await marquerRecuperee(t.id, b.cle, data.commandeId).catch(() => {});
-  // Conversion serveur (Meta, TikTok) après la réponse : l'acheteur n'attend pas.
-  if (fiche) after(() => envoyerAchatCommande(t.id, fiche.id, "creation", { ip: getClientIp(req), userAgent: req.headers.get("user-agent") }).catch(() => null));
+  // Agent du tour, conversion serveur (Meta, TikTok) et feuille Google après la réponse : l'acheteur n'attend pas.
+  if (fiche) after(async () => {
+    await attribuer(t.id, fiche.id).catch(() => null);
+    await envoyerAchatCommande(t.id, fiche.id, "creation", { ip: getClientIp(req), userAgent: req.headers.get("user-agent") }).catch(() => null);
+    await synchroniserSheets(t.id).catch(() => null);
+  });
   return NextResponse.json(reponse);
 }

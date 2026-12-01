@@ -8,6 +8,8 @@
 // server-only : ne jamais l'importer depuis un composant "use client".
 import { lireTemplate } from "./templates-design";
 import { prisma } from "./prisma";
+import { ajouterEmplacements, nomsUnivers, poserVisuels } from "./visuels-ia/design";
+import { demanderTextes, ficheBoutique } from "./visuels-ia/service";
 import { resolveThemeConfig, type ThemeConfig } from "./theme-config";
 import { prixClient } from "./pricing";
 import { formatMontant } from "./utils";
@@ -80,8 +82,15 @@ export async function provisionerThemeDepuisLibrairie(params: {
   const accueil = personnaliserAccueilLibrairie(vues.home, {
     nom: boutique_?.nomBoutique || nomBoutique || entree.nom, accroche: boutique_?.categorie, description: boutique_?.description,
   }, !!entree.accueilComplet);
-  const home = injecterGrilleLibrairie({ vueHtml: accueil, idConteneur: "homeGrid", carteTemplate: entree.carteTemplate, produits, slug });
-  const boutique = injecterGrilleLibrairie({ vueHtml: vues.boutique, idConteneur: "plpGrid", carteTemplate: entree.carteTemplate, produits, slug });
+  // Images d'exemple → emplacements de la boutique, remplis par ses images IA (lib/visuels-ia).
+  const fiche = await ficheBoutique(tenantId);
+  const ctx = { tenantId, couleurs: entree.couleurs, univers: nomsUnivers(fiche) };
+  const poser = (html: string) => poserVisuels(html, ctx);
+  vues.chromeAvant = poser(vues.chromeAvant);
+  vues.chromeApres = poser(vues.chromeApres);
+  const accueilPose = poser(entree.accueilComplet ? accueil : ajouterEmplacements(accueil, ctx));
+  const home = injecterGrilleLibrairie({ vueHtml: accueilPose, idConteneur: "homeGrid", carteTemplate: entree.carteTemplate, produits, slug });
+  const boutique = injecterGrilleLibrairie({ vueHtml: poser(vues.boutique), idConteneur: "plpGrid", carteTemplate: entree.carteTemplate, produits, slug });
 
   // Socle structurel (sections/animations/etc. — types requis par
   // ThemeConfig, non fournis par le clonage) : réutilise resolveThemeConfig
@@ -96,7 +105,7 @@ export async function provisionerThemeDepuisLibrairie(params: {
     builderCss: vues.css,
     builderHtml: vues.chromeAvant + home + vues.chromeApres,
     builderHtmlProduits: vues.chromeAvant + boutique + vues.chromeApres,
-    builderHtmlProduit: vues.chromeAvant + vues.produit + vues.chromeApres, // gabarit non lié — voir lierProduitLibrairieAuGabarit
+    builderHtmlProduit: vues.chromeAvant + poser(vues.produit) + vues.chromeApres, // gabarit non lié — voir lierProduitLibrairieAuGabarit
     builderHtmlPanierChrome: vues.chromeAvant + vues.panier + vues.chromeApres,
     builderHtmlCheckoutChrome: vues.chromeAvant + vues.commande + vues.chromeApres,
     builderHtmlConfirmationChrome: vues.chromeAvant + vues.confirmation + vues.chromeApres,
@@ -123,6 +132,8 @@ export async function provisionerThemeDepuisLibrairie(params: {
     },
   });
 
+  // Textes du nouveau design adaptés à la boutique, en arrière-plan ; images manquantes mises en file.
+  if (fiche) await demanderTextes(tenantId).catch(() => {});
   return { id: theme.id };
 }
 

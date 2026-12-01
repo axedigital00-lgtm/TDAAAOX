@@ -1,17 +1,16 @@
-// Génération d'images produits — Gemini natif exclusif (gemini-3.1-flash-image)
-//
-// Note quota : sur le plan gratuit Gemini, les modèles image peuvent renvoyer
-// une erreur 429 (quota 0) tant qu'aucun compte de facturation Google n'est
-// rattaché au projet — ce n'est pas un bug. generateProductImage() échoue
-// alors silencieusement (retourne null) pour ne jamais bloquer la création
-// d'un produit ou d'une boutique faute d'image.
+// Génération d'images — Cloudflare Workers AI (lib/ia/cloudflare-images.ts), seul moteur d'images
+// d'Axso. Quota gratuit atteint ou moteur en panne : generateProductImage() rend null, pour ne
+// jamais bloquer la création d'un produit ou d'une boutique.
 
 import { put } from "@vercel/blob";
-import { generateImageGemini } from "./llm-client";
+import { ecrireLocal, localPossible } from "./visuels-ia/local";
+import { genererImageCloudflare } from "./ia/cloudflare-images";
 import { dossierBoutique } from "./fichiers-boutique";
 
 export interface ImageGenOptions {
   prompt: string;
+  largeur?: number;
+  hauteur?: number;
   tenantId?: string; // rangement dans les Fichiers de la boutique
 }
 
@@ -19,7 +18,11 @@ export interface ImageGenOptions {
 export async function persisterImageGeneree(dataUrl: string, tenantId?: string) { return persistGeneratedImage(dataUrl, tenantId); }
 
 async function persistGeneratedImage(dataUrl: string, tenantId?: string): Promise<string> {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return dataUrl;
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    if (!localPossible()) return dataUrl;
+    const [meta, b64] = dataUrl.split(",");
+    return ecrireLocal(Buffer.from(b64, "base64"), meta.match(/image\/(\w+)/)?.[1] ?? "png").catch(() => dataUrl);
+  }
   try {
     const [meta, base64] = dataUrl.split(",");
     const mimeType = meta.match(/data:(.*?);base64/)?.[1] ?? "image/png";
@@ -37,14 +40,13 @@ async function persistGeneratedImage(dataUrl: string, tenantId?: string): Promis
   }
 }
 
-/** Génère une image produit via Gemini. Retourne null (jamais d'exception) si le quota ou le réseau échoue. */
+/** Génère une image (Cloudflare Workers AI). Retourne null (jamais d'exception) si le quota ou le réseau échoue. */
 export async function generateProductImage(opts: ImageGenOptions): Promise<string | null> {
   try {
-    const dataUrl = await generateImageGemini(opts.prompt);
-    if (!dataUrl) return null;
-    return await persistGeneratedImage(dataUrl, opts.tenantId);
+    const { donnees, mime } = await genererImageCloudflare(opts);
+    return await persistGeneratedImage(`data:${mime};base64,${donnees.toString("base64")}`, opts.tenantId);
   } catch (err) {
-    console.error("[image-gen/gemini]", (err as any)?.message ?? err);
+    console.error("[image-gen]", (err as any)?.message ?? err);
     return null;
   }
 }
@@ -55,7 +57,7 @@ export async function generateProductImageUrl(prompt: string, tenantId?: string)
   return url ?? "";
 }
 
-// Construit le prompt d'image optimisé pour Gemini
+// Construit le prompt d'image d'un produit
 export function buildProductImagePrompt(nom: string, categorie: string, style = "product_white"): string {
   const styleMap: Record<string, string> = {
     product_white: "professional product photography, pure white background, studio lighting, e-commerce, sharp details, 8K quality",

@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { X, Loader2, Store, Check, AlertCircle, Sparkles, Shirt, Utensils, Cpu, Home, Palette, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { slugify, SOUS_DOMAINES_ACTIFS } from "@/lib/utils";
-import { PAYS_DEVISES } from "@/lib/ai-agent";
+import { PAYS_DEVISES } from "@/lib/devise-convert";
 import { SelectPays } from "@/components/ui/SelectPays";
 import { useT } from "@/components/I18nProvider";
 

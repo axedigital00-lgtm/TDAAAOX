@@ -1,6 +1,8 @@
 // Service d'envoi d'emails avec Resend
 import { Resend } from "resend";
 import type { Prisma } from "@prisma/client";
+import { noterAppel } from "./services-suivi/compteur";
+import { estQuota } from "./services-suivi/regles";
 
 // Client joignable par email. Exclus : pas d'email (commande par téléphone) et les
 // adresses générées qui n'existent pas — anciennes « <téléphone>@axso.com », leads Meta,
@@ -29,6 +31,7 @@ async function envoyer(resend: Resend, message: Parameters<Resend["emails"]["sen
   // Logo Axso en tête de chaque email HTML (les emails texte brut restent tels quels).
   if (message.html) message = { ...message, html: `<div style="text-align:center;padding:16px 0"><img src="https://axsoafrica.com/logo.png" alt="Axso" width="120" style="height:auto"></div>${message.html}` };
   const { error } = await resend.emails.send(message);
+  await noterAppel("resend", { ok: !error, quota: !!error && estQuota(null, `${error.name} ${error.message}`) });
   if (error) console.error("[email] envoi refusé par Resend :", error.message); // pas le sujet : il peut contenir un code
   return !error;
 }
@@ -506,4 +509,13 @@ export async function envoyerAlerteSignalement(p: {
       </div>
     `,
   });
+}
+
+// Alerte interne : quota d'un service épuisé ou abonnement à échéance (lib/services-suivi).
+export async function envoyerAlerteService(p: { titre: string; message: string }): Promise<boolean> {
+  const resend = getResendClient();
+  if (!resend) return false;
+  const a = process.env.EMAIL_ALERTES || "axedigital00@gmail.com"; // même destinataire que EMAIL_RETRAITS (lib/wallet.ts)
+  const e = (v: string) => v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  return envoyer(resend, { from: "Axso <noreply@axsoafrica.com>", to: a, subject: p.titre, html: `<h2>${e(p.titre)}</h2><p>${e(p.message)}</p><p><a href="https://www.axsoafrica.com/admin/services">Ouvrir Services &amp; quotas</a></p>` });
 }

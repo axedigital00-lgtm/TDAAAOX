@@ -7,6 +7,7 @@ import { GoogleGenAI } from "@google/genai";
 import { etatConnexions } from "@/lib/connect";
 import { generateImageGemini, hasGemini, pollVideoGemini, startVideoGemini } from "@/lib/llm-client";
 import { executerOutilMcp } from "@/lib/mcp/executor";
+import { cloudflareConfigure, genererImageCloudflare } from "@/lib/ia/cloudflare-images";
 import { telecharger, type Rendu } from "../mediatheque";
 import { FORMATS, NOMS_CAPACITES, Refus, indisponible, moteursPour, type Capacite, type EtatMoteur, type Format } from "./regles";
 
@@ -159,7 +160,18 @@ const HIGGSFIELD: Moteur = {
   animation: (t, d) => outilHiggsfield(t, "animation", d),
 };
 
-export const MOTEURS: Moteur[] = [GEMINI, HIGGSFIELD];
+// ─── Cloudflare Workers AI (clé d'Axso) : création d'images seulement ─────────
+const CLOUDFLARE: Moteur = {
+  id: "cloudflare",
+  etat: async () => ({ id: "cloudflare", portee: cloudflareConfigure() ? "plateforme" : null, capacites: ["image"] }),
+  image: async (t, d) => {
+    const f = FORMATS[d.format ?? "square"];
+    try { return await genererImageCloudflare({ prompt: d.prompt!, tenantId: t, largeur: f.largeur, hauteur: f.hauteur }); }
+    catch (e: any) { throw indisponible(`Moteur d'images : ${court(e?.message ?? e)}`); }
+  },
+};
+
+export const MOTEURS: Moteur[] = [CLOUDFLARE, GEMINI, HIGGSFIELD];
 export const ID_MOTEURS = MOTEURS.map((m) => m.id);
 export const moteur = (id: string) => MOTEURS.find((m) => m.id === id);
 

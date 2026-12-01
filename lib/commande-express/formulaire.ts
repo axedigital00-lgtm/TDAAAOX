@@ -1,6 +1,7 @@
 // Éditeur du formulaire Releasit COD AXSO : modèle de design, animation du bouton, ordre, libellés et
 // obligation des champs, champs personnalisés, message de succès. Lecture tolérante (valeurs par défaut).
 import { z } from "zod";
+import { nettoyerCss } from "./css";
 
 export const MODELES = {
   minimal: { nom: "Minimal", fond: "#FFFFFF", texte: "#111111", champ: "#FFFFFF", bordure: "#E3E3E3", rayon: 12, ombre: "0 -10px 40px rgba(0,0,0,.25)" },
@@ -44,6 +45,7 @@ export const schemaFormulaire = z.object({
   perso: z.array(champPerso).max(6).default([]),
   succes: z.string().trim().max(300).optional(),
   boutonEnvoi: z.string().trim().max(50).optional(),
+  css: z.string().max(4000).optional().transform((c) => nettoyerCss(c) || undefined),
 });
 export type Formulaire = z.infer<typeof schemaFormulaire>;
 
@@ -77,3 +79,6 @@ export function lireReponses(f: Formulaire, brut: unknown): { ok: true; champs: 
   }
   return { ok: true, champs };
 }
+
+/** Formulaire d'un produit : le sien s'il en a un, sinon celui de la boutique. */
+export const choisirFormulaire = (produit: unknown, boutique: unknown) => (produit && typeof produit === "object" && Object.keys(produit).length ? produit : boutique);

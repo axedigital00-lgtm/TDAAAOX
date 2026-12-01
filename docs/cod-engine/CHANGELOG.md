@@ -1,5 +1,13 @@
 # Releasit COD AXSO — journal des phases
 
+## Google Sheets, code WhatsApp, équipe (2026-12-01)
+
+- **Google Sheets** (onglet Google Sheets) : compte Google relié en `drive.file` (AXSO ne voit que les feuilles qu'il crée), jeton chiffré, 25 colonnes au choix et dans l'ordre voulu, jusqu'à 10 feuilles avec règle (toutes, villes, produits, autres). Le n° de commande sert de clé : pas de doublon, tri du marchand respecté, ligne supprimée jamais recréée. Colonnes changées : nouvel onglet, l'ancien reste.
+- **Retour des statuts** : Apps Script signé (HMAC-SHA256, fenêtre de 5 min), même effet qu'un appel (`lib/commande-express/appel.ts`).
+- **Code WhatsApp** avant l'enregistrement de la commande (5 essais, 3 envois par heure, 10 min). **CSS personnalisé** nettoyé. **Formulaire par produit**. **Tourniquet** et **scripts d'appel**.
+- Migration `20261205090000_releasit_sheets_services` (ajouts seulement). Tests : `tests/releasit-sheets.test.ts`.
+- Clés attendues : `GOOGLE_SHEETS_CLIENT_ID`, `GOOGLE_SHEETS_CLIENT_SECRET`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE`.
+
 ## Phases 6 à 10 — Éditeur, abandons, conversions serveur, statistiques, durcissement (2026-11-26)
 
 - **Éditeur** (onglet Formulaire) : 6 modèles, animation du bouton (pulsation, secousse, halo), ordre des champs par glisser-déposer ou flèches, libellés, champs affichés / obligatoires, jusqu'à 6 champs personnalisés (texte, liste, case) vérifiés côté serveur et affichés dans le centre de confirmation, titre, sous-titre, bouton et message de succès, aperçu en direct sur téléphone.

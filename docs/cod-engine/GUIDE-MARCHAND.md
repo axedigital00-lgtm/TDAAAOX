@@ -13,6 +13,8 @@ Vous le trouvez dans **Applications → Releasit COD AXSO**. Sur téléphone : *
 5. **Abandons** : activez les relances WhatsApp automatiques.
 6. **Intégrations** : collez le jeton Meta ou TikTok pour que vos publicités apprennent de chaque vente.
 
+7. **Google Sheets** : reliez votre compte Google, choisissez les colonnes et, si besoin, une feuille par ville ou par produit. Copiez le script pour changer les statuts depuis la feuille.
+
 ## Chaque jour
 
 - **Confirmation** : appelez vos clients dans l'ordre de la liste, puis touchez le résultat. « Confirmée » met la commande en préparation.

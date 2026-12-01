@@ -1,5 +1,5 @@
 /**
- * LLM Client — Gemini en principal, DeepSeek en secours automatique
+ * LLM Client — Gemini en principal, Nemotron (NVIDIA) ou DeepSeek en secours automatique
  *
  * Le texte (chat, tool-calling, streaming) essaie toujours Gemini d'abord ;
  * si Gemini échoue (clé invalide, projet suspendu, quota, 5xx...), on
@@ -13,6 +13,8 @@
  * pollVideoGemini ci-dessous, ainsi que lib/image-gen.ts.
  */
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
+import { noterAppel, suivre, suivreFetch } from "@/lib/services-suivi/compteur";
+import { estQuota } from "@/lib/services-suivi/regles";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -49,10 +51,17 @@ export interface CompletionWithToolsResult {
 // quota (429), on bascule sur le suivant avant d'aller chercher DeepSeek.
 // Les "lite" saturent souvent ensemble : les "flash" (plus lents, capacité
 // séparée) servent de secours — sans eux l'onboarding tombe en "Erreur serveur".
-const GEMINI_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash"];
+const GEMINI_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
 const GEMINI_TTS_MODEL = "gemini-3.1-flash-tts-preview";
-const DEEPSEEK_MODEL = "deepseek-chat";
-const DEEPSEEK_BASE_URL = "https://api.deepseek.com";
+// Secours texte (API compatible OpenAI) : Nemotron chez NVIDIA, ou DeepSeek si sa clé est présente.
+const NVIDIA_KEY = () => process.env.NVIDIA_API_KEY || process.env.NVIDIA_KEY_DEEPSEEK;
+const NEMOTRON = "nvidia/nemotron-3.5-super-vl-120b-a12b";
+function secours() {
+  if (process.env.DEEPSEEK_API_KEY) return { cle: process.env.DEEPSEEK_API_KEY, url: "https://api.deepseek.com", modele: "deepseek-chat" };
+  const cle = NVIDIA_KEY();
+  if (cle) return { cle, url: "https://integrate.api.nvidia.com/v1", modele: NEMOTRON };
+  throw new Error("Aucun secours texte configuré (NVIDIA_API_KEY)");
+}
 
 // ─── Client Gemini (singleton) ────────────────────────────────────────────────
 
@@ -61,7 +70,8 @@ function getGeminiClient(): GoogleGenAI {
   if (!geminiClient) {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) throw new Error("GEMINI_API_KEY manquante");
-    geminiClient = new GoogleGenAI({ apiKey });
+    // Un modèle qui ne répond pas ne doit pas bloquer une inscription : 30 s, puis le suivant.
+    geminiClient = new GoogleGenAI({ apiKey, httpOptions: { timeout: 30_000 } });
   }
   return geminiClient;
 }
@@ -70,8 +80,9 @@ export function hasGemini(): boolean {
   return !!process.env.GEMINI_API_KEY;
 }
 
+/** Un secours texte est-il configuré (Nemotron, ou DeepSeek) ? */
 export function hasDeepSeek(): boolean {
-  return !!process.env.DEEPSEEK_API_KEY;
+  return !!(process.env.DEEPSEEK_API_KEY || NVIDIA_KEY());
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -84,14 +95,22 @@ function thinkingOff(model: string) {
 /** Exécute `run` sur chaque modèle Gemini jusqu'au premier qui répond. */
 async function withGeminiModels<T>(run: (model: string) => Promise<T>): Promise<T> {
   let lastErr: unknown;
+  const t0 = Date.now();
+  let quota = true;
   for (const model of GEMINI_MODELS) {
     try {
-      return await run(model);
+      const v = await run(model);
+      await noterAppel("gemini", { ok: true, dureeMs: Date.now() - t0 });
+      return v;
     } catch (err) {
       lastErr = err;
+      const message = String((err as any)?.message ?? err);
+      quota &&= estQuota(Number((err as any)?.status) || null, message) && !/"code":\s*503/.test(message);
       console.warn(`[llm-client] ${model} échoué:`, err instanceof Error ? err.message.slice(0, 150) : err);
     }
   }
+  // Épuisé seulement si TOUS les modèles ont refusé pour quota (chacun a le sien).
+  await noterAppel("gemini", { ok: false, quota, dureeMs: Date.now() - t0 });
   throw lastErr;
 }
 
@@ -303,7 +322,8 @@ function toOpenAiMessages(messages: any[]): any[] {
   return messages.map((m) => {
     if (!m) return m;
     if (Array.isArray(m.content)) {
-      // DeepSeek-chat ne supporte pas la vision — on ne garde que le texte.
+      // Nemotron voit les images ; DeepSeek ne lit que le texte.
+      if (!process.env.DEEPSEEK_API_KEY) return m;
       const text = m.content.filter((b: any) => b?.type === "text").map((b: any) => b.text).join("\n");
       return { ...m, content: text };
     }
@@ -312,16 +332,17 @@ function toOpenAiMessages(messages: any[]): any[] {
 }
 
 async function deepSeekChatCompletion(body: Record<string, any>): Promise<any> {
-  const apiKey = process.env.DEEPSEEK_API_KEY;
-  if (!apiKey) throw new Error("DEEPSEEK_API_KEY manquante");
-  const res = await fetch(`${DEEPSEEK_BASE_URL}/chat/completions`, {
+  const s = secours();
+  const res = await suivreFetch(s.modele === NEMOTRON ? "nvidia" : "deepseek", () => fetch(`${s.url}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model: DEEPSEEK_MODEL, ...body }),
-  });
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.cle}` },
+    // Nemotron raisonne avant de répondre : on lui laisse de la place, sinon la réponse est coupée.
+    body: JSON.stringify({ model: s.modele, ...body, ...(s.modele === NEMOTRON && { max_tokens: Math.max(Number(body.max_tokens) || 0, 1500) }) }),
+    signal: AbortSignal.timeout(60_000),
+  }));
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
-    throw new Error(`DeepSeek ${res.status}: ${errText.slice(0, 200)}`);
+    throw new Error(`Secours texte ${res.status}: ${errText.slice(0, 200)}`);
   }
   return res.json();
 }
@@ -345,10 +366,10 @@ export async function completionWithToolsDeepSeek(
       name: tc.function?.name ?? "",
       arguments: (() => { try { return JSON.parse(tc.function?.arguments ?? "{}"); } catch { return {}; } })(),
     }));
-    return { toolCalls, stopReason: "tool_use", provider: DEEPSEEK_MODEL };
+    return { toolCalls, stopReason: "tool_use", provider: secours().modele };
   }
 
-  return { text: cleanModelResponse(msg?.content ?? ""), stopReason: "end_turn", provider: DEEPSEEK_MODEL };
+  return { text: cleanModelResponse(msg?.content ?? ""), stopReason: "end_turn", provider: secours().modele };
 }
 
 /** Stream DeepSeek (SSE natif OpenAI-style) — même contrat que streamGemini. */
@@ -357,14 +378,12 @@ export async function* streamDeepSeek(
   messages: Array<{ role: "user" | "assistant"; content: string }>,
   maxTokens = 4000
 ): AsyncGenerator<string> {
-  const apiKey = process.env.DEEPSEEK_API_KEY;
-  if (!apiKey) throw new Error("DEEPSEEK_API_KEY manquante");
-
-  const res = await fetch(`${DEEPSEEK_BASE_URL}/chat/completions`, {
+  const s = secours();
+  const res = await fetch(`${s.url}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${s.cle}` },
     body: JSON.stringify({
-      model: DEEPSEEK_MODEL,
+      model: s.modele,
       messages: [{ role: "system", content: systemPrompt }, ...toOpenAiMessages(messages)],
       max_tokens: maxTokens,
       stream: true,
@@ -372,7 +391,7 @@ export async function* streamDeepSeek(
   });
   if (!res.ok || !res.body) {
     const errText = await res.text().catch(() => "");
-    throw new Error(`DeepSeek ${res.status}: ${errText.slice(0, 200)}`);
+    throw new Error(`Secours texte ${res.status}: ${errText.slice(0, 200)}`);
   }
 
   const reader = res.body.getReader();
@@ -445,7 +464,7 @@ export async function completionAuto(messages: ChatMessage[], maxTokens = 800, j
     if (!hasDeepSeek()) throw err;
     console.warn("[llm-client] completionGemini échoué, secours DeepSeek:", err instanceof Error ? err.message.slice(0, 150) : err);
     const data = await deepSeekChatCompletion({ messages: toOpenAiMessages(messages), max_tokens: maxTokens });
-    return { text: cleanModelResponse(data.choices?.[0]?.message?.content ?? ""), provider: DEEPSEEK_MODEL };
+    return { text: cleanModelResponse(data.choices?.[0]?.message?.content ?? ""), provider: secours().modele };
   }
 }
 
@@ -462,6 +481,24 @@ export async function completionWithToolsAuto(
     console.warn("[llm-client] completionWithToolsGemini échoué, secours DeepSeek:", err instanceof Error ? err.message.slice(0, 150) : err);
     return completionWithToolsDeepSeek(messages, tools, maxTokens);
   }
+}
+
+/**
+ * Question sur une image. Nemotron d'abord (le quota Gemini reste pour Stella et les textes), Gemini
+ * en secours. Lève une erreur si aucun des deux ne répond.
+ */
+export async function questionSurImage(dataUrl: string, question: string): Promise<string> {
+  const messages: any[] = [{ role: "user", content: [{ type: "text", text: question }, { type: "image_url", image_url: { url: dataUrl } }] }];
+  const cle = NVIDIA_KEY();
+  if (cle) try {
+    const r = await suivreFetch("nvidia", () => fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${cle}` },
+      body: JSON.stringify({ model: NEMOTRON, messages, max_tokens: 1500 }), signal: AbortSignal.timeout(30_000),
+    }));
+    const texte = r.ok ? cleanModelResponse((await r.json()).choices?.[0]?.message?.content ?? "") : "";
+    if (texte) return texte;
+  } catch {}
+  return (await completionGemini(messages as ChatMessage[], 100)).text;
 }
 
 // ─── Génération média — Gemini exclusif (images, vidéo, voix) ─────────────────
@@ -512,14 +549,14 @@ function pcmToWav(pcmBase64: string, sampleRate: number, channels: number, bitsP
 /** Génère une voix off via le TTS natif Gemini — retourne un data: URL WAV prêt à jouer. */
 export async function generateSpeechGemini(texte: string, voiceName: string = "Kore"): Promise<string> {
   const client = getGeminiClient();
-  const response = await client.models.generateContent({
+  const response = await suivre("gemini_voix", () => client.models.generateContent({
     model: GEMINI_TTS_MODEL,
     contents: [{ role: "user", parts: [{ text: texte }] }],
     config: {
       responseModalities: ["AUDIO"],
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
     },
-  });
+  }));
   const part = response.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
   const inline = part?.inlineData;
   if (!inline?.data) throw new Error("Aucun audio renvoyé par Gemini");

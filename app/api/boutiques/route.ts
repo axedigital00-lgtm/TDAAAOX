@@ -1,7 +1,7 @@
 // Multi-boutique (Palier 2) — liste et création de boutiques supplémentaires
 // pour un compte déjà propriétaire d'au moins une boutique.
 import { deviseDuPays } from "@/lib/ai-agent";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { planActif } from "@/lib/abonnement";
@@ -10,6 +10,7 @@ import { slugify, slugBoutiqueValide } from "@/lib/utils";
 import { z } from "zod";
 import { generateStoreConfig } from "@/lib/generate-store-config";
 import { MANIFESTE_LIBRAIRIE, provisionerThemeInitial } from "@/lib/axso-design-library";
+import { enregistrerFiche, preparerFicheEtVisuels } from "@/lib/visuels-ia/service";
 import { notifierMarchand } from "@/lib/notifications-marchand";
 import { boutiquesDuCompte } from "@/lib/tenant";
 
@@ -139,6 +140,8 @@ export async function POST(req: Request) {
   // Provisionne un design de la bibliothèque AXSO Design d'après la
   // catégorie — non bloquant, la boutique reste sur le socle par défaut
   // ("terre-et-or") en cas d'échec.
+  // Images IA du design : à partir de ce que le marchand a saisi (lib/visuels-ia).
+  await enregistrerFiche(tenant.id, null).catch(() => {});
   try {
     const fichierForce = MANIFESTE_LIBRAIRIE.some((e) => e.fichier === data.themeId) ? data.themeId : undefined;
     const theme = await provisionerThemeInitial({
@@ -153,6 +156,7 @@ export async function POST(req: Request) {
   } catch (err) {
     console.warn("[API/BOUTIQUES] Provisionnement bibliothèque échoué (non bloquant):", err);
   }
+  after(() => preparerFicheEtVisuels(tenant.id).catch((e) => console.warn("[API/BOUTIQUES] visuels:", e instanceof Error ? e.message : e)));
 
   return NextResponse.json({ success: true, tenantId: tenant.id, slug: tenant.slug }, { status: 201 });
 }

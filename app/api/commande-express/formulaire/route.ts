@@ -8,12 +8,22 @@ import { lireFormulaire, LIBELLES_DEFAUT, MODELES, schemaFormulaire } from "@/li
 
 const schemaAb = z.object({ actif: z.boolean(), texteB: z.string().trim().min(2).max(40) });
 
-export async function GET() {
+/** Produit physique de la boutique, pour un formulaire qui lui est propre. */
+const produitDe = (tenantId: string, id: string | null) => (id ? prisma.produit.findFirst({ where: { id, tenantId }, select: { id: true } }) : null);
+
+export async function GET(req: NextRequest) {
   const c = await contexteMarchand("lecture");
   if ("erreur" in c) return c.erreur;
+  const produitId = req.nextUrl.searchParams.get("produit");
+  const [propre, produits, propres] = await Promise.all([
+    produitId ? prisma.formulaireProduit.findUnique({ where: { tenantId_produitId: { tenantId: c.tenantId, produitId } } }) : null,
+    prisma.produit.findMany({ where: { tenantId: c.tenantId, type: { in: ["physique", "dropshipping"] } }, select: { id: true, nom: true }, orderBy: { nom: "asc" }, take: 300 }),
+    prisma.formulaireProduit.findMany({ where: { tenantId: c.tenantId }, select: { produitId: true } }),
+  ]);
   const r = await prisma.reglagesCommandeExpress.findUnique({ where: { tenantId: c.tenantId } });
   return NextResponse.json({
-    formulaire: lireFormulaire(r?.formulaire, r?.demanderEmail ?? false),
+    formulaire: lireFormulaire(propre?.formulaire ?? r?.formulaire, r?.demanderEmail ?? false),
+    propre: !!propre, produits: produits.map((p) => ({ ...p, propre: propres.some((x) => x.produitId === p.id) })),
     abTest: (r?.abTest as { actif?: boolean; texteB?: string; debut?: string } | null) ?? { actif: false, texteB: "" },
     reglages: { couleur: r?.couleur ?? "#0A1A33", texteBouton: r?.texteBouton ?? "Commander maintenant" },
     modeles: Object.entries(MODELES).map(([id, m]) => ({ id, ...m })), libellesDefaut: LIBELLES_DEFAUT,
@@ -25,6 +35,19 @@ export async function PATCH(req: NextRequest) {
   if ("erreur" in c) return c.erreur;
   const b = await req.json().catch(() => ({}));
   const data: Prisma.ReglagesCommandeExpressUpdateInput = {};
+  // Formulaire d'un produit : enregistré à part, ou retiré pour revenir à celui de la boutique.
+  if (typeof b.produitId === "string" && b.produitId) {
+    if (!(await produitDe(c.tenantId, b.produitId))) return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
+    if (b.retirer === true) {
+      await prisma.formulaireProduit.deleteMany({ where: { tenantId: c.tenantId, produitId: b.produitId } });
+      return NextResponse.json({ ok: true });
+    }
+    const f = schemaFormulaire.safeParse(b.formulaire);
+    if (!f.success) return NextResponse.json({ error: f.error.issues[0]?.message ?? "Formulaire invalide" }, { status: 400 });
+    const formulaire = f.data as Prisma.InputJsonValue;
+    await prisma.formulaireProduit.upsert({ where: { tenantId_produitId: { tenantId: c.tenantId, produitId: b.produitId } }, create: { tenantId: c.tenantId, produitId: b.produitId, formulaire }, update: { formulaire } });
+    return NextResponse.json({ ok: true });
+  }
   if (b.formulaire !== undefined) {
     const f = schemaFormulaire.safeParse(b.formulaire);
     if (!f.success) return NextResponse.json({ error: f.error.issues[0]?.message ?? "Formulaire invalide" }, { status: 400 });

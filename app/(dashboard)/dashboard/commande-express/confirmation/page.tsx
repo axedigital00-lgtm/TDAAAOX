@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Page, PageHeader, Card, Badge, Button, Banner, Icon } from "@/components/dashboard/design-system";
+import { ReglagesEquipe } from "@/components/dashboard/commande-express/ReglagesEquipe";
 import { OngletsCommandeExpress } from "@/components/dashboard/commande-express/OngletsApp";
 import { BadgeRisque } from "@/components/dashboard/commande-express/BadgeRisque";
 import { useT } from "@/components/I18nProvider";
 import { formatMontant } from "@/lib/utils";
 
 type Appel = { resultat: string; note: string | null; agentNom: string | null; rappelA: string | null; createdAt: string };
-type Element = {
+type Element = { verifiee?: boolean; assigne?: string | null; scripts?: { titre: string; texte: string }[];
   id: string; statutConfirmation: string; tentatives: number; rappelA: string | null; note: string | null; quartier: string | null; repere: string | null;
   latitude: number | null; longitude: number | null; scoreRisque: number | null; facteursRisque: { code: string; points: number; libelle: string }[] | null; champs: { libelle: string; valeur: string }[] | null; source: Record<string, string>; createdAt: string; aTraiter: boolean;
   commande: { id: string; numero: string; clientNom: string; clientTelephone: string; montantTotal: number; devise: string; ville: string; adresse: string; statut: string; livraisonStatut: string; produits: string };
@@ -35,9 +36,11 @@ function creneaux(): { label: string; date: Date }[] {
 export default function CentreConfirmationPage() {
   const t = useT();
   const [vue, setVue] = useState("a_traiter");
+  const [miens, setMiens] = useState(false);
+  const [tourniquet, setTourniquet] = useState(false);
   const [elements, setElements] = useState<Element[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
-  const charger = useCallback((v: string) => fetch(`/api/commande-express/confirmation?vue=${v}`).then((r) => (r.ok ? r.json() : null)).then((x) => { if (x) { setElements(x.elements); setStats(x.stats); } }), []);
+  const charger = useCallback((v: string) => fetch(`/api/commande-express/confirmation?vue=${v}${miens ? "&miens=1" : ""}`).then((r) => (r.ok ? r.json() : null)).then((x) => { if (x) { setElements(x.elements); setStats(x.stats); setTourniquet(!!x.tourniquet); } }), [miens]);
   useEffect(() => { setElements(null); charger(vue); }, [vue, charger]);
 
   return (
@@ -49,6 +52,7 @@ export default function CentreConfirmationPage() {
         <nav className="axd-tabs" aria-label={t("Filtre")}>
           {VUES.map((v) => <button key={v.id} type="button" className="axd-tab" aria-current={vue === v.id ? "page" : undefined} onClick={() => setVue(v.id)}>{t(v.label)}{v.id === "a_traiter" && vue === v.id && elements ? ` (${elements.length})` : ""}</button>)}
         </nav>
+        {tourniquet && <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}><input type="checkbox" checked={miens} onChange={(x) => setMiens(x.target.checked)} style={{ width: 18, height: 18 }} />{t("Seulement les commandes qui me sont confiées")}</label>}
         {!elements ? <Card><p className="axd-muted" style={{ margin: 0 }}>{t("Chargement...")}</p></Card>
           : !elements.length ? (
             <Card>
@@ -58,6 +62,7 @@ export default function CentreConfirmationPage() {
               </div>
             </Card>
           ) : elements.map((e) => <FicheAppel key={e.id} e={e} apres={() => charger(vue)} />)}
+        <ReglagesEquipe apres={() => charger(vue)} />
       </div>
     </Page>
   );
@@ -162,6 +167,8 @@ function FicheAppel({ e, apres }: { e: Element; apres: () => void }) {
         </div>
         <div className="axd-muted" style={{ fontSize: 13, marginTop: -4 }}>{e.commande.clientTelephone}</div>
 
+        {(e.assigne || e.verifiee) && <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{e.assigne && <Badge>{t("Confiée à {0}", e.assigne)}</Badge>}{e.verifiee && <Badge tone="success">{t("Numéro vérifié")}</Badge>}</div>}
+        {e.aTraiter && (e.scripts ?? []).map((sc) => <details key={sc.titre}><summary style={{ cursor: "pointer", fontSize: 13.5, fontWeight: 600 }}>{sc.titre}</summary><p style={{ margin: "8px 0 0", fontSize: 14.5, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{sc.texte}</p></details>)}
         {e.aTraiter && (
           <>
             <input className="axd-input" placeholder={t("Note (facultatif) : adresse précisée, heure préférée…")} value={note} maxLength={500} onChange={(x) => setNote(x.target.value)} />

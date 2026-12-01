@@ -12,6 +12,7 @@ export const PAGES_COMMANDE_EXPRESS = [
   { id: "abandons", label: "Abandons", href: "/dashboard/commande-express/abandons" },
   { id: "statistiques", label: "Statistiques", href: "/dashboard/commande-express/statistiques" },
   { id: "anti-fraude", label: "Anti-fraude", href: "/dashboard/commande-express/anti-fraude" },
+  { id: "sheets", label: "Google Sheets", href: "/dashboard/commande-express/sheets" },
   { id: "integrations", label: "Intégrations", href: "/dashboard/commande-express/integrations" },
 ];
 

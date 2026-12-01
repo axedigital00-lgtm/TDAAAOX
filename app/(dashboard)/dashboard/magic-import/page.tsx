@@ -102,7 +102,7 @@ export default function MagicImportPage() {
         </div>
         <div>
           <h1 className="text-2xl font-bold text-gray-900 font-[family-name:var(--merchant-font)]">{t("Magic Import")}</h1>
-          <p className="text-gray-400 text-sm">{t("Gemini + Flux.1 génère votre catalogue complet avec images ultra HD en quelques secondes")}</p>
+          <p className="text-gray-400 text-sm">{t("Décrivez vos produits : l'IA prépare votre catalogue, puis crée les photos après l'import.")}</p>
         </div>
         {phase === "review" && (
           <button onClick={reset}
@@ -123,7 +123,7 @@ export default function MagicImportPage() {
                 <p className="text-sm font-bold text-amber-800 mb-1">{t("Comment ça marche")}</p>
                 <p className="text-sm text-amber-700 leading-relaxed">
                   {t("Décrivez votre boutique en quelques mots →")}{" "}<strong>{t("Gemini")}</strong>{" "}{t("génère un catalogue complet avec descriptions, prix adaptés au marché africain, tags SEO et prompts optimisés pour")}
-                  <strong>{" "}{t("Flux.1-dev")}</strong>{t(". Les images Flux.1 ultra HD se chargent automatiquement. Sélectionnez vos produits et importez en 1 clic.")}
+                  {" "}{t("leurs photos. Sélectionnez vos produits, importez-les, puis vérifiez les photos créées dans Images IA.")}
                 </p>
               </div>
             </div>
@@ -224,10 +224,10 @@ export default function MagicImportPage() {
                 }`}>
                 {/* Image */}
                 <div className="relative aspect-square overflow-hidden bg-gray-50">
-                  <img src={p.imageUrl} alt={p.nom}
+                  {p.imageUrl && <img src={p.imageUrl} alt={p.nom}
                     className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                     loading="lazy"
-                  />
+                  />}
                   {/* Selection badge */}
                   <div className={`absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center border-2 transition-all shadow-sm ${
                     p.selected ? "bg-amber-400 border-amber-400" : "bg-white/90 border-gray-300"
@@ -299,7 +299,7 @@ export default function MagicImportPage() {
           </div>
           <h2 className="text-2xl font-black text-gray-900 mb-2">{t("Catalogue importé !")}</h2>
           <p className="text-gray-400 text-sm mb-8 max-w-md">
-            {importedCount} produit{importedCount > 1 ? "s" : ""}{" "}{t("ajouté")}{importedCount > 1 ? "s" : ""}{" "}{t("à votre boutique avec des images Flux.1 haute définition. Stella peut maintenant les enrichir et les promouvoir.")}
+            {importedCount} produit{importedCount > 1 ? "s" : ""}{" "}{t("ajouté")}{importedCount > 1 ? "s" : ""}{" "}{t("à votre boutique. Leurs photos se créent en arrière-plan : suivez-les dans Images IA.")}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/dashboard/produits"

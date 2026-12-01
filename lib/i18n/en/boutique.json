@@ -612,5 +612,8 @@
  "Luxe or": "Gold Luxury",
  "0 -10px 40px rgba(0,0,0,.55)": "0 -10px 40px rgba(0,0,0,.55)",
  "Mobile compact": "Compact Mobile",
- "0 -6px 24px rgba(0,0,0,.2)": "0 -6px 24px rgba(0,0,0,.2)"
+ "0 -6px 24px rgba(0,0,0,.2)": "0 -6px 24px rgba(0,0,0,.2)",
+ "Vérifiez votre numéro": "Verify your number",
+ "Entrez le code à 6 chiffres reçu sur WhatsApp.": "Enter the 6-digit code received on WhatsApp.",
+ "Valider mon code": "Confirm my code"
 }

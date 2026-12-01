@@ -4,7 +4,7 @@ import { COOKIE_PARRAIN } from "@/lib/parrainage-regles";
 import { aiLimiter, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { annoncerInscription } from "@/lib/push";
 import { NextResponse, after } from "next/server";
-import { generateProductImageUrl, buildProductImagePrompt } from "@/lib/image-gen";
+import { enregistrerFiche, preparerVisuels, traiterVisuels } from "@/lib/visuels-ia/service";
 import { prisma } from "@/lib/prisma";
 import { compare, hash } from "@/lib/mots-de-passe";
 import { analyserBusinessEtCreerPlan, deviseDuPays } from "@/lib/ai-agent";
@@ -59,6 +59,7 @@ const schemaExecuter = z.object({
       label: z.string(),
       config: z.record(z.string(), z.any()),
     })).optional(),
+    contexte: z.unknown().optional(), // relu et borné par lireFiche
   }),
   compte: z.object({
     name: z.string().min(2),
@@ -232,6 +233,8 @@ export async function POST(request: Request) {
           try { await f(); } catch (err) { console.warn(`[API/AI/ONBOARDING] ${nom} (non bloquant):`, err instanceof Error ? err.message.slice(0, 160) : err); }
         };
         await etape("parrainage", () => rattacherFilleul(tenant.id, { email: compte.email, telephone: compte.whatsapp }, codeParrain));
+        // Avant le thème : ses emplacements d'images et ses rayons en dépendent.
+        await etape("contexte", () => enregistrerFiche(tenant.id, plan.contexte));
         // Design de la bibliothèque AXSO Design choisi par plan.themeId, avec les vrais produits.
         await etape("thème", async () => {
           const theme = await provisionerThemeInitial({
@@ -249,14 +252,9 @@ export async function POST(request: Request) {
           lien: "/dashboard/builder",
         }));
         await etape("annonce", () => annoncerInscription({ name: compte.name, email: compte.email, role: "owner", tenantId: tenant.id }));
-        // Visuels des produits proposés (brouillons) : en dernier, chacun limité à 20 s.
-        await etape("visuels", () => Promise.all(produitsCreees.map(async (p) => {
-          const url = await Promise.race([
-            generateProductImageUrl(buildProductImagePrompt(p.nom, p.categorie || plan.categorie), tenant.id),
-            new Promise<string>((ok) => setTimeout(() => ok(""), 20_000)),
-          ]);
-          if (url && !url.startsWith("data:")) await prisma.produit.update({ where: { id: p.id }, data: { images: [url] } });
-        })));
+        // Images du design et des produits, textes adaptés : en file. Ce passage en crée le plus possible ;
+        // la tâche de 5 minutes et le tableau de bord ouvert terminent.
+        await etape("visuels", async () => { await preparerVisuels(tenant.id); await traiterVisuels({ tenantId: tenant.id, dureeMs: 50_000 }); });
       });
 
       // Aucun avis ni client fictif : la vitrine masque la section Avis tant qu'il n'y a pas de vrais avis.

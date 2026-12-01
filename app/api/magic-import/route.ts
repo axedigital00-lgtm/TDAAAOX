@@ -1,9 +1,9 @@
 // Magic Import — génération catalogue IA + import en masse
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasGemini, hasDeepSeek, completionAuto } from "@/lib/llm-client";
-import { generateProductImageUrl, buildProductImagePrompt } from "@/lib/image-gen";
+import { demanderImagesProduits, traiterVisuels } from "@/lib/visuels-ia/service";
 import { slugify } from "@/lib/utils";
 import { z } from "zod";
 
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     const devise = tenant?.devise || "XOF";
 
     if (!hasGemini() && !hasDeepSeek()) {
-      return NextResponse.json({ message: "Aucune clé IA configurée (GEMINI_API_KEY ou DEEPSEEK_API_KEY)." }, { status: 503 });
+      return NextResponse.json({ message: "Aucune clé IA configurée (GEMINI_API_KEY ou NVIDIA_API_KEY)." }, { status: 503 });
     }
 
     const result = await completionAuto(
@@ -75,17 +75,8 @@ export async function POST(request: Request) {
 
     let produits: any[] = JSON.parse(jsonMatch[0]);
 
-    // Génère les visuels produits via Gemini (échoue silencieusement par produit — jamais tout l'import)
-    produits = await Promise.all(produits.map(async (p, i) => {
-      const imagePrompt = p.imagePrompt || buildProductImagePrompt(p.nom, p.categorie);
-      return {
-        ...p,
-        imageUrl: await generateProductImageUrl(imagePrompt, tenantId),
-        imagePrompt,
-        slug: slugify(p.nom) + "-" + Date.now().toString(36) + i,
-        devise,
-      };
-    }));
+    // Les photos sont créées après l'import, en arrière-plan (lib/visuels-ia) : l'analyse répond vite.
+    produits = produits.map((p, i) => ({ ...p, imageUrl: "", slug: slugify(p.nom) + "-" + Date.now().toString(36) + i, devise }));
 
     return NextResponse.json({ produits, total: produits.length });
   } catch (err: any) {
@@ -110,11 +101,12 @@ export async function PUT(request: Request) {
 
     let created = 0;
     const errors: string[] = [];
+    const sansPhoto: { id: string; nom: string; categorie: string | null }[] = [];
 
     for (const p of produits) {
       try {
         const slug = p.slug || `${slugify(p.nom)}-${Date.now().toString(36)}`;
-        await prisma.produit.create({
+        const cree = await prisma.produit.create({
           data: {
             tenantId,
             nom: String(p.nom || "Produit"),
@@ -130,12 +122,17 @@ export async function PUT(request: Request) {
             actif: true,
           },
         });
+        if (!cree.images.length) sansPhoto.push({ id: cree.id, nom: cree.nom, categorie: cree.categorie });
         created++;
       } catch (e: any) {
         errors.push(p.nom || "inconnu");
       }
     }
 
+    if (sansPhoto.length) after(async () => {
+      try { await demanderImagesProduits(tenantId, sansPhoto); await traiterVisuels({ tenantId, dureeMs: 40_000 }); }
+      catch (e) { console.warn("[MAGIC-IMPORT] images:", e instanceof Error ? e.message : e); }
+    });
     return NextResponse.json({
       created,
       errors: errors.length,

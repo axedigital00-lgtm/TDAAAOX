@@ -37,6 +37,7 @@ export const NAV: EntreeNav[] = [
   { section: "fournisseurs", href: "/admin/fournisseurs", nom: "Fournisseurs", icone: "ShieldCheck", gestion: true },
   { section: "equipe", href: "/admin/equipe", nom: "Équipe & rôles", icone: "UserCog", gestion: true, mots: "rbac rôles permissions" },
   { section: "audit", href: "/admin/audit", nom: "Journal d'audit", icone: "ScrollText", gestion: true, mots: "audit log historique actions" },
+  { section: "integrations", href: "/admin/services", nom: "Services & quotas", icone: "Gauge", ceo: true, mots: "services quotas tokens api neon cloudflare gemini abonnements hébergement coûts alertes" },
   { section: "integrations", href: "/admin/integrations", nom: "Intégrations", icone: "Plug", gestion: true },
 ];
 

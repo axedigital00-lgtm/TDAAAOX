@@ -4953,6 +4953,9 @@ model ReglagesCommandeExpress {
   formulaire    Json? // éditeur : modèle, animation, ordre et libellés des champs, champs personnalisés, message de succès
   abTest        Json? // test A/B du texte du bouton : { actif, texteB, debut }
   relances      Json? // abandons : { actif, etapes: [minutes], message }
+  verifWhatsapp Boolean  @default(false) // code reçu sur WhatsApp avant d'enregistrer la commande
+  confirmation  Json? // centre de confirmation : { tourniquet: { actif, agents }, scripts }
+  tour          Int      @default(0) // position du tourniquet des agents
   pixelsServeur Json? // { metaToken, tiktokToken (chiffrés), metaTestCode, modePurchase: creation | confirmation }
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -5041,6 +5044,8 @@ model CommandeExpress {
   source             Json     @default("{}") // utm_*, fbclid, ttclid, gclid, page, référent
   statutConfirmation String   @default("a_confirmer") // a_confirmer | confirmee | injoignable | rappeler | annulee | faux_numero
   agentId            String?
+  assigneA           String? // agent désigné par le tourniquet
+  verifiee           Boolean   @default(false) // numéro vérifié par code WhatsApp
   montantEncaisse    Float?
   scoreRisque        Int?
   facteursRisque     Json?
@@ -5078,4 +5083,145 @@ model AppelConfirmation {
 
   @@index([tenantId, createdAt])
   @@index([commandeExpressId])
+}
+
+/// File des images IA d'une boutique (emplacements du design et produits) et de ses textes adaptés.
+model VisuelIa {
+  id              String    @id @default(cuid())
+  tenantId        String
+  cle             String // banniere | univers-1… | galerie-1… | apropos | produit:<id> | textes
+  type            String // design | produit | textes
+  consigne        String
+  sujet           String    @default("") // ce que l'image doit montrer (vérification)
+  largeur         Int       @default(1024)
+  hauteur         Int       @default(1024)
+  statut          String    @default("attente") // attente | encours | pret | echec | remplace
+  priorite        Int       @default(1) // 0 bannières et produits, 1 le reste, 2 « refaire »
+  url             String?
+  aVerifier       Boolean   @default(false) // vérification IA indisponible
+  garde           Boolean   @default(false) // confirmée par le marchand
+  essais          Int       @default(0)
+  erreur          String?
+  prochainEssaiAt DateTime  @default(now())
+  verrouAt        DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([tenantId, cle])
+  @@index([statut, prochainEssaiAt])
+}
+
+/// Ce que vend la boutique, vu par l'IA : guide les images et les textes du design.
+model ContexteBoutique {
+  tenantId  String   @id
+  fiche     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Formulaire Releasit propre à un produit (sinon celui de la boutique).
+model FormulaireProduit {
+  id         String   @id @default(cuid())
+  tenantId   String
+  produitId  String
+  formulaire Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([tenantId, produitId])
+}
+
+/// Code envoyé sur WhatsApp pour vérifier le numéro d'un acheteur (Releasit). Seule l'empreinte est gardée.
+model CodeCommandeWhatsapp {
+  id        String    @id @default(cuid())
+  tenantId  String
+  telephone String
+  empreinte String
+  essais    Int       @default(0)
+  expireAt  DateTime
+  utiliseAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([tenantId, telephone, createdAt])
+}
+
+/// Compte Google relié par une boutique pour ses commandes Releasit (jeton chiffré au repos).
+model ConnexionSheets {
+  tenantId     String    @id
+  jeton        String // refresh token chiffré (lib/chiffrement.ts)
+  email        String?
+  actif        Boolean   @default(true)
+  colonnes     Json      @default("[]") // clés choisies, dans l'ordre (vide : toutes)
+  secretRetour String // chiffré : signe les statuts renvoyés par la feuille
+  erreur       String?
+  synchroAt    DateTime?
+  verrouAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// Feuille Google d'une boutique et règle des commandes qui y vont.
+model FeuilleReleasit {
+  id            String   @id @default(cuid())
+  tenantId      String
+  spreadsheetId String
+  url           String
+  nom           String
+  onglet        String   @default("Commandes")
+  regle         Json // { type: toutes | ville | produit | autres, valeurs: [] }
+  entetes       Json     @default("[]") // colonnes écrites dans cette feuille
+  actif         Boolean  @default(true)
+  erreur        String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+/// Commande déjà écrite dans une feuille : évite les doublons et les réécritures inutiles.
+model LigneSheets {
+  id                String   @id @default(cuid())
+  tenantId          String
+  feuilleId         String
+  commandeExpressId String
+  empreinte         String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([feuilleId, commandeExpressId])
+  @@index([tenantId])
+}
+
+/// Appels par jour aux services qui font tourner la plateforme (IA, e-mails, paiements…).
+model CompteurService {
+  id      String @id @default(cuid())
+  service String
+  jour    String // AAAA-MM-JJ (UTC)
+  appels  Int    @default(0)
+  echecs  Int    @default(0)
+  quotas  Int    @default(0) // refus « quota dépassé » ou « paiement requis »
+  dureeMs Int    @default(0)
+  unites  Float  @default(0)
+
+  @@unique([service, jour])
+  @@index([jour])
+}
+
+/// État, abonnement et alertes d'un service (page « Services & quotas » du Command Center).
+model EtatService {
+  service     String    @id
+  offre       String?
+  prix        Float?
+  devise      String    @default("USD")
+  echeance    DateTime?
+  plafond     Float? // limite saisie, quand le service ne la donne pas
+  releve      Json? // dernières valeurs lues chez le fournisseur
+  releveAt    DateTime?
+  tentativeAt DateTime?
+  erreur      String?
+  epuiseAt    DateTime?
+  niveau      Int       @default(0) // dernier palier alerté : 0, 70, 90, 100
+  periode     String? // jour ou mois du palier
+  rappelJours Int? // dernier rappel d'échéance envoyé (7, 3, 1, 0)
+  updatedAt   DateTime  @updatedAt
 }

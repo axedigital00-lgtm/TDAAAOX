@@ -430,7 +430,12 @@ export function personnaliserAccueilLibrairie(vueHtml: string, p: { nom: string;
   if (paragraphe && p.description?.trim()) paragraphe.set_content(echapperHtml(p.description.trim()));
   if (bouton) bouton.set_content("Voir la boutique");
   const gardes = new Set([surtitre && p.accroche?.trim() ? surtitre : null, paragraphe && p.description?.trim() ? paragraphe : null, bouton]);
-  for (const e of textes) if (!gardes.has(e)) e.remove();
+  for (const e of textes) if (!gardes.has(e)) {
+    // Le cadre qui ne contenait que ce texte part avec lui (sinon une case vide reste dans la bannière).
+    let cible = e;
+    for (let p = e.parentNode as ParsedElement | null; p && p !== entete && p.tagName && p.children.length === 1 && p.children[0] === cible && p.childNodes.every((n) => n === cible || !n.text.trim()); p = p.parentNode as ParsedElement | null) cible = p;
+    cible.remove();
+  }
 
   // Cartes de démonstration (faux produits, faux prix) : la grille se remplit avec les vrais produits.
   (grille.id === "homeGrid" ? grille : grille.querySelector("#homeGrid"))!.set_content("");

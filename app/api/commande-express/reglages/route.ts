@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireNiveau } from "@/lib/permissions-server";
 import { lireReglages, nettoyerReglages } from "@/lib/commande-express/reglages";
 import { lireRelances } from "@/lib/commande-express/abandons";
+import { codeConfigure } from "@/lib/commande-express/code-whatsapp";
 import { lirePixels } from "@/lib/commande-express/pixels-serveur";
 
 async function contexte(niveau: "lecture" | "ecriture") {
@@ -35,7 +36,7 @@ export async function GET() {
   const parId = new Map(commandes.map((x) => [x.id, x]));
   const zones = Array.isArray((tenant?.parametresLivraison as any)?.zones) ? (tenant!.parametresLivraison as any).zones.length : 0;
   return NextResponse.json({
-    reglages, slug: tenant?.slug, zonesConfigurees: zones,
+    reglages, codeDisponible: codeConfigure(), slug: tenant?.slug, zonesConfigurees: zones,
     miseEnRoute: { offres, formulaire: !!brut?.formulaire, relances: lireRelances(brut?.relances).actif, pixels: !!(px.metaToken || px.tiktokToken) },
     stats: Object.fromEntries(parStatut.map((s) => [s.statutConfirmation, s._count._all])),
     recentes: recentes.map((r) => ({ ...r, commande: parId.get(r.commandeId!) ?? null })),
@@ -47,5 +48,5 @@ export async function PATCH(req: NextRequest) {
   if ("erreur" in c) return c.erreur;
   const maj = nettoyerReglages((await req.json().catch(() => ({}))) ?? {});
   const r = await prisma.reglagesCommandeExpress.upsert({ where: { tenantId: c.tenantId }, create: { tenantId: c.tenantId, ...maj }, update: maj });
-  return NextResponse.json({ reglages: { actif: r.actif, boutonCollant: r.boutonCollant, texteBouton: r.texteBouton, couleur: r.couleur, demanderEmail: r.demanderEmail, limiteParJour: r.limiteParJour } });
+  return NextResponse.json({ reglages: { actif: r.actif, boutonCollant: r.boutonCollant, texteBouton: r.texteBouton, couleur: r.couleur, demanderEmail: r.demanderEmail, limiteParJour: r.limiteParJour, verifWhatsapp: r.verifWhatsapp } });
 }

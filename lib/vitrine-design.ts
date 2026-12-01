@@ -24,6 +24,7 @@ import { affichageVisiteur, arrondir, lireMarches } from "./commerce/marches";
 import { deviseVisiteur, paysVisiteur } from "./devise-visiteur";
 import { tauxDuJour } from "./taux-change";
 import { cookies } from "next/headers";
+import { appliquerVisuels } from "./visuels-ia/service";
 import { COOKIE_APERCU, lireJetonApercu } from "./builder/apercu";
 import { COOKIE_XP, varianteVitrine } from "./builder/experiences";
 
@@ -136,16 +137,19 @@ function remplirGrillesArbre(nodes: BlockNode[], cat: Catalogue): BlockNode[] {
 async function rafraichirGrillesProduits(cfg: ThemeConfig, themeId: string, tenantId: string): Promise<ThemeConfig> {
   const tree = cfg.builderTree ?? [];
   if (!RE_GRILLE.test((cfg.builderHtml ?? "") + (cfg.builderHtmlProduits ?? "") + JSON.stringify(tree))) return cfg;
-  const [theme, tenant, produits, ordreCategories] = await Promise.all([
+  const [theme, tenant, tous, ordreCategories] = await Promise.all([
     prisma.theme.findUnique({ where: { id: themeId }, select: { slug: true } }),
-    prisma.tenant.findUnique({ where: { id: tenantId }, select: { slug: true, devise: true, commissionRate: true, marches: true } }),
-    prisma.produit.findMany({ where: { tenantId, actif: true }, orderBy: { createdAt: "desc" }, take: 500 }), // ponytail: tout le catalogue en HTML, paginer au-delà de 500
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { slug: true, devise: true, commissionRate: true, marches: true, statut: true } }),
+    // Tous les produits : ceux pas encore validés ne sont montrés que dans une boutique non publiée (voir plus bas).
+    prisma.produit.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 500 }), // ponytail: tout le catalogue en HTML, paginer au-delà de 500
     prisma.categorieProduit.findMany({ where: { tenantId }, orderBy: [{ ordre: "asc" }, { createdAt: "asc" }], select: { nom: true } }),
   ]);
+  // Boutique publiée : produits validés seulement. Non publiée (visible de son équipe seule) : aussi ceux
+  // proposés à l'inscription, pour que le marchand voie sa boutique telle qu'elle sera.
+  const produits = tous.filter((p) => p.actif || (tenant?.statut !== "active" && !tous.some((x) => x.actif)));
   const fichier = theme ? fichierDepuisSlugTheme(theme.slug) : null;
   // Design de la bibliothèque : carte du manifeste ; boutique complète importée : carte tirée du fichier.
   const carte = cfg.axsoDesignCarteTemplate ?? MANIFESTE_LIBRAIRIE.find((e) => e.fichier === fichier)?.carteTemplate;
-  // Sans produit, on garde les cartes de démonstration du design.
   if (!tenant || !carte || produits.length === 0) return cfg;
   const taux = tenant.commissionRate ?? 0.1;
   const [deviseParDefaut, pays, tauxChange] = await Promise.all([deviseVisiteur(tenant.devise), paysVisiteur(), tauxDuJour()]); // prix des cartes dans la devise du visiteur (ou de son marché), aux taux du jour
@@ -197,5 +201,6 @@ export async function resolveConfigVitrine(themeId: string, tenantId: string, sa
     prisma.collection.findMany({ where: { tenantId, actif: true }, orderBy: { createdAt: "desc" }, select: { slug: true, nom: true } }),
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { slug: true, nomBoutique: true, logoUrl: true } }),
   ]);
-  return appliquerConstructeur(corrigerLiensDesign(await rafraichirGrillesProduits(cfg, themeId, tenantId), { slug: tenant?.slug, collections, digital: cfg.modeBoutique === "digital", nom: tenant?.nomBoutique, logoUrl: tenant?.logoUrl }));
+  const design = await appliquerVisuels(await rafraichirGrillesProduits(cfg, themeId, tenantId), tenantId);
+  return appliquerConstructeur(corrigerLiensDesign(design, { slug: tenant?.slug, collections, digital: cfg.modeBoutique === "digital", nom: tenant?.nomBoutique, logoUrl: tenant?.logoUrl }));
 }

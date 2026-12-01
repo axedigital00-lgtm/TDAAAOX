@@ -24,6 +24,9 @@ import { passePaiements } from "@/lib/paiements/abonnement";
 import { passeVersements } from "@/lib/paiements/versements-marchands";
 import { passeAbandons } from "@/lib/commande-express/abandons";
 import { passeAchats } from "@/lib/ia/achats";
+import { passeSheets } from "@/lib/commande-express/sheets";
+import { passeServices } from "@/lib/services-suivi/releves";
+import { traiterVisuels } from "@/lib/visuels-ia/service";
 import { passeLogistique } from "@/lib/logistique/service";
 
 export const maxDuration = 60;
@@ -46,6 +49,9 @@ const taches = {
   versements: () => passeVersements(),
   achatsCoins: () => passeAchats(),
   abandonsReleasit: () => passeAbandons(),
+  sheets: () => passeSheets(),
+  services: () => passeServices(),
+  visuels: () => traiterVisuels({ dureeMs: 25_000 }),
 };
 type Tache = keyof typeof taches;
 

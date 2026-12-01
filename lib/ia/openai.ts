@@ -1,10 +1,12 @@
 // Client OpenAI minimal : texte (Responses API) et images, avec la consommation réelle de jetons.
+import { suivreFetch } from "@/lib/services-suivi/compteur";
+
 export const MODELE_TEXTE = () => process.env.OPENAI_MODELE_TEXTE || "gpt-5-mini";
 export const MODELE_IMAGE = () => process.env.OPENAI_MODELE_IMAGE || "gpt-image-1-mini";
 export const openaiConfigure = () => !!process.env.OPENAI_API_KEY;
 
 const appel = async (chemin: string, corps: unknown, delai = 120_000) => {
-  const r = await fetch(`https://api.openai.com/v1${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(corps), signal: AbortSignal.timeout(delai) });
+  const r = await suivreFetch("openai", () => fetch(`https://api.openai.com/v1${chemin}`, { method: "POST", headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(corps), signal: AbortSignal.timeout(delai) }));
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`OpenAI ${r.status} ${d?.error?.code ?? ""}`.trim());
   return d;

@@ -59,7 +59,7 @@
     ".axce-barre button{animation:" + anim + "}@media (prefers-reduced-motion:reduce){.axce-barre button{animation:none}}" +
     ".axce-boite textarea{width:100%;box-sizing:border-box;min-height:80px;border:1.5px solid #e3e3e3;border-radius:12px;padding:10px 12px;font:16px/1.4 inherit;font-family:inherit}" +
     ".axce-sous{margin:-6px 0 10px;font-size:13.5px;color:#555}.axce-cons{font-size:11.5px;color:#888;margin:8px 0 0}.axce-chk{display:flex;gap:10px;align-items:center;font-weight:500!important}.axce-chk input{width:20px!important;height:20px!important}";
-  var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+  var st = document.createElement("style"); st.textContent = css + (F.css || ""); document.head.appendChild(st);
 
   // Test A/B du texte du bouton : variante tirée une fois par visiteur, gardée sur cet appareil.
   var groupeAb = "A";
@@ -272,11 +272,26 @@
         zone: v("zone") || undefined, quartier: v("quartier") || undefined, repere: v("repere") || undefined, position: position || undefined,
       };
       var essai = 0;
-      (function envoyer() {
+      // Code WhatsApp : demandé seulement si la boutique l'exige ; les champs remplis sont gardés.
+      function demanderCode(message) {
+        var b = boite.querySelector(".axce-otp");
+        if (!b) {
+          b = el("div", { class: "axce-otp" }, "<label for=\"axce-code\">" + t("codeTitre", "Vérifiez votre numéro") + "</label><p class=\"axce-cons\">" + t("codeTexte", "Entrez le code à 6 chiffres reçu sur WhatsApp.") + "</p>" +
+            '<input id="axce-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><button type="button" class="axce-pos axce-re">' + t("codeRenvoyer", "Renvoyer le code") + "</button>");
+          form.insertBefore(b, envoi);
+          b.querySelector(".axce-re").addEventListener("click", function () { corps.renvoyerCode = true; corps.codeWhatsapp = undefined; envoi.disabled = true; essai = 0; envoyer(); });
+        }
+        envoi.disabled = false; envoi.textContent = t("codeValider", "Valider mon code");
+        erreur(message); b.querySelector("input").focus();
+      }
+      var champCode = boite.querySelector("#axce-code"); if (champCode) corps.codeWhatsapp = champCode.value.trim();
+      function envoyer() {
         fetch("/api/commande-express/" + encodeURIComponent(C.slug), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })
           .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, statut: r.status, d: d }; }); })
           .then(function (x) {
             if (x.statut === 409 && /cours/.test(x.d.error || "") && essai++ < 5) return setTimeout(envoyer, 1500);
+            corps.renvoyerCode = undefined;
+            if (x.statut === 428) return demanderCode(x.d.error);
             if (!x.ok) { envoi.disabled = false; envoi.textContent = (F.boutonEnvoi ? echap(F.boutonEnvoi) : t("valider", "Commander · paiement à la livraison")); return erreur(x.d.error || t("errServeur", "Commande impossible pour le moment.")); }
             try { localStorage.removeItem(cleStock); } catch (e) {}
             try { localStorage.removeItem(ATTENTE); } catch (e) {}
@@ -290,7 +305,8 @@
             try { localStorage.setItem(ATTENTE, JSON.stringify({ at: Date.now(), corps: corps })); } catch (e) {}
             erreur(t("hors", "Pas de réseau : votre commande partira dès que la connexion revient."));
           });
-      })();
+      }
+      envoyer();
     });
     function erreur(m) { err.textContent = m; err.hidden = false; }
     function succes(d) {
