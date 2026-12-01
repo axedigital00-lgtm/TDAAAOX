@@ -1,36 +1,57 @@
-// Centre de confirmation : tourniquet (chaque commande attribuée à un agent, à tour de rôle) et scripts d'appel.
+// Équipe de confirmation Releasit COD AXSO : attribution automatique des appels en tourniquet, scripts
+// d'appel (par défaut et par produit), réputation partagée entre boutiques (option, comptes seulement).
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
-export const schemaEquipe = z.object({
-  tourniquet: z.object({ actif: z.boolean(), agents: z.array(z.string().max(40)).max(30) }).default({ actif: false, agents: [] }),
-  scripts: z.array(z.object({ titre: z.string().trim().min(1).max(60), texte: z.string().trim().min(5).max(1500) })).max(8).default([]),
-});
-export type Equipe = z.infer<typeof schemaEquipe>;
-export const SCRIPT_DEFAUT = { titre: "Confirmation", texte: "Bonjour {client}, ici {boutique}. Vous avez commandé {produits} pour {total}, à payer à la livraison à {ville}. C'est bien pour vous ? Quel jour vous arrange pour la livraison ?" };
-export const lireEquipe = (brut: unknown): Equipe => { const r = schemaEquipe.safeParse(brut ?? {}); return r.success ? r.data : schemaEquipe.parse({}); };
-export const remplirScript = (texte: string, v: Record<"client" | "boutique" | "produits" | "total" | "ville" | "numero", string>) => texte.replace(/\{(client|boutique|produits|total|ville|numero)\}/g, (_, k: keyof typeof v) => v[k] ?? "");
+export const schemaEquipe = z.object({ tourniquet: z.boolean(), agents: z.array(z.string().max(40)).max(50) });
+export type Equipe = z.infer<typeof schemaEquipe> & { prochain?: number };
+export const lireEquipe = (brut: unknown): Equipe => {
+  const r = schemaEquipe.safeParse(brut);
+  return r.success ? { ...r.data, prochain: Number((brut as { prochain?: number }).prochain) || 0 } : { tourniquet: false, agents: [], prochain: 0 };
+};
 
-/** Agent suivant. `tour` est incrémenté en base : deux commandes simultanées ne tombent pas sur le même. */
-export const agentDuTour = (agents: string[], tour: number): string | null => (agents.length ? agents[((tour % agents.length) + agents.length) % agents.length] : null);
-
-/** Comptes qui peuvent confirmer des commandes : propriétaires et membres actifs. */
-export async function agentsPossibles(tenantId: string) {
-  const [p, m] = await Promise.all([
-    prisma.proprietaireBoutique.findMany({ where: { tenantId }, select: { user: { select: { id: true, name: true, email: true } } } }),
-    prisma.membreEquipe.findMany({ where: { tenantId, statut: "actif", userId: { not: null } }, select: { userId: true, nom: true } }),
-  ]);
-  const l = [...p.map((x) => ({ id: x.user.id, nom: x.user.name || x.user.email || "Propriétaire" })), ...m.map((x) => ({ id: x.userId!, nom: x.nom }))];
-  return [...new Map(l.map((a) => [a.id, a])).values()];
+/** Agent suivant du tourniquet (et l'index à garder pour le suivant). */
+export function agentSuivant(e: Equipe): { agentId: string | null; prochain: number } {
+  if (!e.tourniquet || !e.agents.length) return { agentId: null, prochain: e.prochain ?? 0 };
+  const i = (e.prochain ?? 0) % e.agents.length;
+  return { agentId: e.agents[i], prochain: (i + 1) % e.agents.length };
 }
 
+/** Attribue une commande Releasit au prochain agent (incrément atomique du pointeur). */
 export async function attribuer(tenantId: string, ficheId: string) {
-  const r = await prisma.reglagesCommandeExpress.findUnique({ where: { tenantId }, select: { confirmation: true } });
-  const e = lireEquipe(r?.confirmation);
-  if (!e.tourniquet.actif) return;
-  const presents = new Set((await agentsPossibles(tenantId)).map((a) => a.id));
-  const agents = e.tourniquet.agents.filter((a) => presents.has(a)); // un membre suspendu ne reçoit plus rien
-  if (!agents.length) return;
-  const { tour } = await prisma.reglagesCommandeExpress.update({ where: { tenantId }, data: { tour: { increment: 1 } }, select: { tour: true } });
-  await prisma.commandeExpress.updateMany({ where: { id: ficheId, tenantId }, data: { assigneA: agentDuTour(agents, tour - 1) } });
+  return prisma.$transaction(async (tx) => {
+    const r = await tx.reglagesCommandeExpress.findUnique({ where: { tenantId }, select: { equipe: true } });
+    const e = lireEquipe(r?.equipe);
+    const { agentId, prochain } = agentSuivant(e);
+    if (!agentId) return null;
+    await tx.reglagesCommandeExpress.update({ where: { tenantId }, data: { equipe: { tourniquet: e.tourniquet, agents: e.agents, prochain } } });
+    await tx.commandeExpress.update({ where: { id: ficheId }, data: { agentId } });
+    return agentId;
+  });
+}
+
+export const schemaScripts = z.object({ defaut: z.string().trim().max(2000).optional(), parProduit: z.record(z.string().max(40), z.string().trim().max(2000)).optional() });
+export type Scripts = z.infer<typeof schemaScripts>;
+export const lireScripts = (brut: unknown): Scripts => { const r = schemaScripts.safeParse(brut); return r.success ? r.data : {}; };
+
+/** Script d'appel d'une commande : celui du premier produit qui en a un, sinon le script par défaut. */
+export function scriptPour(s: Scripts, produitIds: string[]): string | null {
+  for (const id of produitIds) if (s.parProduit?.[id]) return s.parProduit[id];
+  return s.defaut || null;
+}
+
+/**
+ * Réputation partagée : pour un numéro, combien d'AUTRES boutiques (ayant elles aussi choisi l'option)
+ * l'ont signalé comme faux numéro ou ont vu la commande refusée. Ne renvoie qu'un nombre de boutiques :
+ * aucune donnée d'une boutique n'est montrée à une autre.
+ */
+export async function signalementsAilleurs(tenantId: string, telephone: string | null): Promise<number> {
+  if (!telephone) return 0;
+  const participants = await prisma.reglagesCommandeExpress.findMany({ where: { reputationPartagee: true, tenantId: { not: tenantId } }, select: { tenantId: true } });
+  if (!participants.length) return 0;
+  const signales = await prisma.commandeExpress.findMany({
+    where: { telephone, tenantId: { in: participants.map((p) => p.tenantId) }, statutConfirmation: { in: ["faux_numero", "annulee"] } },
+    select: { tenantId: true }, distinct: ["tenantId"], take: 20,
+  });
+  return signales.length;
 }

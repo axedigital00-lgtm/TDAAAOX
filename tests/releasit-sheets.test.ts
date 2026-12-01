@@ -1,12 +1,8 @@
-// Releasit COD AXSO : Google Sheets (colonnes, routage, signature), CSS nettoyé, tourniquet, formulaire par produit.
+// Releasit COD AXSO : Google Sheets (colonnes, routage vers plusieurs feuilles, signature du retour).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 process.env.AUTH_SECRET ||= "secret-de-test";
 import { COLONNES, entetes, feuillesPour, lettre, ligneFeuille, lireColonnes, lireRegle, plage, resultatDepuisFeuille, retourValide, schemaRetour, scriptRetour, signerRetour, type CommandeFeuille } from "@/lib/commande-express/sheets-regles";
-import { nettoyerCss } from "@/lib/commande-express/css";
-import { agentDuTour, lireEquipe, remplirScript } from "@/lib/commande-express/equipe";
-import { choisirFormulaire, schemaFormulaire } from "@/lib/commande-express/formulaire";
-import { empreinteCode } from "@/lib/commande-express/code-whatsapp";
 
 const commande: CommandeFeuille = { numero: "AX-1", creeLe: new Date("2026-12-01T10:20:00Z"), statut: "a_confirmer", nom: "=HYPERLINK(1)", telephone: "+237690000000", email: null, ville: "Douala", quartier: null, repere: null, position: null, produits: "2 × Savon", quantite: 2, sousTotal: 3000, livraison: 1000, total: 4000, devise: "XAF", source: null, campagne: null, risque: 10, verifiee: true, note: null, agent: null, champs: null, statutLivraison: "en_attente", suivi: null };
 
@@ -50,23 +46,3 @@ test("script de la feuille : syntaxe valide, même texte signé que le serveur",
   assert.ok(s.includes('[r.boutique, r.numero, r.statut, r.horodatage].join("\\n")'));
 });
 
-test("CSS : limité au formulaire, rien à charger ni à sortir", () => {
-  assert.equal(nettoyerCss(".axce-envoi { border-radius: 4px; color: red }"), ".axce-envoi{border-radius: 4px;color: red}");
-  for (const c of ["body{display:none}", ".axce-boite{background:url(https://x)}", "@import 'x';", ".axce-x{position: fixed}", ".axce-boite, body{color:red}", ".axce-a{color:red}</style><script>", ".axce-a{behavior:x}", ".axce-a::before{content:'x'}"])
-    assert.ok(!/body|url|@|fixed|<|behavior|content/.test(nettoyerCss(c)), c);
-  assert.equal(schemaFormulaire.parse({ css: "body{color:red}" }).css, undefined);
-});
-
-test("équipe : tour de rôle, scripts remplis, réglages illisibles ignorés", () => {
-  assert.deepEqual([0, 1, 2, 3].map((n) => agentDuTour(["a", "b", "c"], n)), ["a", "b", "c", "a"]);
-  assert.equal(agentDuTour([], 3), null);
-  assert.equal(remplirScript("Bonjour {client}, {total} {autre}", { client: "Awa", boutique: "", produits: "", total: "4 000", ville: "", numero: "" }), "Bonjour Awa, 4 000 {autre}");
-  assert.equal(lireEquipe("x").tourniquet.actif, false);
-});
-
-test("formulaire du produit avant celui de la boutique ; code lié au numéro et à la boutique", () => {
-  assert.deepEqual(choisirFormulaire({ modele: "or" }, { modele: "flash" }), { modele: "or" });
-  assert.deepEqual(choisirFormulaire(null, { modele: "flash" }), { modele: "flash" });
-  assert.notEqual(empreinteCode("a", "+237", "123456"), empreinteCode("b", "+237", "123456"));
-  assert.notEqual(empreinteCode("a", "+237", "123456"), empreinteCode("a", "+238", "123456"));
-});

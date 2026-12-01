@@ -11,7 +11,7 @@ type Champ = { cle: string; libelle?: string; visible: boolean; requis: boolean 
 type Perso = { id: string; libelle: string; type: "texte" | "liste" | "case"; options?: string[]; requis?: boolean };
 type Formulaire = { modele: string; animation: string; titre?: string; sousTitre?: string; succes?: string; boutonEnvoi?: string; css?: string; champs: Champ[]; perso: Perso[] };
 type Modele = { id: string; nom: string; fond: string; texte: string; champ: string; bordure: string; rayon: number };
-type Donnees = { formulaire: Formulaire; abTest: { actif?: boolean; texteB?: string }; reglages: { couleur: string; texteBouton: string }; modeles: Modele[]; libellesDefaut: Record<string, string>; propre?: boolean; produits?: { id: string; nom: string; propre: boolean }[] };
+type Donnees = { produit: { id: string; nom: string } | null; propre: boolean; produits: { id: string; nom: string; propre: boolean }[]; formulaire: Formulaire; abTest: { actif?: boolean; texteB?: string }; reglages: { couleur: string; texteBouton: string }; modeles: Modele[]; libellesDefaut: Record<string, string> };
 
 const FIXES = ["nom", "telephone", "ville"];
 const REQUIS_POSSIBLE = ["email", "quartier", "repere"];
@@ -23,10 +23,10 @@ export default function EditeurFormulairePage() {
   const [ab, setAb] = useState({ actif: false, texteB: "" });
   const [glisse, setGlisse] = useState<number | null>(null);
   const [envoi, setEnvoi] = useState(false);
-  const [produit, setProduit] = useState("");
-  const charger = useCallback(() => fetch(`/api/commande-express/formulaire${produit ? `?produit=${produit}` : ""}`).then((r) => (r.ok ? r.json() : null)).then((x: Donnees | null) => {
+  const [produitId, setProduitId] = useState("");
+  const charger = useCallback(() => fetch(`/api/commande-express/formulaire${produitId ? `?produitId=${produitId}` : ""}`).then((r) => (r.ok ? r.json() : null)).then((x: Donnees | null) => {
     if (x) { setD(x); setF(x.formulaire); setAb({ actif: !!x.abTest.actif, texteB: x.abTest.texteB ?? "" }); }
-  }), [produit]);
+  }), [produitId]);
   useEffect(() => { charger(); }, [charger]);
 
   if (!d || !f) return <Page><PageHeader icon="pen" title={t("Formulaire")} /><Card><p className="axd-muted" style={{ margin: 0 }}>{t("Chargement...")}</p></Card></Page>;
@@ -39,20 +39,14 @@ export default function EditeurFormulairePage() {
   const enregistrer = async () => {
     setEnvoi(true);
     try {
-      const corps: Record<string, unknown> = { formulaire: { ...f, titre: f.titre || undefined, sousTitre: f.sousTitre || undefined, succes: f.succes || undefined, boutonEnvoi: f.boutonEnvoi || undefined, perso: f.perso.map((p) => ({ ...p, options: p.type === "liste" ? p.options : undefined })) } };
-      if (produit) corps.produitId = produit;
-      else if (ab.texteB.trim().length >= 2 || ab.actif) corps.abTest = ab;
+      const corps: Record<string, unknown> = { produitId: produitId || undefined, formulaire: { ...f, css: f.css || undefined, titre: f.titre || undefined, sousTitre: f.sousTitre || undefined, succes: f.succes || undefined, boutonEnvoi: f.boutonEnvoi || undefined, perso: f.perso.map((p) => ({ ...p, options: p.type === "liste" ? p.options : undefined })) } };
+      if (!produitId && (ab.texteB.trim().length >= 2 || ab.actif)) corps.abTest = ab;
       const r = await fetch("/api/commande-express/formulaire", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
       const x = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(x.error ?? "Enregistrement impossible");
       toast.success(t("Formulaire enregistré : il est en ligne sur vos fiches produits")); await charger();
     } catch (e) { toast.error(t(e instanceof Error ? e.message : "Enregistrement impossible")); }
     finally { setEnvoi(false); }
-  };
-  const retirerPropre = async () => {
-    if (!confirm(t("Retirer le formulaire de ce produit ? Il reprendra celui de la boutique."))) return;
-    const r = await fetch("/api/commande-express/formulaire", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ produitId: produit, retirer: true }) });
-    if (r.ok) { toast.success(t("Le produit utilise le formulaire de la boutique")); await charger(); } else toast.error(t("Enregistrement impossible"));
   };
   const libelle = (c: Champ) => c.libelle || t(d.libellesDefaut[c.cle] ?? c.cle);
 
@@ -62,17 +56,16 @@ export default function EditeurFormulairePage() {
       <OngletsCommandeExpress />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "var(--space-400)", marginTop: "var(--space-400)", alignItems: "start" }}>
         <div style={{ display: "grid", gap: "var(--space-400)" }}>
-          <Card title={t("Formulaire de")}>
+          <Card title={t("Formulaire modifié")}>
             <div style={{ display: "grid", gap: 8 }}>
-              <select className="axd-input" value={produit} aria-label={t("Formulaire de")} onChange={(e) => setProduit(e.target.value)}>
-                <option value="">{t("Toute la boutique")}</option>
-                {(d.produits ?? []).map((p) => <option key={p.id} value={p.id}>{p.nom}{p.propre ? ` · ${t("formulaire propre")}` : ""}</option>)}
+              <select className="axd-input" value={produitId} onChange={(e) => setProduitId(e.target.value)} aria-label={t("Formulaire modifié")}>
+                <option value="">{t("Formulaire de la boutique (toutes les fiches)")}</option>
+                {d.produits.map((p) => <option key={p.id} value={p.id}>{p.nom}{p.propre ? " ★" : ""}</option>)}
               </select>
-              {produit && <p className="axd-muted" style={{ margin: 0, fontSize: 13 }}>{t(d.propre ? "Ce produit a son propre formulaire." : "Ce produit utilise le formulaire de la boutique. Enregistrez pour lui créer le sien.")}</p>}
-              {produit && d.propre && <div><Button size="sm" variant="plain" onClick={retirerPropre}>{t("Revenir au formulaire de la boutique")}</Button></div>}
+              <span className="axd-muted" style={{ fontSize: 12.5 }}>{t(produitId ? (d.propre ? "Ce produit a son propre formulaire (★)." : "Enregistrez pour donner à ce produit son propre formulaire ; sinon il utilise celui de la boutique.") : "Choisissez un produit pour lui donner un formulaire différent.")}</span>
+              {produitId && d.propre && <div><Button size="sm" variant="plain" onClick={async () => { await fetch(`/api/commande-express/formulaire?produitId=${produitId}`, { method: "DELETE" }); toast.success(t("Ce produit utilise de nouveau le formulaire de la boutique")); charger(); }}>{t("Revenir au formulaire de la boutique")}</Button></div>}
             </div>
           </Card>
-
           <Card title={t("Modèle")}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 10 }}>
               {d.modeles.map((x) => (
@@ -139,14 +132,12 @@ export default function EditeurFormulairePage() {
             </div>
           </Card>
 
-          <Card title={t("CSS personnalisé")}>
-            <div style={{ display: "grid", gap: 8 }}>
-              <p className="axd-muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Pour aller plus loin que les modèles. Seules les classes du formulaire (.axce-…) sont acceptées ; le reste est retiré à l'enregistrement.")}</p>
-              <textarea className="axd-input" rows={5} maxLength={4000} spellCheck={false} style={{ height: "auto", padding: 10, fontFamily: "monospace", fontSize: 16 }} placeholder={".axce-envoi { border-radius: 4px }"} value={f.css ?? ""} onChange={(e) => setF({ ...f, css: e.target.value })} aria-label={t("CSS personnalisé")} />
-            </div>
+          <Card title={t("CSS personnalisé (avancé)")}>
+            <textarea className="axd-input" rows={5} maxLength={8000} spellCheck={false} placeholder=".axce-boite { font-family: Georgia, serif; }" value={f.css ?? ""} onChange={(e) => setF({ ...f, css: e.target.value })} style={{ minHeight: 110, padding: 10, fontFamily: "monospace", fontSize: 13 }} />
+            <p className="axd-muted" style={{ margin: "6px 0 0", fontSize: 12.5 }}>{t("Classes utiles : .axce-boite (fenêtre), .axce-envoi (bouton), .axce-barre button (bouton collant), .axce-pal (palier). Les imports et ressources externes sont retirés.")}</p>
           </Card>
 
-          {!produit && <Card title={t("Test A/B du bouton")}>
+          {!produitId && <Card title={t("Test A/B du bouton")}>
             <div style={{ display: "grid", gap: 10 }}>
               <p className="axd-muted" style={{ margin: 0, fontSize: 13.5 }}>{t("La moitié des visiteurs voit le texte A, l'autre moitié le texte B. Les résultats et le gagnant s'affichent dans Statistiques.")}</p>
               <div style={{ fontSize: 14 }}><span className="axd-muted">{t("Texte A (actuel)")} :</span> <b>{d.reglages.texteBouton}</b></div>

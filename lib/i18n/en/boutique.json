@@ -613,6 +613,9 @@
  "0 -10px 40px rgba(0,0,0,.55)": "0 -10px 40px rgba(0,0,0,.55)",
  "Mobile compact": "Compact Mobile",
  "0 -6px 24px rgba(0,0,0,.2)": "0 -6px 24px rgba(0,0,0,.2)",
+ "Entrez les 6 chiffres du code.": "Enter the 6-digit code.",
+ "Valider le code": "Verify code",
+ "Code reçu sur WhatsApp au {0}": "Code sent via WhatsApp to {0}",
  "Vérifiez votre numéro": "Verify your number",
  "Entrez le code à 6 chiffres reçu sur WhatsApp.": "Enter the 6-digit code received on WhatsApp.",
  "Valider mon code": "Confirm my code"

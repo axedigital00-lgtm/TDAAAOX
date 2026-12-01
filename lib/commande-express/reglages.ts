@@ -1,12 +1,12 @@
 // Releasit COD AXSO : réglages d'une boutique et source d'une commande (UTM, identifiants de clic).
 import { prisma } from "@/lib/prisma";
 
-export type ReglagesExpress = { actif: boolean; boutonCollant: boolean; texteBouton: string; couleur: string; demanderEmail: boolean; limiteParJour: number; verifWhatsapp: boolean };
-export const REGLAGES_DEFAUT: ReglagesExpress = { actif: false, boutonCollant: true, texteBouton: "Commander maintenant", couleur: "#0A1A33", demanderEmail: false, limiteParJour: 3, verifWhatsapp: false };
+export type ReglagesExpress = { actif: boolean; boutonCollant: boolean; texteBouton: string; couleur: string; demanderEmail: boolean; limiteParJour: number };
+export const REGLAGES_DEFAUT: ReglagesExpress = { actif: false, boutonCollant: true, texteBouton: "Commander maintenant", couleur: "#0A1A33", demanderEmail: false, limiteParJour: 3 };
 
 export async function lireReglages(tenantId: string): Promise<ReglagesExpress> {
   const r = await prisma.reglagesCommandeExpress.findUnique({ where: { tenantId } }).catch(() => null);
-  return r ? { actif: r.actif, boutonCollant: r.boutonCollant, texteBouton: r.texteBouton, couleur: r.couleur, demanderEmail: r.demanderEmail, limiteParJour: r.limiteParJour, verifWhatsapp: r.verifWhatsapp } : REGLAGES_DEFAUT;
+  return r ? { actif: r.actif, boutonCollant: r.boutonCollant, texteBouton: r.texteBouton, couleur: r.couleur, demanderEmail: r.demanderEmail, limiteParJour: r.limiteParJour } : REGLAGES_DEFAUT;
 }
 
 /** Réglages envoyés par le marchand, nettoyés (texte borné, couleur hexadécimale seulement). */
@@ -14,7 +14,6 @@ export function nettoyerReglages(b: Record<string, unknown>): Partial<ReglagesEx
   const o: Partial<ReglagesExpress> = {};
   if (typeof b.actif === "boolean") o.actif = b.actif;
   if (typeof b.boutonCollant === "boolean") o.boutonCollant = b.boutonCollant;
-  if (typeof b.verifWhatsapp === "boolean") o.verifWhatsapp = b.verifWhatsapp;
   if (typeof b.demanderEmail === "boolean") o.demanderEmail = b.demanderEmail;
   if (typeof b.texteBouton === "string" && b.texteBouton.trim()) o.texteBouton = b.texteBouton.trim().slice(0, 40);
   if (typeof b.couleur === "string" && /^#[0-9a-f]{6}$/i.test(b.couleur)) o.couleur = b.couleur;

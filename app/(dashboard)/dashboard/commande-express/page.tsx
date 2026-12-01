@@ -9,9 +9,9 @@ import { useT } from "@/components/I18nProvider";
 import { OngletsCommandeExpress } from "@/components/dashboard/commande-express/OngletsApp";
 import { formatMontant } from "@/lib/utils";
 
-type Reglages = { actif: boolean; boutonCollant: boolean; texteBouton: string; couleur: string; demanderEmail: boolean; verifWhatsapp?: boolean };
+type Reglages = { actif: boolean; boutonCollant: boolean; texteBouton: string; couleur: string; demanderEmail: boolean };
 type Recente = { id: string; statutConfirmation: string; quartier: string | null; source: Record<string, string>; createdAt: string; commande: { id: string; numero: string; clientNom: string; clientTelephone: string; montantTotal: number; devise: string; ville: string } | null };
-type Donnees = { reglages: Reglages; codeDisponible?: boolean; slug: string; zonesConfigurees: number; stats: Record<string, number>; recentes: Recente[]; miseEnRoute: { offres: number; formulaire: boolean; relances: boolean; pixels: boolean } };
+type Donnees = { reglages: Reglages; slug: string; zonesConfigurees: number; stats: Record<string, number>; recentes: Recente[]; miseEnRoute: { offres: number; formulaire: boolean; relances: boolean; pixels: boolean } };
 
 const STATUTS: Record<string, { libelle: string; ton: "info" | "success" | "warning" | "critical" | "neutral" }> = {
   a_confirmer: { libelle: "À confirmer", ton: "warning" }, confirmee: { libelle: "Confirmée", ton: "success" }, injoignable: { libelle: "Injoignable", ton: "neutral" },
@@ -97,10 +97,6 @@ export default function CommandeExpressPage() {
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
               <div><div style={{ fontWeight: 600, fontSize: 13.5 }}>{t("Demander l'e-mail (facultatif)")}</div><div className="axd-muted" style={{ fontSize: 13 }}>{t("Le client reçoit alors sa confirmation par e-mail.")}</div></div>
               <Toggle checked={brouillon.demanderEmail} label={t("Demander l'e-mail")} onChange={(v) => setBrouillon({ ...brouillon, demanderEmail: v })} />
-            </div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-              <div><div style={{ fontWeight: 600, fontSize: 13.5 }}>{t("Vérifier le numéro par code WhatsApp")}</div><div className="axd-muted" style={{ fontSize: 13 }}>{t(d.codeDisponible ? "Le client reçoit un code avant que sa commande soit enregistrée. Moins de faux numéros." : "Bientôt disponible : le compte WhatsApp d'AXSO n'est pas encore activé.")}</div></div>
-              <Toggle checked={!!brouillon.verifWhatsapp && !!d.codeDisponible} disabled={!d.codeDisponible} label={t("Vérifier le numéro par code WhatsApp")} onChange={(v) => setBrouillon({ ...brouillon, verifWhatsapp: v })} />
             </div>
             <div style={{ padding: 16, borderRadius: 14, background: "var(--color-surface-secondary)" }}>
               <div className="axd-muted" style={{ fontSize: 12, marginBottom: 8 }}>{t("Aperçu")}</div>

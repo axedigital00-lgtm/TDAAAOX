@@ -1,11 +1,9 @@
 // Statut changé dans la feuille Google (Apps Script du marchand) : signature HMAC, horodatage récent,
 // puis même effet qu'un appel dans le centre de confirmation.
-import { NextRequest, NextResponse, after } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { dechiffrer } from "@/lib/chiffrement";
-import { enregistrerAppel } from "@/lib/commande-express/appel";
-import { envoyerAchatCommande } from "@/lib/commande-express/pixels-serveur";
-import { synchroniserSheets } from "@/lib/commande-express/sheets";
+import { appliquerAppel } from "@/lib/commande-express/appel";
 import { resultatDepuisFeuille, retourValide, schemaRetour } from "@/lib/commande-express/sheets-regles";
 import { rateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
@@ -26,11 +24,7 @@ export async function POST(req: NextRequest) {
   const fiche = commande && (await prisma.commandeExpress.findFirst({ where: { tenantId: r.boutique, commandeId: commande.id }, select: { id: true, statutConfirmation: true } }));
   if (!fiche) return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
   if (fiche.statutConfirmation === resultat) return NextResponse.json({ ok: true, inchange: true });
-  const x = await enregistrerAppel({ tenantId: r.boutique, ficheId: fiche.id, appel: { resultat, note: undefined, rappelA: resultat === "rappeler" ? new Date(Date.now() + 2 * 3_600_000) : undefined }, agent: { id: null, nom: "Google Sheets" } });
+  const x = await appliquerAppel({ tenantId: r.boutique, ficheId: fiche.id, appel: { resultat, note: undefined, rappelA: resultat === "rappeler" ? new Date(Date.now() + 2 * 3_600_000) : undefined }, agent: { id: null, nom: "Google Sheets" } });
   if (!x.ok) return NextResponse.json({ error: x.error }, { status: x.status });
-  after(async () => {
-    if (resultat === "confirmee") await envoyerAchatCommande(r.boutique, fiche.id, "confirmation").catch(() => null);
-    await synchroniserSheets(r.boutique).catch(() => null);
-  });
   return NextResponse.json({ ok: true, avertissement: x.avertissement });
 }

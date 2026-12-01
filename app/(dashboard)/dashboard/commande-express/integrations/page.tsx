@@ -80,6 +80,13 @@ export default function IntegrationsPage() {
           </Card>
         ))}
 
+        <Card title="Google Sheets">
+          <div style={{ display: "grid", gap: 10 }}>
+            <p className="axd-muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Chaque commande Releasit arrive dans votre feuille en quelques secondes. AXSO ne voit que les feuilles créées ici, jamais le reste de votre Drive.")}</p>
+            <div><Button href="/dashboard/commande-express/sheets">{t("Ouvrir Google Sheets")}</Button></div>
+          </div>
+        </Card>
+
         <Card title={t("Vérifier")}>
           <div style={{ display: "grid", gap: 8 }}>
             <p className="axd-muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Envoie un achat d'essai (1 FCFA, n° TEST-…) à chaque plateforme connectée. Avec un code de test Meta, il apparaît dans l'onglet « Tester les événements ».")}</p>

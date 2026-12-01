@@ -1,12 +1,22 @@
 # Releasit COD AXSO — journal des phases
 
-## Google Sheets, code WhatsApp, équipe (2026-12-01)
+## Google Sheets : colonnes et plusieurs feuilles (2026-12-01)
 
-- **Google Sheets** (onglet Google Sheets) : compte Google relié en `drive.file` (AXSO ne voit que les feuilles qu'il crée), jeton chiffré, 25 colonnes au choix et dans l'ordre voulu, jusqu'à 10 feuilles avec règle (toutes, villes, produits, autres). Le n° de commande sert de clé : pas de doublon, tri du marchand respecté, ligne supprimée jamais recréée. Colonnes changées : nouvel onglet, l'ancien reste.
-- **Retour des statuts** : Apps Script signé (HMAC-SHA256, fenêtre de 5 min), même effet qu'un appel (`lib/commande-express/appel.ts`).
-- **Code WhatsApp** avant l'enregistrement de la commande (5 essais, 3 envois par heure, 10 min). **CSS personnalisé** nettoyé. **Formulaire par produit**. **Tourniquet** et **scripts d'appel**.
-- Migration `20261205090000_releasit_sheets_services` (ajouts seulement). Tests : `tests/releasit-sheets.test.ts`.
-- Clés attendues : `GOOGLE_SHEETS_CLIENT_ID`, `GOOGLE_SHEETS_CLIENT_SECRET`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE`.
+- Moteur refait sur la même connexion (`drive.file`, même adresse de retour) : 25 colonnes au choix et dans l'ordre voulu, jusqu'à 10 feuilles avec règle (toutes, villes, produits, autres). Page **Google Sheets**.
+- Le n° de commande sert de clé, au lieu du n° de ligne : une feuille triée ou une ligne supprimée ne décale plus les statuts. Écriture en texte brut (`RAW`) : un nom saisi par un acheteur ne peut plus devenir une formule.
+- Retour des statuts signé (HMAC-SHA256, horodaté, fenêtre de 5 min). Reprise automatique par la tâche de 5 minutes.
+- Code WhatsApp : l'essai est compté avant la comparaison (envois simultanés).
+- Migration `20261205090000_releasit_sheets_services`, déjà appliquée : elle contient aussi `FormulaireProduit`, `CodeCommandeWhatsapp` et 5 colonnes **inutilisées** (doublons de 5700e96, gardés pour ne rien supprimer). `ReglagesCommandeExpress.sheets` et `CommandeExpress.sheetsLigne` ne sont plus utilisés.
+
+## Compléments (2026-11-26)
+
+- **Formulaire propre à un produit** et **CSS personnalisé** (nettoyé : ni balise, ni import, ni ressource externe, ni script).
+- **Équipe** (onglet Réglages) : attribution des commandes à tour de rôle, filtre « Mes appels », **scripts d'appel** par défaut et par produit.
+- **Réputation partagée** (option réciproque) : facteur de risque « signalé par d'autres boutiques AXSO », comptes seulement.
+- **Code WhatsApp** avant commande (toujours / au-dessus d'un montant / risque élevé), code haché, 5 min, 5 essais ; sans WhatsApp disponible, la commande passe. À brancher : `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE`.
+- **Google Sheets** : connexion Google (drive.file), feuille créée et mise en forme, une ligne par commande en temps réel, statut mis à jour, retour des statuts depuis la feuille (Apps Script signé par boutique), renvoi des 30 derniers jours. À brancher : `GOOGLE_SHEETS_CLIENT_ID`, `GOOGLE_SHEETS_CLIENT_SECRET`.
+- Logique d'appel partagée (`lib/commande-express/appel.ts`) entre le centre de confirmation et la feuille.
+- Migration `20261204090000_releasit_extensions` (ajouts seulement). Tests : `tests/commande-express-extensions.test.ts`.
 
 ## Phases 6 à 10 — Éditeur, abandons, conversions serveur, statistiques, durcissement (2026-11-26)
 

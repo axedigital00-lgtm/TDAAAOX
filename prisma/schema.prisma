@@ -4953,12 +4953,41 @@ model ReglagesCommandeExpress {
   formulaire    Json? // éditeur : modèle, animation, ordre et libellés des champs, champs personnalisés, message de succès
   abTest        Json? // test A/B du texte du bouton : { actif, texteB, debut }
   relances      Json? // abandons : { actif, etapes: [minutes], message }
-  verifWhatsapp Boolean  @default(false) // code reçu sur WhatsApp avant d'enregistrer la commande
-  confirmation  Json? // centre de confirmation : { tourniquet: { actif, agents }, scripts }
-  tour          Int      @default(0) // position du tourniquet des agents
   pixelsServeur Json? // { metaToken, tiktokToken (chiffrés), metaTestCode, modePurchase: creation | confirmation }
+  equipe        Json? // confirmation : { tourniquet, agents: [userId], prochain } — attribution automatique des appels
+  scripts       Json? // scripts d'appel : { defaut, parProduit: { [produitId]: texte } }
+  reputationPartagee Boolean @default(false) // option : numéros signalés chez plusieurs marchands AXSO (comptes seulement)
+  otp           Json? // code de vérification WhatsApp : { actif, seuil (montant), siRisque (score) }
+  sheets        Json? // Google Sheets : { refreshToken (chiffré), spreadsheetId, url, compte, colonnes, erreur, dernierEnvoi }
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+// Formulaire Releasit propre à un produit (remplace le formulaire par défaut de la boutique sur sa fiche).
+model FormulaireProduitReleasit {
+  id         String   @id @default(cuid())
+  tenantId   String
+  produitId  String
+  formulaire Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([tenantId, produitId])
+}
+
+// Code de vérification envoyé sur WhatsApp avant une commande Releasit (code haché, 5 min, 5 essais).
+model OtpReleasit {
+  id        String    @id @default(cuid())
+  tenantId  String
+  cle       String    @unique // clé du formulaire
+  telephone String
+  codeHash  String
+  essais    Int       @default(0)
+  expireA   DateTime
+  verifieA  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([tenantId, telephone])
 }
 
 // Formulaire Releasit commencé puis abandonné : capturé dès que le téléphone est valide (consentement
@@ -5044,8 +5073,6 @@ model CommandeExpress {
   source             Json     @default("{}") // utm_*, fbclid, ttclid, gclid, page, référent
   statutConfirmation String   @default("a_confirmer") // a_confirmer | confirmee | injoignable | rappeler | annulee | faux_numero
   agentId            String?
-  assigneA           String? // agent désigné par le tourniquet
-  verifiee           Boolean   @default(false) // numéro vérifié par code WhatsApp
   montantEncaisse    Float?
   scoreRisque        Int?
   facteursRisque     Json?
@@ -5060,6 +5087,8 @@ model CommandeExpress {
   champs             Json? // réponses aux champs personnalisés du formulaire [{ libelle, valeur }]
   variante           String? // variante du test A/B vue par l'acheteur (A | B)
   pixels             Json? // envoi serveur des conversions : { meta: { ok, at }, tiktok: { ok, at } }
+  otpVerifie         Boolean @default(false)
+  sheetsLigne        Int? // ligne de la commande dans la feuille Google du marchand
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -5117,32 +5146,6 @@ model ContexteBoutique {
   fiche     Json
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-}
-
-/// Formulaire Releasit propre à un produit (sinon celui de la boutique).
-model FormulaireProduit {
-  id         String   @id @default(cuid())
-  tenantId   String
-  produitId  String
-  formulaire Json
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  @@unique([tenantId, produitId])
-}
-
-/// Code envoyé sur WhatsApp pour vérifier le numéro d'un acheteur (Releasit). Seule l'empreinte est gardée.
-model CodeCommandeWhatsapp {
-  id        String    @id @default(cuid())
-  tenantId  String
-  telephone String
-  empreinte String
-  essais    Int       @default(0)
-  expireAt  DateTime
-  utiliseAt DateTime?
-  createdAt DateTime  @default(now())
-
-  @@index([tenantId, telephone, createdAt])
 }
 
 /// Compte Google relié par une boutique pour ses commandes Releasit (jeton chiffré au repos).

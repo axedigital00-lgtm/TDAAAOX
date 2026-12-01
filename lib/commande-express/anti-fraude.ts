@@ -2,6 +2,7 @@
 // Tout est scopé par tenantId : la liste noire et l'historique d'une boutique ne touchent jamais une autre.
 import { prisma } from "@/lib/prisma";
 import { scoreRisque, type Indices } from "./risque";
+import { signalementsAilleurs } from "./equipe";
 
 const JOUR = 86_400_000;
 
@@ -36,9 +37,12 @@ export async function evaluerCommande(p: { tenantId: string; ficheId: string; te
     ? await prisma.commande.findMany({ where: { tenantId: p.tenantId, id: { in: passees.map((x) => x.commandeId!) } }, select: { id: true, statut: true } })
     : [];
   const statutDe = new Map(statuts.map((s) => [s.id, s.statut]));
+  // Réputation partagée : seulement si cette boutique participe elle aussi (réciprocité).
+  const option = await prisma.reglagesCommandeExpress.findUnique({ where: { tenantId: p.tenantId }, select: { reputationPartagee: true } });
+  const ailleurs = option?.reputationPartagee ? await signalementsAilleurs(p.tenantId, p.telephone) : 0;
   const memeIp24h = await prisma.commandeExpress.count({ where: { tenantId: p.tenantId, ipHash: p.ipHash, id: { not: p.ficheId }, commandeId: { not: null }, createdAt: { gte: depuis } } });
   const indices: Indices = {
-    telephoneValide: !!p.telephone, nom: p.nom, quantite: p.quantite, dureeMs: p.dureeMs, jetonValide: p.jetonValide, memeIp24h,
+    telephoneValide: !!p.telephone, nom: p.nom, quantite: p.quantite, dureeMs: p.dureeMs, jetonValide: p.jetonValide, memeIp24h, ailleurs,
     historique: {
       livrees: passees.filter((x) => statutDe.get(x.commandeId!) === "livree").length,
       refusees: passees.filter((x) => statutDe.get(x.commandeId!) === "tentative_echouee" || (x.statutConfirmation === "annulee" && statutDe.get(x.commandeId!) === "annulee")).length,

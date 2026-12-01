@@ -14,6 +14,7 @@ export const PAGES_COMMANDE_EXPRESS = [
   { id: "anti-fraude", label: "Anti-fraude", href: "/dashboard/commande-express/anti-fraude" },
   { id: "sheets", label: "Google Sheets", href: "/dashboard/commande-express/sheets" },
   { id: "integrations", label: "Intégrations", href: "/dashboard/commande-express/integrations" },
+  { id: "reglages", label: "Réglages", href: "/dashboard/commande-express/reglages" },
 ];
 
 export function OngletsCommandeExpress() {

@@ -90,7 +90,7 @@ async function commandesRecentes(tenantId: string) {
     where: { tenantId, id: { in: fiches.map((f) => f.commandeId!) } },
     select: { id: true, numero: true, createdAt: true, clientNom: true, clientTelephone: true, clientEmail: true, ville: true, montantSousTotal: true, montantLivraison: true, montantTotal: true, devise: true, statut: true, trackingToken: true, tenant: { select: { slug: true } }, lignes: { select: { produitId: true, nom: true, quantite: true, variante: true } } },
   })).map((c) => [c.id, c]));
-  const ids = [...new Set(fiches.flatMap((f) => [f.agentId, f.assigneA]).filter((x): x is string => !!x))];
+  const ids = [...new Set(fiches.map((f) => f.agentId).filter((x): x is string => !!x))];
   const agents = new Map((ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []).map((u) => [u.id, u.name]));
   return fiches.flatMap((f) => {
     const c = commandes.get(f.commandeId!);
@@ -101,7 +101,7 @@ async function commandesRecentes(tenantId: string) {
       position: f.latitude != null && f.longitude != null ? `https://www.google.com/maps?q=${f.latitude},${f.longitude}` : null,
       produits: c.lignes.map((l) => `${l.quantite} × ${l.nom}${l.variante ? ` (${l.variante})` : ""}`).join(", "), quantite: c.lignes.reduce((n, l) => n + l.quantite, 0),
       sousTotal: c.montantSousTotal, livraison: c.montantLivraison, total: c.montantTotal, devise: c.devise, source: src.utm_source ?? null, campagne: src.utm_campaign ?? null,
-      risque: f.scoreRisque, verifiee: f.verifiee, note: f.noteConfirmation, agent: agents.get(f.agentId ?? f.assigneA ?? "") ?? null, champs: champs.map((x) => `${x.libelle} : ${x.valeur}`).join(" | ") || null,
+      risque: f.scoreRisque, verifiee: f.otpVerifie, note: f.noteConfirmation, agent: agents.get(f.agentId ?? "") ?? null, champs: champs.map((x) => `${x.libelle} : ${x.valeur}`).join(" | ") || null,
       statutLivraison: c.statut, suivi: c.trackingToken ? `${base()}/${c.tenant.slug}/tracking/${c.trackingToken}` : null,
     };
     return [{ id: f.id, ville: c.ville, produitIds: c.lignes.map((l) => l.produitId).filter((x): x is string => !!x), ligne }];
