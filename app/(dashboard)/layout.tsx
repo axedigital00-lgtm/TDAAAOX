@@ -7,6 +7,7 @@ import { MenusDeroulants } from "@/components/ui/MenusDeroulants";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { ExtrasDashboard } from "@/components/dashboard/ExtrasDashboard";
+import { CAPTER_INSTALLATION } from "@/components/ui/installer-app";
 import { quotaCommandesAtteint, planActif } from "@/lib/abonnement";
 import { permissionsSession, estCaissierPur } from "@/lib/permissions-server";
 import { AbonnementOverlayProvider } from "@/components/dashboard/AbonnementOverlayProvider";
@@ -59,6 +60,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <I18nProvider langue={await getLangue()} dico={await dico("dashboard", "boutique")}>
+    <script dangerouslySetInnerHTML={{ __html: CAPTER_INSTALLATION }} />
     <AbonnementOverlayProvider palier={palier}>
       <DashboardShell session={session} boutique={boutique} quotaAtteint={quotaAtteint} palier={palier} permissions={permissions} modeCaisse={modeCaisse} modePos={modePos} promo={promo} commandesATraiter={commandesATraiter}>
         <DeviseProvider devise={boutique?.devise || "XAF"}>{children}</DeviseProvider>

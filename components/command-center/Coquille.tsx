@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { InstallerApp } from "@/components/ui/InstallerApp";
 import * as Icones from "lucide-react";
 import { Menu, X, Search, Sun, Moon, LogOut, Sparkles, SlidersHorizontal, FlaskConical } from "lucide-react";
 import { NAV, estPageGestion } from "@/lib/command-center/navigation";
@@ -152,6 +153,7 @@ function CoquilleInterne({ email, role, sections, theme: themeInitial, mode: mod
               <p className="text-[12px] font-medium truncate">{email}</p>
               <p className="text-[11px] cc-faint">{t(NOM_ROLE[role])}</p>
             </div>
+            <InstallerApp className="cc-btn cc-btn-ghost cc-btn-sm" icone={14} />
             <button onClick={() => signOut({ callbackUrl: "/connexion" })} className="cc-btn cc-btn-ghost cc-btn-sm" aria-label={t("Déconnexion")} title={t("Déconnexion")}><LogOut size={14} /></button>
           </div>
         </div>

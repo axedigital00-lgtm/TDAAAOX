@@ -111,7 +111,7 @@ export async function chargerReel(): Promise<Dataset> {
 
   const marchands: Marchand[] = tenants.map((t) => ({
     id: t.id, nom: t.nomBoutique, pays: normPays(t.pays), plan: normPlan(t.planType), industrie: t.categorie || "Autre",
-    source: "inconnu", creeLe: t.createdAt.getTime(), derniereActivite: derniere.get(t.id) ?? t.createdAt.getTime(), actif: t.statut === "active",
+    source: "inconnu", creeLe: t.createdAt.getTime(), derniereActivite: derniere.get(t.id) ?? t.createdAt.getTime(), actif: t.statut === "active", suspendu: t.statut === "suspendu",
     etapes: { boutique: t.createdAt.getTime(), produit: prodPar.get(t.id)?._min.createdAt?.getTime() ?? null, commande: premiere.get(t.id) ?? null, paiement: premierPaiement.get(t.id) ?? null },
     nbProduits: prodPar.get(t.id)?._count._all ?? 0, produitsStockFaible: faiblePar.get(t.id) ?? 0,
   }));

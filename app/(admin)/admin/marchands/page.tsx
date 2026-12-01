@@ -2,6 +2,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { contexteCC } from "@/lib/command-center/serveur";
 import { fichesMarchands } from "@/lib/command-center/marchands";
+import { NOM_SEGMENT, SEGMENTS, segmentDe, type Segment } from "@/lib/command-center/segments";
 import { NOM_STATUT, type StatutSante } from "@/lib/command-center/insights";
 import { NOM_PLAN, nomPays } from "@/lib/command-center/types";
 import { NOM_ETAPE } from "@/lib/command-center/reglages";
@@ -27,12 +28,15 @@ export default async function Marchands({ searchParams }: { searchParams: Promis
   const un = (k: string) => (Array.isArray(sp[k]) ? sp[k][0] : sp[k]) as string | undefined;
   const statut = STATUTS.find((s) => s === un("statut"));
   const etape = ETAPES.find((e) => e === un("etape")) as Etape | undefined;
+  const segment = SEGMENTS.find((s) => s === un("segment"));
   const L = (p: string) => lien(p, filtres);
 
   const fiches = fichesMarchands(v, c.reglages.poids_sante);
   // Drill-down « n'a pas atteint l'étape » : même définition que l'entonnoir (inscrits ayant eu 14 jours, étape non atteinte sous 14 jours).
   const pasAtteint = etape ? new Set(v.nouveauxMurs(f.cur).filter((m) => !v.active(m, etape)).map((m) => m.id)) : null;
-  const base = pasAtteint ? fiches.filter((x) => pasAtteint.has(x.m.id)) : fiches;
+  const deBase = pasAtteint ? fiches.filter((x) => pasAtteint.has(x.m.id)) : fiches;
+  const parSegment = Object.fromEntries(SEGMENTS.map((s) => [s, deBase.filter((x) => segmentDe(x.m, x.s) === s).length])) as Record<Segment, number>;
+  const base = segment ? deBase.filter((x) => segmentDe(x.m, x.s) === segment) : deBase;
   const affiches = statut ? base.filter((x) => x.sante.statut === statut) : base;
   const voirRevenu = peutVoir(session.role, "revenus");
 
@@ -42,19 +46,27 @@ export default async function Marchands({ searchParams }: { searchParams: Promis
   // Uniquement les colonnes affichées : ni email ni téléphone vers le client.
   const lignes: Ligne[] = affiches.map(({ m, s, sante, churn, revenu30, expansion }) => ({
     _id: m.id, _href: L(`/admin/marchands/${m.id}`),
-    nom: m.nom, pays: t(nomPays(m.pays)), plan: t(NOM_PLAN[m.plan]), gmv: s.gmv30, commandes: s.commandes30,
+    nom: m.nom, segment: t(NOM_SEGMENT[segmentDe(m, s)].nom), inscrit: m.creeLe, pays: t(nomPays(m.pays)), plan: t(NOM_PLAN[m.plan]), gmv: s.gmv30, commandes: s.commandes30,
     ...(voirRevenu ? { revenu: revenu30 } : {}),
     activite: m.derniereActivite, ia: s.ia30, score: sante.score, statut: t(NOM_STATUT[sante.statut]),
     croissance: sante.croissance, churn, expansion: expansion?.score ?? null,
   }));
 
+  const avecSegment = (s: Segment | null) => {
+    const q = new URLSearchParams();
+    if (s) q.set("segment", s);
+    if (statut) q.set("statut", statut);
+    if (etape) q.set("etape", etape);
+    return L(`/admin/marchands${q.size ? `?${q}` : ""}`);
+  };
   const sansFiltre = (k: "statut" | "etape") => {
     const q = new URLSearchParams();
+    if (segment) q.set("segment", segment);
     if (k !== "statut" && statut) q.set("statut", statut);
     if (k !== "etape" && etape) q.set("etape", etape);
     return L(`/admin/marchands${q.size ? `?${q}` : ""}`);
   };
-  const avecStatut = (s: StatutSante) => L(`/admin/marchands?statut=${s}${etape ? `&etape=${etape}` : ""}`);
+  const avecStatut = (s: StatutSante) => L(`/admin/marchands?statut=${s}${etape ? `&etape=${etape}` : ""}${segment ? `&segment=${segment}` : ""}`);
 
   return (
     <div className="space-y-5">
@@ -73,6 +85,18 @@ export default async function Marchands({ searchParams }: { searchParams: Promis
         </div>
       )}
 
+      {!!v.marchands.length && (
+        <nav aria-label={t("Filtrer les marchands")} className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+          <Link href={avecSegment(null)} aria-current={!segment ? "true" : undefined} className="cc-card cc-hover p-3 block" style={!segment ? { borderColor: "var(--cc-accent)" } : undefined}>
+            <p className="text-[12px] cc-muted">{t("Tous")}</p><p className="text-[20px] font-semibold cc-num">{formatValeur(deBase.length, "nombre", true)}</p><p className="cc-faint text-[11px]">{t("Toutes les boutiques")}</p>
+          </Link>
+          {SEGMENTS.filter((s) => s !== "suspendu" || parSegment.suspendu).map((s) => (
+            <Link key={s} href={avecSegment(segment === s ? null : s)} aria-current={segment === s ? "true" : undefined} className="cc-card cc-hover p-3 block" style={segment === s ? { borderColor: "var(--cc-accent)" } : undefined}>
+              <p className="text-[12px] cc-muted">{t(NOM_SEGMENT[s].nom)}</p><p className="text-[20px] font-semibold cc-num">{formatValeur(parSegment[s], "nombre", true)}</p><p className="cc-faint text-[11px]">{t(NOM_SEGMENT[s].aide)}</p>
+            </Link>
+          ))}
+        </nav>
+      )}
       {!v.marchands.length ? (
         <Carte><EtatVide titre={t("Aucun marchand dans ce périmètre")} explication={t(c.ds.source === "reel" ? "Aucune boutique ne correspond aux filtres. Élargissez-les ou consultez les données de démonstration." : "Élargissez les filtres.")} /></Carte>
       ) : (

@@ -37,7 +37,8 @@ export interface Marchand {
   source: string; // canal d'acquisition : organique | ads_meta | ads_google | parrainage | partenaire | inconnu
   creeLe: number;
   derniereActivite: number | null;
-  actif: boolean; // boutique non suspendue
+  actif: boolean; // boutique en ligne
+  suspendu?: boolean;
   /** Étapes d'activation (date de première occurrence). */
   etapes: { boutique: number | null; produit: number | null; commande: number | null; paiement: number | null };
   nbProduits: number;

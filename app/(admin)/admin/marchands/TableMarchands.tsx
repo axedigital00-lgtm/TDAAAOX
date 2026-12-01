@@ -21,6 +21,8 @@ export function TableMarchands({ lignes, revenu, source, peutAgir, lienPage }: {
 
   const colonnes: Colonne[] = [
     { cle: "nom", nom: t("Marchand"), format: "texte" },
+    { cle: "segment", nom: t("Étape"), format: "texte", filtrable: true },
+    { cle: "inscrit", nom: t("Inscrit le"), format: "date" },
     { cle: "pays", nom: t("Pays"), format: "texte", filtrable: true },
     { cle: "plan", nom: t("Plan"), format: "texte", filtrable: true },
     { cle: "gmv", nom: t("GMV (30 j)"), format: "xaf", droite: true },

@@ -1866,5 +1866,11 @@
  "Aucune date saisie": "No date entered",
  "Services & quotas": "Services & quotas",
  "Ce qui fait tourner AXSO : consommation, refus, abonnements et alertes.": "What keeps AXSO running: usage, quota limits, subscriptions, and alerts.",
- "Gemini et NVIDIA ne donnent pas leur quota restant : AXSO compte ses propres appels et détecte les refus. Aucune valeur n'est inventée.": "Gemini and NVIDIA do not share their remaining quota: AXSO tracks its own calls and detects limits. No values are guessed."
+ "Gemini et NVIDIA ne donnent pas leur quota restant : AXSO compte ses propres appels et détecte les refus. Aucune valeur n'est inventée.": "Gemini and NVIDIA do not share their remaining quota: AXSO tracks its own calls and detects limits. No values are guessed.",
+ "Filtrer les marchands": "Filter merchants",
+ "Toutes les boutiques": "All stores",
+ "Dernier refus de quota : {0}": "Last quota rejection: {0}",
+ "Relevé impossible : {0}": "Statement unavailable: {0}",
+ "Variables attendues :": "Expected variables:",
+ "Relevé le {0}": "Generated on {0}"
 }

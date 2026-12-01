@@ -1,6 +1,6 @@
 // Photos produit du catalogue : tous les formats sont acceptés. La grille du
-// catalogue affiche des carrés, donc une photo non carrée est placée entière
-// (jamais rognée) au centre d'un carré blanc avant l'envoi. Les photos trop
+// catalogue affiche des carrés : le marchand peut rogner une photo non carrée, sinon elle est
+// placée entière au centre d'un carré blanc avant l'envoi. Les photos trop
 // grandes sont réduites, ce qui accélère l'envoi depuis un téléphone.
 // Si la photo ne peut pas être lue par le navigateur, elle part telle quelle :
 // rien ne doit bloquer l'ajout d'un produit. Navigateur uniquement.
@@ -59,10 +59,19 @@ export async function preparerPhoto(f: File): Promise<File> {
 }
 
 /** Envoie les photos (une ou plusieurs), chacune préparée par preparerPhoto. Ne lève jamais : un échec d'envoi est rendu dans `erreur`. */
-export async function envoyerImagesCarrees(fichiers: File[]): Promise<{ urls: string[]; refusees: string[]; erreur?: string }> {
+/** Photo non carrée : `rogner` (components/ui/Rogneur.tsx) propose le cadrage avant l'envoi. */
+export async function envoyerImagesCarrees(fichiers: File[], rogner?: (f: File) => Promise<File | "entiere" | null>): Promise<{ urls: string[]; refusees: string[]; erreur?: string }> {
   const urls: string[] = [];
   let erreur: string | undefined;
-  for (const brut of fichiers) {
+  // Tous les cadrages d'abord, puis les envois : le marchand n'attend pas entre deux photos.
+  const choisies: File[] = [];
+  for (const f of fichiers) {
+    if (!rogner || f.type === "image/gif") { choisies.push(f); continue; }
+    const d = await dimensions(f).catch(() => null);
+    const choix = d && !estCarre(d.l, d.h) ? await rogner(f) : "entiere";
+    if (choix) choisies.push(choix === "entiere" ? f : choix);
+  }
+  for (const brut of choisies) {
     const f = await preparerPhoto(brut);
     const fd = new FormData();
     fd.append("file", f);

@@ -2818,5 +2818,12 @@
  "exemple, conservés pour l": "example, kept for",
  "une image ou d": "an image or d",
  "les pages web HTML ne sont pas acceptées. Compresse le jeu ou la page (avec ses images) dans une archive .zip, puis dépose le .zip.": "HTML web pages are not accepted. Compress the game or page (along with its images) into a .zip archive, then upload the .zip.",
- "Lancez-vous": "Get started"
+ "Lancez-vous": "Get started",
+ "Installer l'application": "Install app",
+ "Dans Safari : touchez Partager, puis « Sur l'écran d'accueil ».": "In Safari: tap Share, then “Add to Home Screen”.",
+ "Rogner la photo": "Crop photo",
+ "Déplacez la photo, agrandissez-la si besoin.": "Move the photo, and zoom in if needed.",
+ "Agrandir": "Zoom in",
+ "Garder entière": "Keep original",
+ "une photo non carrée avant l": "a non-square photo before the"
 }

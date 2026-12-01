@@ -24,6 +24,7 @@ import { BarcodeLabelPreview } from "@/components/dashboard/produits/BarcodeLabe
 import { genererEAN13 } from "@/lib/barcode";
 import Link from "next/link";
 import { toast } from "sonner";
+import { useRogneur } from "@/components/ui/Rogneur";
 import { envoyerImagesCarrees, dimensions, MESSAGE_REFUS } from "@/lib/images-carrees";
 
 import { useDevise } from "@/components/dashboard/DeviseProvider";
@@ -69,6 +70,7 @@ export default function EditProduitPage() {
   const [deleting, setDeleting] = useState(false);
   const [genIA, setGenIA] = useState(false);
   const [genImage, setGenImage] = useState(false);
+  const [rogner, fenetreRognage] = useRogneur();
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadingFichier, setUploadingFichier] = useState(false);
   const [tagInput, setTagInput] = useState("");
@@ -231,12 +233,12 @@ export default function EditProduitPage() {
   const promoInvalide = !!form.prixCompare && prixCompareNum > 0 && prixNum > 0 && prixCompareNum <= prixNum;
   const remisePct = prixCompareNum > prixNum && prixNum > 0 ? Math.round((1 - prixNum / prixCompareNum) * 100) : null;
 
-  // Images du produit : plusieurs à la fois, tout format (mises au carré sans rognage, lib/images-carrees.ts).
+  // Images du produit : plusieurs à la fois, tout format (rognage proposé si elles ne sont pas carrées).
   async function ajouterImages(fichiers: File[]) {
     if (!fichiers.length) return;
     setUploadingMedia(true);
     try {
-      const { urls, refusees, erreur } = await envoyerImagesCarrees(fichiers);
+      const { urls, refusees, erreur } = await envoyerImagesCarrees(fichiers, rogner);
       if (erreur) toast.error(tr(erreur));
       if (urls.length) { setFormState(f => ({ ...f, images: [...f.images, ...urls] })); toast.success(tr("{0} image{1} ajoutée{2}", urls.length, urls.length > 1 ? "s" : "", urls.length > 1 ? "s" : "")); }
       if (refusees.length) toast.error(MESSAGE_REFUS(refusees));
@@ -390,6 +392,7 @@ export default function EditProduitPage() {
 
   return (
     <>
+      {fenetreRognage}
     <div className="axd-page axd-page--narrow space-y-4">
       <ContextualSaveBar visible={modifie} saving={saving} onSave={() => sauvegarder()} onDiscard={() => reference && setFormState(JSON.parse(reference))} />
       <PageHeader

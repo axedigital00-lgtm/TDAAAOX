@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { useRogneur } from "@/components/ui/Rogneur";
 import { envoyerImagesCarrees, dimensions, MESSAGE_REFUS } from "@/lib/images-carrees";
 import { VisiteGuidee } from "@/components/dashboard/VisiteGuidee";
 import { slugify } from "@/lib/utils";
@@ -64,6 +65,7 @@ function FormulaireProduit() {
   const [genImage, setGenImage] = useState(false);
   const [tagInput, setTagInput] = useState("");
   const [imageInput, setImageInput] = useState("");
+  const [rogner, fenetreRognage] = useRogneur();
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadingFichier, setUploadingFichier] = useState(false);
 
@@ -129,12 +131,12 @@ function FormulaireProduit() {
     : null;
 
   // ─── Upload image/vidéo ──────────────────────────────────────────
-  // Images du produit : plusieurs à la fois, tout format (mises au carré sans rognage, lib/images-carrees.ts).
+  // Images du produit : plusieurs à la fois, tout format (rognage proposé si elles ne sont pas carrées).
   async function ajouterImages(fichiers: File[]) {
     if (!fichiers.length) return;
     setUploadingMedia(true);
     try {
-      const { urls, refusees, erreur } = await envoyerImagesCarrees(fichiers);
+      const { urls, refusees, erreur } = await envoyerImagesCarrees(fichiers, rogner);
       if (erreur) toast.error(tr(erreur));
       if (urls.length) { setForm(f => ({ ...f, images: [...f.images, ...urls] })); toast.success(tr("{0} image{1} ajoutée{2}", urls.length, urls.length > 1 ? "s" : "", urls.length > 1 ? "s" : "")); }
       if (refusees.length) toast.error(MESSAGE_REFUS(refusees));
@@ -300,6 +302,7 @@ function FormulaireProduit() {
 
   return (
     <div className="max-w-4xl space-y-6">
+      {fenetreRognage}
       <VisiteGuidee cle="produit-nouveau" etapes={[
         { titre: "Créons votre produit", texte: "Trois choses suffisent : une photo, un nom et un prix. Le reste est facultatif et peut attendre." },
         { cible: "produit-nom", titre: "1. Le nom du produit", texte: "Écrivez le nom tel que vos clients le cherchent, par exemple « Robe wax longue »." },

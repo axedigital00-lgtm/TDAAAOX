@@ -11,6 +11,8 @@ import { NotificationsPanel } from "@/components/livreur/NotificationsPanel";
 import { DisponibiliteToggle } from "@/components/livreur/DisponibiliteToggle";
 import { I18nProvider } from "@/components/I18nProvider";
 import { getLangue, dico } from "@/lib/i18n/serveur";
+import { CAPTER_INSTALLATION } from "@/components/ui/installer-app";
+import { InstallerApp } from "@/components/ui/InstallerApp";
 import { GeoTracker } from "@/components/livreur/GeoTracker";
 import { getT } from "@/lib/i18n/serveur";
 
@@ -97,6 +99,7 @@ export default async function LivreurLayout({ children }: { children: React.Reac
           </div>
         )}
         {children}
+        <InstallerApp className="axe-installer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", height: 46, marginTop: 16, borderRadius: 12, border: "1px solid currentColor", background: "transparent", fontWeight: 600 }} />
       </main>
 
       {/* Bottom nav */}

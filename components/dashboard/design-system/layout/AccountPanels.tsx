@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { ecouterNotifications } from "@/components/dashboard/AlerteCommande";
 import { basculerBoutique, BoutiqueSwitcher } from "@/components/dashboard/BoutiqueSwitcher";
+import { InstallerApp } from "@/components/ui/InstallerApp";
 import { ouvrirReglagePush } from "@/components/ActivationPush";
 import { LangueSelecteur } from "@/components/ui/LangueSelecteur";
 import { useAbonnementOverlay } from "@/components/dashboard/AbonnementOverlayProvider";
@@ -114,6 +115,7 @@ export function AccountPanel({ onClose, nom, email, boutiqueUrl }: { onClose: ()
       <button type="button" className="axd-menu-item" onClick={() => { onClose(); openAbonnement(); }}><Icon name="receipt" />{t("Forfait")}</button>
       <Link href="/dashboard/parametres" className="axd-menu-item" onClick={onClose}><Icon name="gear" />{t("Paramètres")}</Link>
       <Link href={lienSignalement(pathname)} className="axd-menu-item" onClick={onClose}><Icon name="help" />{t("Signaler un problème")}</Link>
+      <InstallerApp className="axd-menu-item" />
       <div style={{ padding: "var(--space-100) var(--space-200)" }}><LangueSelecteur ouvrirVers="haut" /></div>
       <div className="axd-menu-sep" />
       <button type="button" className="axd-menu-item axd-menu-item--critical" onClick={() => signOut({ callbackUrl: "/connexion" })}><Icon name="logout" />{t("Déconnexion")}</button>

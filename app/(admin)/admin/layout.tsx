@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { CAPTER_INSTALLATION } from "@/components/ui/installer-app";
 import { ActivationPush } from "@/components/ActivationPush";
 import { cookies } from "next/headers";
 import { MenusDeroulants } from "@/components/ui/MenusDeroulants";
@@ -24,6 +25,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <I18nProvider langue={await getLangue()} dico={await dico("admin", "dashboard")}>
+      <script dangerouslySetInnerHTML={{ __html: CAPTER_INSTALLATION }} />
       <Coquille email={session.email} role={session.role} sections={SECTIONS.filter((s) => peutVoir(session.role, s))} theme={theme} mode={mode} demo={demoAutorisee()}>
         {children}
       </Coquille>

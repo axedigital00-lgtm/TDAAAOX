@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { formatMontant } from "@/lib/utils";
 import { accesComplet, permissionsSession } from "@/lib/permissions-server";
 import { eligibiliteAvis } from "@/lib/avis-plateforme";
+import { InstallerApp } from "@/components/ui/InstallerApp";
 import { AvisAxsoCarte } from "@/components/dashboard/AvisAxsoCarte";
 import { AccueilTutorial } from "@/components/dashboard/tutorials/AccueilTutorial";
 import { Page } from "@/components/dashboard/design-system/components/PageHeader";
@@ -182,6 +183,7 @@ export default async function AccueilPage() {
       <HomeAsk />
 
       <div className="axd-chips">
+        <InstallerApp className="axd-chip" icone={14} />
         {droits.commandes !== "aucun" && aTraiter > 0 && (
           <Link href="/dashboard/commandes?view=non_traitees" className="axd-chip"><Traduit>Traiter les commandes</Traduit> <b>{aTraiter > 50 ? "50+" : aTraiter}</b></Link>
         )}
