@@ -3,8 +3,8 @@
 import { prisma } from "@/lib/prisma";
 import { usageImagesDuJour } from "@/lib/ia/cloudflare-images";
 import { configure } from "./compteur";
-import { prevenirEcheance, traiterPalier } from "./alertes";
-import { SERVICE, SERVICES, jourUtc, palier, rappelEcheance } from "./regles";
+import { prevenirEcheance, prevenirEpuisement, traiterPalier } from "./alertes";
+import { SERVICE, SERVICES, bornesPeriode, epuisementEstime, jourUtc, palier, periodeDe, rappelAvant, type Service } from "./regles";
 
 type Releve = { consomme: number | null; lignes: { nom: string; valeur: string }[]; echeance?: Date | null };
 const HEURE = 3_600_000;
@@ -65,6 +65,18 @@ export async function releverService(id: string, force = false) {
   }
 }
 
+/** Rappels 7 jours, 3 jours et 1 heure avant l'épuisement estimé. Suivi dans une ligne à part (« <service>:quota »). */
+async function rappelerQuota(s: Service, consomme: number | null, plafond: number | null) {
+  const cible = epuisementEstime({ consomme, plafond, ...bornesPeriode(s) });
+  if (!cible || (consomme ?? 0) >= (plafond ?? 0)) return; // déjà épuisé : l'alerte « épuisé » suffit
+  const service = `${s.id}:quota`, periode = periodeDe(s);
+  const e = await prisma.etatService.upsert({ where: { service }, create: { service, periode }, update: {} });
+  const r = rappelAvant(cible, e.periode === periode ? e.rappelJours : null);
+  if (!r) return; // 0 : idem, l'alerte « épuisé » suffit
+  const { count } = await prisma.etatService.updateMany({ where: { service, periode: e.periode, rappelJours: e.rappelJours }, data: { periode, rappelJours: r } });
+  if (count) await prevenirEpuisement(s.id, r);
+}
+
 /** Tâche planifiée : relevés dus, paliers des services comptés par AXSO, échéances. */
 export async function passeServices() {
   for (const s of SERVICES) if (aReleve(s.id)) await releverService(s.id).catch(() => {});
@@ -81,7 +93,9 @@ export async function passeServices() {
       const epuise = l.some((c) => c.quotas > 0) && e.niveau === 100;
       if (!epuise) await traiterPalier(s.id, palier(l.reduce((n, c) => n + c.appels, 0), plafond)).catch(() => {});
     }
-    const r = rappelEcheance(e.echeance, e.rappelJours);
+    const releve = e.releve as { consomme?: number | null } | null;
+    await rappelerQuota(s, aReleve(s.id) ? releve?.consomme ?? null : l.reduce((n, c) => n + c.appels, 0), plafond).catch(() => {});
+    const r = rappelAvant(e.echeance, e.rappelJours);
     if (r !== null) {
       const { count } = await prisma.etatService.updateMany({ where: { service: e.service, rappelJours: e.rappelJours }, data: { rappelJours: r } });
       if (count) await prevenirEcheance(s.nom, r);

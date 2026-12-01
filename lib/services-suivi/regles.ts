@@ -47,12 +47,35 @@ export function decisionAlerte(avant: { niveau: number; periode: string | null }
   return null;
 }
 
-/** Rappel d'échéance à envoyer : 7, 3, 1 ou 0 jours avant (0 : le jour même ou dépassé) ; null sinon. */
-export function rappelEcheance(echeance: Date | null, dernier: number | null, maintenant = new Date()): number | null {
-  if (!echeance) return null;
-  const jours = Math.ceil((echeance.getTime() - maintenant.getTime()) / 86_400_000);
-  const seuil = jours <= 0 ? 0 : jours <= 1 ? 1 : jours <= 3 ? 3 : jours <= 7 ? 7 : null;
-  return seuil !== null && (dernier === null || seuil < dernier) ? seuil : null;
+/** Rappels avant une échéance ou l'épuisement d'un quota, en heures : 7 jours, 3 jours, 1 heure, puis à terme. */
+export const RAPPELS = [0, 1, 72, 168] as const;
+
+/** Rappel à envoyer maintenant (en heures), une seule fois chacun ; null sinon. */
+export function rappelAvant(cible: Date | null, dernier: number | null, maintenant = new Date()): number | null {
+  if (!cible) return null;
+  const heures = (cible.getTime() - maintenant.getTime()) / 3_600_000;
+  const seuil = RAPPELS.find((r) => heures <= r);
+  return seuil !== undefined && (dernier === null || seuil < dernier) ? seuil : null;
+}
+export const libelleRappel = (heures: number) => (heures === 0 ? "maintenant" : heures === 1 ? "dans 1 heure" : `dans ${heures / 24} jours`);
+
+/** Début et fin (recharge) de la période en cours d'un service. */
+export function bornesPeriode(s: Pick<Service, "periode">, m = new Date()): { debut: Date; fin: Date } {
+  return s.periode === "jour"
+    ? { debut: new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate())), fin: new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate() + 1)) }
+    : { debut: new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), 1)), fin: new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1)) };
+}
+
+/**
+ * Moment où le quota sera épuisé au rythme actuel ; null s'il se recharge avant, si rien n'est consommé
+ * ou si c'est trop tôt pour juger (première heure, moins de 5 % utilisés).
+ */
+export function epuisementEstime(p: { consomme: number | null; plafond: number | null; debut: Date; fin: Date }, maintenant = new Date()): Date | null {
+  const ecoule = maintenant.getTime() - p.debut.getTime();
+  if (p.consomme == null || !p.plafond || ecoule < 3_600_000 || p.consomme < p.plafond * 0.05) return null;
+  if (p.consomme >= p.plafond) return maintenant;
+  const fin = maintenant.getTime() + ((p.plafond - p.consomme) / p.consomme) * ecoule;
+  return fin < p.fin.getTime() ? new Date(fin) : null;
 }
 
 export type Feu = "vert" | "orange" | "rouge" | "gris";

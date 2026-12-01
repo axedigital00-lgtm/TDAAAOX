@@ -2,7 +2,7 @@
 import { prisma } from "@/lib/prisma";
 import { pousserAdmins } from "@/lib/push";
 import { envoyerAlerteService } from "@/lib/email";
-import { SERVICE, decisionAlerte, periodeDe, type Palier } from "./regles";
+import { SERVICE, decisionAlerte, libelleRappel, periodeDe, type Palier } from "./regles";
 
 async function prevenir(titre: string, message: string) {
   await Promise.allSettled([
@@ -34,5 +34,7 @@ export async function traiterPalier(service: string, niveau: Palier, detail = ""
 
 /** Le fournisseur a répondu « quota dépassé » ou « paiement requis ». */
 export const signalerEpuise = (service: string) => traiterPalier(service, 100, "Le service refuse de nouveaux appels");
-export const prevenirEcheance = (nom: string, jours: number) =>
-  prevenir(jours === 0 ? `🔴 ${nom} : abonnement à échéance` : `🟠 ${nom} : échéance dans ${jours} jour${jours > 1 ? "s" : ""}`, "Vérifie le paiement pour éviter une coupure.");
+export const prevenirEcheance = (nom: string, heures: number) =>
+  prevenir(`${heures <= 1 ? "🔴" : "🟠"} ${nom} : échéance ${libelleRappel(heures)}`, "Vérifie le paiement ou renouvelle la clé pour éviter une coupure.");
+export const prevenirEpuisement = (id: string, heures: number) =>
+  prevenir(`${heures <= 1 ? "🔴" : "🟠"} ${SERVICE[id].nom} : quota épuisé ${libelleRappel(heures)} au rythme actuel`, `${SERVICE[id].role}.${SERVICE[id].secours ? ` Secours : ${SERVICE[id].secours}.` : " Aucun secours pour ce service."}`);

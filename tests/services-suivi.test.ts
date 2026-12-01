@@ -1,7 +1,7 @@
 // Services & quotas : paliers, alertes sans répétition, échéances, détection des refus.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SERVICES, decisionAlerte, enXaf, estQuota, feu, palier, periodeDe, rappelEcheance } from "@/lib/services-suivi/regles";
+import { SERVICES, decisionAlerte, enXaf, estQuota, feu, palier, periodeDe, bornesPeriode, epuisementEstime, rappelAvant } from "@/lib/services-suivi/regles";
 
 test("paliers", () => {
   assert.deepEqual([69, 70, 90, 100, 140].map((n) => palier(n, 100)), [0, 70, 90, 100, 100]);
@@ -22,10 +22,21 @@ test("quota ou paiement distingué d'une panne", () => {
   assert.ok(!estQuota(500, "quota service down")); assert.ok(!estQuota(503, "high demand")); assert.ok(!estQuota(null, "fetch failed"));
 });
 
-test("échéance : 7, 3, 1 puis le jour même, chacune une fois", () => {
-  const m = new Date("2026-12-01T00:00:00Z"), dans = (j: number) => new Date(m.getTime() + j * 86_400_000);
-  assert.equal(rappelEcheance(dans(8), null, m), null); assert.equal(rappelEcheance(dans(7), null, m), 7); assert.equal(rappelEcheance(dans(6), 7, m), null);
-  assert.equal(rappelEcheance(dans(3), 7, m), 3); assert.equal(rappelEcheance(dans(0), 1, m), 0); assert.equal(rappelEcheance(dans(-5), 0, m), null); assert.equal(rappelEcheance(null, null, m), null);
+test("rappels : 7 jours, 3 jours, 1 heure, puis à terme ; chacun une fois", () => {
+  const m = new Date("2026-12-01T00:00:00Z"), dans = (h: number) => new Date(m.getTime() + h * 3_600_000);
+  assert.equal(rappelAvant(dans(169), null, m), null); assert.equal(rappelAvant(dans(168), null, m), 168); assert.equal(rappelAvant(dans(100), 168, m), null);
+  assert.equal(rappelAvant(dans(72), 168, m), 72); assert.equal(rappelAvant(dans(20), 72, m), null); assert.equal(rappelAvant(dans(1), 72, m), 1);
+  assert.equal(rappelAvant(dans(0.5), 1, m), null); assert.equal(rappelAvant(dans(-1), 1, m), 0); assert.equal(rappelAvant(dans(-9), 0, m), null); assert.equal(rappelAvant(null, null, m), null);
+});
+
+test("épuisement estimé au rythme actuel", () => {
+  const p = { ...bornesPeriode({ periode: "mois" }, new Date("2026-12-11T00:00:00Z")), plafond: 100 }, m = new Date("2026-12-11T00:00:00Z");
+  assert.equal(epuisementEstime({ ...p, consomme: 50 }, m)!.toISOString(), "2026-12-21T00:00:00.000Z"); // 10 jours pour la moitié
+  assert.equal(epuisementEstime({ ...p, consomme: 20 }, m), null); // rechargé avant
+  assert.equal(epuisementEstime({ ...p, consomme: 4 }, m), null); assert.equal(epuisementEstime({ ...p, consomme: null }, m), null);
+  assert.equal(epuisementEstime({ ...p, consomme: 120 }, m)!.getTime(), m.getTime());
+  assert.equal(bornesPeriode({ periode: "mois" }, new Date("2026-12-31T23:00:00Z")).fin.toISOString(), "2027-01-01T00:00:00.000Z");
+  assert.equal(bornesPeriode({ periode: "jour" }, m).fin.toISOString(), "2026-12-12T00:00:00.000Z");
 });
 
 test("feux, devises et catalogue", () => {

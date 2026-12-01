@@ -12,7 +12,7 @@ const ETAT = { vert: "En ordre", orange: "À surveiller", rouge: "En panne ou é
 export function FicheService({ s }: { s: S }) {
   const t = useT(), routeur = useRouter();
   const [ouvert, setOuvert] = useState(false), [envoi, setEnvoi] = useState(false), [erreur, setErreur] = useState<string | null>(null);
-  const [f, setF] = useState({ offre: s.offre ?? "", prix: s.prix?.toString() ?? "", devise: s.devise, echeance: s.echeance?.slice(0, 10) ?? "", plafond: s.plafond?.toString() ?? "" });
+  const [f, setF] = useState({ offre: s.offre ?? "", prix: s.prix?.toString() ?? "", devise: s.devise, echeance: s.echeance ? new Date(new Date(s.echeance).getTime() - new Date(s.echeance).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : "", plafond: s.plafond?.toString() ?? "" });
   const agir = async (corps: object) => {
     setEnvoi(true); setErreur(null);
     try {
@@ -53,8 +53,8 @@ export function FicheService({ s }: { s: S }) {
         <button type="button" className="cc-btn cc-btn-ghost cc-btn-sm" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>{t("Abonnement et plafond")}</button>
         {s.releveAt && <span className="cc-faint text-[11px]">{t("Relevé le {0}", heure(s.releveAt))}</span>}
       </footer>
-      {ouvert && <form style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }} onSubmit={(e) => { e.preventDefault(); agir({ action: "abonnement", offre: f.offre.trim() || null, prix: nombre(f.prix), devise: f.devise, echeance: f.echeance || null, plafond: nombre(f.plafond) }); }}>
-        {([["offre", "Offre", "text"], ["prix", "Prix par mois", "text"], ["echeance", "Échéance", "date"], ["plafond", "Plafond", "text"]] as const).map(([k, nom, type]) => <label key={k} className="text-[12px]" style={{ display: "grid", gap: 4 }}>{t(nom)}<input className="cc-input" style={{ fontSize: 16 }} type={type} inputMode={k === "prix" || k === "plafond" ? "decimal" : undefined} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>)}
+      {ouvert && <form style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }} onSubmit={(e) => { e.preventDefault(); agir({ action: "abonnement", offre: f.offre.trim() || null, prix: nombre(f.prix), devise: f.devise, echeance: f.echeance ? new Date(f.echeance).toISOString() : null, plafond: nombre(f.plafond) }); }}>
+        {([["offre", "Offre", "text"], ["prix", "Prix par mois", "text"], ["echeance", "Échéance", "datetime-local"], ["plafond", "Plafond", "text"]] as const).map(([k, nom, type]) => <label key={k} className="text-[12px]" style={{ display: "grid", gap: 4 }}>{t(nom)}<input className="cc-input" style={{ fontSize: 16 }} type={type} inputMode={k === "prix" || k === "plafond" ? "decimal" : undefined} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>)}
         <label className="text-[12px]" style={{ display: "grid", gap: 4 }}>{t("Devise")}<select className="cc-input" style={{ fontSize: 16 }} value={f.devise} onChange={(e) => setF({ ...f, devise: e.target.value })}>{["USD", "EUR", "XAF", "XOF"].map((d) => <option key={d}>{d}</option>)}</select></label>
         <div style={{ alignSelf: "end" }}><button className="cc-btn cc-btn-sm" disabled={envoi}>{t("Enregistrer")}</button></div>
       </form>}

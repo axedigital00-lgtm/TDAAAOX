@@ -5225,6 +5225,6 @@ model EtatService {
   epuiseAt    DateTime?
   niveau      Int       @default(0) // dernier palier alerté : 0, 70, 90, 100
   periode     String? // jour ou mois du palier
-  rappelJours Int? // dernier rappel d'échéance envoyé (7, 3, 1, 0)
+  rappelJours Int? // dernier rappel envoyé, en heures avant (168, 72, 1, 0)
   updatedAt   DateTime  @updatedAt
 }
