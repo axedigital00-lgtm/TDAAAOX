@@ -28,7 +28,8 @@ type PosStore = ContenuPanier & {
 
 export const usePosStore = create<PosStore>()((set) => ({
   ...VIDE,
-  cleVente: nouvelleCle(),
+  // Pas d'aléatoire au chargement côté serveur : Cloudflare l'interdit hors requête (500 sur tout le tableau de bord).
+  cleVente: typeof window === "undefined" ? "" : nouvelleCle(),
   ajouter: (ligne) => set((s) => ({ lignes: ajouterLigne(s.lignes, ligne) })),
   modifier: (id, modif) => set((s) => ({ lignes: s.lignes.map((l) => (l.id === id ? { ...l, ...modif } : l)) })),
   retirer: (id) => set((s) => ({ lignes: s.lignes.filter((l) => l.id !== id) })),
