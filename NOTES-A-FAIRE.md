@@ -35,3 +35,28 @@ Déjà corrigé : Ctrl+A dans un texte du Constructeur effaçait toute la sectio
 
 ## Données de test à nettoyer
 - Base locale : compte `delivered+parcours1@resend.dev` et boutique `pagne-chic-test` (sa bannière principale est abîmée par le bug Ctrl+A).
+
+
+
+
+  
+  
+le Command center, à chaque fois que les tokens seront épuisé sur une API doit etre averti, et il doit y avoir toute une page pour gérer et surveiller ces Quota sur les API, les abonnements qui font fonctionner la plateforme(neon
+API modèles IA
+Hébergement)
+comment comptes-tu implémenter ça et cite moi tout ce que ça doit surveiller actuellement
+
+
+
+
+Oui. Un générateur d'images peut faire une photo de produit comme une bannière. Il manque deux choses :
+
+┌───────────────────────────────┬──────────────────────────────────┬────────────────────────────────────────┐
+│                               │           Aujourd'hui            │                À faire                 │
+├───────────────────────────────┼──────────────────────────────────┼────────────────────────────────────────┤
+│ 1. Créer l'image              │ bloqué, quota à 0                │ brancher un moteur gratuit             │
+├───────────────────────────────┼──────────────────────────────────┼────────────────────────────────────────┤
+│ 2. La mettre dans le template │ possible à la main ou par Stella │ le faire automatiquement à la création
+
+ dans cette conversation tu as fais une bonne proposition, on va faire ça, dis moi quel moteur tu vas brancher, puis ecrit un prompt pour faire ces taches, et
+  dis moi precisement quelles fonctionnalités ne fonctionnent pas, de manière claire et simple.

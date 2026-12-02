@@ -55,3 +55,4 @@ next-env.d.ts
 # Variables locales (jamais versionnées)
 /env
 /env.*
+.reanimate/
