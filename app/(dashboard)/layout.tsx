@@ -1,3 +1,4 @@
+import { BandeauParcours } from "./dashboard/ma-boutique/MaBoutiqueClient";
 import "@fontsource-variable/inter/wght.css";
 import "@/components/dashboard/design-system/tokens/tokens.css";
 import "@/components/dashboard/design-system/ds.css";
@@ -65,7 +66,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <script dangerouslySetInnerHTML={{ __html: CAPTER_INSTALLATION }} />
     <AbonnementOverlayProvider palier={palier}>
       <DashboardShell session={session} boutique={boutique} quotaAtteint={quotaAtteint} palier={palier} permissions={permissions} modeCaisse={modeCaisse} modePos={modePos} promo={promo} commandesATraiter={commandesATraiter}>
-        <DeviseProvider devise={boutique?.devise || "XAF"}>{children}</DeviseProvider>
+        <DeviseProvider devise={boutique?.devise || "XAF"}><BandeauParcours />{children}</DeviseProvider>
       </DashboardShell>
       <ExtrasDashboard />
       {essai && <EssaiIllimite phase={essai.phase} finLe={essai.finLe?.toISOString() ?? null} proposer={essai.proposer} montrerFin={essai.montrerFin} />}

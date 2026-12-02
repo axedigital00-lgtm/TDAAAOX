@@ -935,3 +935,7 @@ button.axd-store-carte__img { display: block; width: 100%; padding: 0; border: 0
   .axd-aide-page { right: 12px; bottom: calc(var(--tabbar-h, 58px) + 12px + env(safe-area-inset-bottom)); width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 22px; }
   .axd-aide-page span { display: none; }
 }
+/* Parcours de lancement : retour vers la liste de Ma boutique depuis la page d'une étape. */
+.axd-mb__retour { position: sticky; top: 0; z-index: 30; display: flex; justify-content: center; padding: 10px 12px; margin: -4px 0 12px; background: color-mix(in srgb, var(--color-bg, #fff) 92%, transparent); backdrop-filter: blur(6px); }
+.axd-mb__retour .axd-mb__cta { height: 44px; }
+@media (max-width: 640px) { .axd-mb__retour .axd-mb__cta { width: 100%; justify-content: center; } }

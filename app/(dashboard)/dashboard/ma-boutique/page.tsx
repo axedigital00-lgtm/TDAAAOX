@@ -10,7 +10,7 @@ import { urlBoutique } from "@/lib/utils";
 import { lireReglagesLivraison } from "@/lib/livraison-reglages";
 import { exigerModule } from "@/lib/permissions-server";
 import { Icon, type IconName } from "@/components/dashboard/design-system/icons/Icon";
-import { PartageBoutique, GuideMaBoutique, BoutonGuider } from "./MaBoutiqueClient";
+import { PartageBoutique, GuideMaBoutique, BoutonGuider, LienEtape, BoutonDeployer } from "./MaBoutiqueClient";
 
 type Etape = { id: string; titre: string; texte: string; href: string; action: string; fait: boolean; guide?: string };
 
@@ -72,10 +72,8 @@ export default async function MaBoutiquePage() {
       href: "/dashboard/produits/nouveau?guide=1", action: "Ajouter un produit", fait: produits > 0, guide: "produit" },
     { id: "livraison", titre: "Indiquez vos frais de livraison", texte: "Vos villes ou quartiers et le prix de livraison : le client voit le total avant de commander.",
       href: "/dashboard/livraison", action: "Régler la livraison", fait: livraison.zones.length > 0 || livraison.frais > 0 || livraison.gratuite },
-    { id: "publier", titre: "Mettez votre boutique en ligne", texte: "Dans le Constructeur, vérifiez l'aperçu puis touchez « Publier ».",
-      href: "/dashboard/builder?guide=1", action: "Publier ma boutique", fait: enLigne, guide: "builder" },
-    { id: "vente", titre: "Partagez et faites votre première vente", texte: "Envoyez le lien de votre boutique sur WhatsApp, Facebook ou Instagram.",
-      href: "#partager", action: "Partager ma boutique", fait: commandes > 0 },
+    { id: "publier", titre: "Mettez votre boutique en ligne", texte: "Tout est prêt : touchez le bouton, votre boutique est visible par tous. Vous pourrez toujours la modifier ensuite.",
+      href: "/dashboard/builder", action: "Terminer et déployer ma boutique", fait: enLigne },
   ];
   const faites = etapes.filter((e) => e.fait).length;
   const prochaine = etapes.find((e) => !e.fait);
@@ -115,12 +113,13 @@ export default async function MaBoutiquePage() {
                     {active && <p>{t(e.texte)}</p>}
                     {active && (
                       <div className="axd-mb__etape-actions">
-                        <Link href={e.href} className="axd-mb__cta" data-guide="mb-prochaine">{t(e.action)}<Icon name="arrowRight" size={16} /></Link>
+                        {e.id === "publier" ? <BoutonDeployer /> : <LienEtape href={e.href} className="axd-mb__cta">{t(e.action)}<Icon name="arrowRight" size={16} /></LienEtape>}
                         {e.guide && <BoutonGuider href={e.href} />}
                       </div>
                     )}
                   </div>
-                  {!active && !e.fait && <Link href={e.href} className="axd-mb__lien" aria-label={t(e.action)}><Icon name="chevronRight" size={18} /></Link>}
+                  {/* Parcours ordonné : les étapes suivantes s'ouvrent une à une ; une étape faite reste modifiable. */}
+                  {e.fait && e.id !== "publier" && <LienEtape href={e.href} className="axd-mb__lien" label={t(e.action)}><Icon name="chevronRight" size={18} /></LienEtape>}
                 </li>
               );
             })}
