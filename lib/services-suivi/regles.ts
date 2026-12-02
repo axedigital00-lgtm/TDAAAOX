@@ -2,7 +2,8 @@
 export interface Service { id: string; nom: string; famille: "IA" | "Hébergement" | "Données" | "Messages" | "Paiements" | "Autres"; role: string; variables: string[]; lien: string; periode: "jour" | "mois"; unite?: string; plafond?: number; secours?: string }
 
 export const SERVICES: Service[] = [
-  { id: "gemini", nom: "Google Gemini", famille: "IA", role: "Stella et textes", variables: ["GEMINI_API_KEY"], lien: "https://aistudio.google.com/usage", periode: "jour", unite: "appels", secours: "Nemotron (NVIDIA)" },
+  { id: "claude", nom: "Claude (Anthropic)", famille: "IA", role: "Stella et textes, en premier", variables: ["ANTHROPIC_API_KEY"], lien: "https://console.anthropic.com/settings/usage", periode: "mois", unite: "appels", secours: "Gemini puis Nemotron" },
+  { id: "gemini", nom: "Google Gemini", famille: "IA", role: "Stella et textes, si Claude est épuisé", variables: ["GEMINI_API_KEY"], lien: "https://aistudio.google.com/usage", periode: "jour", unite: "appels", secours: "Nemotron (NVIDIA)" },
   { id: "gemini_voix", nom: "Gemini voix", famille: "IA", role: "Voix de Stella, voix off", variables: ["GEMINI_API_KEY"], lien: "https://aistudio.google.com/usage", periode: "jour", unite: "appels" },
   { id: "cloudflare_images", nom: "Cloudflare Workers AI", famille: "IA", role: "Images des boutiques et des produits", variables: ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_TOKEN"], lien: "https://dash.cloudflare.com/?to=/:account/ai/workers-ai", periode: "jour", unite: "unités", plafond: 9500, secours: "Images de base des designs" },
   { id: "nvidia", nom: "NVIDIA Nemotron", famille: "IA", role: "Secours des textes, vérification des images", variables: ["NVIDIA_API_KEY"], lien: "https://build.nvidia.com", periode: "jour", unite: "appels" },

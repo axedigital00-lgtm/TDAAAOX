@@ -1,5 +1,5 @@
 /**
- * LLM Client — Gemini en principal, Nemotron (NVIDIA) ou DeepSeek en secours automatique
+ * LLM Client — Claude en premier si ANTHROPIC_API_KEY existe, puis Gemini, puis Nemotron (NVIDIA) ou DeepSeek
  *
  * Le texte (chat, tool-calling, streaming) essaie toujours Gemini d'abord ;
  * si Gemini échoue (clé invalide, projet suspendu, quota, 5xx...), on
@@ -15,6 +15,7 @@
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { noterAppel, suivre, suivreFetch } from "@/lib/services-suivi/compteur";
 import { estQuota } from "@/lib/services-suivi/regles";
+import { claudeConfigure, completionClaude, completionWithToolsClaude, fluxClaude } from "@/lib/ia/claude";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -424,6 +425,16 @@ export async function* streamGemini(
   messages: Array<{ role: "user" | "assistant"; content: string }>,
   maxTokens = 4000
 ): AsyncGenerator<string> {
+  if (claudeConfigure()) {
+    let emis = false;
+    try {
+      for await (const t of fluxClaude(systemPrompt, messages, maxTokens)) { emis = true; yield t; }
+      if (emis) return;
+    } catch (err) {
+      if (emis) throw err; // déjà à l'écran : on ne recommence pas la réponse ailleurs
+      console.warn("[llm-client] Claude indisponible, Gemini prend le relais:", err instanceof Error ? err.message.slice(0, 150) : err);
+    }
+  }
   try {
     const client = getGeminiClient();
     const { contents } = await toGeminiContents(messages);
@@ -458,6 +469,10 @@ export async function* streamGemini(
 // ─── Points d'entrée génériques (compat des appelants existants) ─────────────
 
 export async function completionAuto(messages: ChatMessage[], maxTokens = 800, json = false): Promise<CompletionResult> {
+  // json : le mode JSON contraint de Gemini garantit la syntaxe, Claude n'est donc pas utilisé là.
+  if (claudeConfigure() && !json) try { return await completionClaude(messages, maxTokens); } catch (err) {
+    console.warn("[llm-client] Claude indisponible, Gemini prend le relais:", err instanceof Error ? err.message.slice(0, 150) : err);
+  }
   try {
     return await completionGemini(messages, maxTokens, json);
   } catch (err) {
@@ -474,6 +489,9 @@ export async function completionWithToolsAuto(
   maxTokens = 2000,
   _fast = false
 ): Promise<CompletionWithToolsResult> {
+  if (claudeConfigure()) try { return await completionWithToolsClaude(messages, tools, maxTokens); } catch (err) {
+    console.warn("[llm-client] Claude indisponible, Gemini prend le relais:", err instanceof Error ? err.message.slice(0, 150) : err);
+  }
   try {
     return await completionWithToolsGemini(messages, tools, maxTokens);
   } catch (err) {
