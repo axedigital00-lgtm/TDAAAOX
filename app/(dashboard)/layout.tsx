@@ -50,6 +50,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
     // Compteur de l'item « Commandes » de la sidebar : commandes pas encore traitées.
     tenantId ? prisma.commande.count({ where: { tenantId, statut: { in: ["en_attente", "confirmee"] } } }).catch(() => 0) : 0,
   ]);
+  // Boutique supprimée alors que la session est encore ouverte : tableau de bord vide sinon.
+  if (tenantId && !t) redirect("/inscription");
   const boutique = t ? { slug: t.slug, nomBoutique: t.nomBoutique, devise: t.devise, url: urlBoutique(t) } : null; // adresse publique (nom.axsoafrica.com)
   const { plan: palier, promoFinLe } = planInfo;
   const promo = promoFinLe ? { finLe: promoFinLe.toISOString(), maintenant: Date.now() } : null;
