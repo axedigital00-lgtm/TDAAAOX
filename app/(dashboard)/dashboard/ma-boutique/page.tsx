@@ -65,7 +65,7 @@ export default async function MaBoutiquePage() {
   const enLigne = tenant.statut === "active";
   const etapes: Etape[] = [
     { id: "identite", titre: "Donnez une identité à votre boutique", texte: "Ajoutez votre logo et une courte description : vos clients savent tout de suite qui vous êtes.",
-      href: "/dashboard/boutique", action: "Ajouter mon logo", fait: !!tenant.logoUrl && !!tenant.description?.trim() },
+      href: "/dashboard/boutique?section=apparence", action: "Ajouter mon logo", fait: !!tenant.logoUrl && !!tenant.description?.trim() },
     { id: "theme", titre: "Choisissez un thème", texte: "Touchez un thème pour le voir en grand avec vos produits, puis « Utiliser ce thème ».",
       href: "/dashboard/themes?guide=1", action: "Choisir un thème", fait: tenant.themeId !== "terre-et-or", guide: "themes" },
     { id: "produit", titre: "Ajoutez votre premier produit", texte: "Une photo (n'importe quel format), un nom et un prix suffisent pour commencer.",

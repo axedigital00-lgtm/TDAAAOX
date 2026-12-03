@@ -155,7 +155,7 @@ function Fournisseurs() {
               </div>
 
               {selection.length > 0 && (
-                <div className="sticky bottom-3 z-10 bg-[#111111] text-white rounded-2xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap shadow-lg">
+                <div className="sticky bottom-3 md:bottom-[76px] z-10 bg-[#111111] text-white rounded-2xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap shadow-lg">
                   <span className="text-[12px]">{t("{0} fournisseur(s) sélectionné(s) sur 5", selection.length)}</span>
                   <div className="flex gap-2">
                     <Bouton petit variante="secondaire" href={`/dashboard/sourcing/fournisseurs/devis?fournisseurs=${idsSelection}`}>{t("Demander un devis")}</Bouton>

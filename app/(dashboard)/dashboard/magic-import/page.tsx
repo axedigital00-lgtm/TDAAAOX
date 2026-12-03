@@ -278,7 +278,7 @@ export default function MagicImportPage() {
           </div>
 
           {/* Sticky bottom CTA */}
-          <div className="sticky bottom-4 pt-2">
+          <div className="sticky bottom-4 md:bottom-[76px] pt-2">
             <button onClick={importer} disabled={importing || selectedCount === 0}
               className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-white font-bold text-[15px] flex items-center justify-center gap-3 hover:opacity-90 transition-all disabled:opacity-50 shadow-xl shadow-amber-300/40">
               {importing ? (

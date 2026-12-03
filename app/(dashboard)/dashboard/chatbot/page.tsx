@@ -298,7 +298,7 @@ ${config.messageAccueil ? `Message d'accueil: ${config.messageAccueil}` : ""}`;
       <button
         onClick={sauvegarder}
         disabled={saving}
-        className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl font-bold text-white text-sm transition-all disabled:opacity-50 sticky bottom-4"
+        className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl font-bold text-white text-sm transition-all disabled:opacity-50 sticky bottom-4 md:bottom-[76px]"
         style={{ background: saved ? "#059669" : "linear-gradient(135deg, #F5A623, #e8950f)", boxShadow: saved ? "0 4px 16px rgba(5,150,105,0.3)" : "0 4px 16px rgba(245,166,35,0.3)" }}
       >
         {saving ? <><Loader2 size={15} className="animate-spin"/>{" "}{t("Sauvegarde…")}</> : saved ? <><CheckCircle2 size={15}/>{" "}{t("Sauvegardé !")}</> : <><Save size={15}/>{" "}{t("Sauvegarder la configuration")}</>}

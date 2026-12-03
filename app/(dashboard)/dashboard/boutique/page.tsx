@@ -109,6 +109,11 @@ export default function BoutiquePage() {
   // Hôte lu côté client (évite un décalage d'hydratation) : la vitrine est servie en /<slug>.
   const [hote, setHote] = useState("");
   useEffect(() => setHote(window.location.host), []);
+  // Lien direct vers un onglet (ex. « Ajouter mon logo » → ?section=apparence).
+  useEffect(() => {
+    const s = new URLSearchParams(window.location.search).get("section");
+    if (s && SECTIONS.some((x) => x.id === s)) setSection(s as Section);
+  }, []);
   const [tenant, setTenant] = useState<any>(null);
   const [statutLocal, setStatutLocal] = useState<string>("active");
   const [savingStatut, setSavingStatut] = useState(false);
@@ -276,6 +281,16 @@ export default function BoutiquePage() {
 
   const peutCreerBoutique = autresBoutiques.some(b => aAcces(palierDe(b.planType), "multi_boutique"));
 
+  const champDescription = (
+    <div>
+      <label className={labelCls}>{tr("Description de la boutique")}</label>
+      <textarea value={form.description} onChange={e => set("description", e.target.value)} rows={4}
+        placeholder={tr("Décrivez votre boutique, vos produits, votre histoire…")}
+        className={`${inputCls} resize-none`} />
+      <p className="text-[10.5px] text-[#CCCCCC] mt-1 leading-tight">{form.description.length}{" "}{tr("caractères — visible sur votre page d'accueil")}</p>
+    </div>
+  );
+
   return (
     <div className="space-y-5 pb-24" style={{ fontFamily: "var(--merchant-font)" }}>
       <ModuleTutorial moduleKey="boutique" titre={tr("Ma boutique")} sousTitre={tr("Vue d'ensemble du module Boutique")} steps={BOUTIQUE_TUTORIAL_STEPS} />
@@ -442,13 +457,7 @@ export default function BoutiquePage() {
                   )}
                 </div>
               </div>
-              <div>
-                <label className={labelCls}>{tr("Description de la boutique")}</label>
-                <textarea value={form.description} onChange={e => set("description", e.target.value)} rows={4}
-                  placeholder={tr("Décrivez votre boutique, vos produits, votre histoire…")}
-                  className={`${inputCls} resize-none`} />
-                <p className="text-[10.5px] text-[#CCCCCC] mt-1 leading-tight">{form.description.length}{" "}{tr("caractères — visible sur votre page d'accueil")}</p>
-              </div>
+              {champDescription}
             </div>
           )}
 
@@ -467,6 +476,8 @@ export default function BoutiquePage() {
                     onChange={url => set("bannerUrl", url)} onRemove={() => set("bannerUrl", "")}
                     hint="Format large — 1200×400px recommandé" />
                 </div>
+                {/* Aussi ici : l'étape « Ajouter mon logo » de Ma boutique demande logo + description. */}
+                {champDescription}
               </div>
               <button type="button" onClick={() => router.push("/dashboard/themes")}
                 className="w-full ax-card p-5 flex items-center justify-between gap-3 text-left hover:border-[#F5A623]/40 transition-all group">
@@ -764,7 +775,7 @@ export default function BoutiquePage() {
 
       {/* ── Barre de sauvegarde flottante ── */}
       {dirty && (
-        <div className="fixed bottom-24 md:bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 bg-[#111111] text-white pl-4 pr-2 py-2 rounded-full shadow-2xl">
+        <div className="fixed bottom-24 md:bottom-[76px] left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 bg-[#111111] text-white pl-4 pr-2 py-2 rounded-full shadow-2xl">
           <span className="text-[12px] font-medium leading-none flex items-center gap-1.5 whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#F5A623] animate-pulse" />{" "}{tr("Modifications non enregistrées")}
           </span>
