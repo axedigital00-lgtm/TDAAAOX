@@ -25,6 +25,9 @@ export default defineConfig({
       { find: "@", replacement: fileURLToPath(new URL(".", import.meta.url)) },
       // Workerd charge le compilateur Prisma en module WASM précompilé.
       { find: /^@prisma\/client$/, replacement: fileURLToPath(new URL("./node_modules/.prisma/client/edge.js", import.meta.url)) },
+      // @vercel/blob importe undici (client HTTP Node) : sous workerd ses requêtes ne se terminent jamais
+      // (put() bloqué : photos produit, images IA, tâches cron). Sa version « navigateur » passe par fetch.
+      { find: /^undici$/, replacement: fileURLToPath(new URL("./node_modules/@vercel/blob/dist/undici-browser.js", import.meta.url)) },
     ],
   },
 });
