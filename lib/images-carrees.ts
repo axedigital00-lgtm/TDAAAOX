@@ -5,8 +5,11 @@
 // Si la photo ne peut pas être lue par le navigateur, elle part telle quelle :
 // rien ne doit bloquer l'ajout d'un produit. Navigateur uniquement.
 
-const COTE_MAX = 2000;
-const QUALITE = 0.9;
+// 1200 px suffit au zoom des fiches ; avec 0,82 une photo pèse ~150-300 Ko au lieu de 1 à 4 Mo,
+// ce qui compte sur les connexions mobiles (l'envoi est limité par le débit montant).
+const COTE_MAX = 1200;
+const QUALITE = 0.82;
+const POIDS_OK = 350 * 1024;
 
 export const estCarre = (l: number, h: number) => l > 0 && h > 0 && Math.abs(l - h) <= 0.02 * Math.max(l, h);
 
@@ -38,7 +41,7 @@ export async function preparerPhoto(f: File): Promise<File> {
     const img = await charger(f);
     const l = img.naturalWidth, h = img.naturalHeight;
     if (!l || !h) return f;
-    if (estCarre(l, h) && Math.max(l, h) <= COTE_MAX && f.size <= 4 * 1024 * 1024 && f.type !== "image/heic") return f;
+    if (estCarre(l, h) && Math.max(l, h) <= COTE_MAX && f.size <= POIDS_OK && f.type !== "image/heic") return f;
     const cote = Math.min(COTE_MAX, Math.max(l, h));
     const echelle = cote / Math.max(l, h);
     const canvas = document.createElement("canvas");
@@ -51,7 +54,7 @@ export async function preparerPhoto(f: File): Promise<File> {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, Math.round((cote - dl) / 2), Math.round((cote - dh) / 2), dl, dh);
     const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", QUALITE));
-    if (!blob) return f;
+    if (!blob || (blob.size >= f.size && estCarre(l, h) && Math.max(l, h) <= COTE_MAX)) return f;
     return new File([blob], f.name.replace(/\.[a-z0-9]+$/i, "") + ".jpg", { type: "image/jpeg" });
   } catch {
     return f;
