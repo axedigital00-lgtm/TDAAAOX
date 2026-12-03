@@ -18,6 +18,7 @@ import { useCategoriesBoutique, optionsVariantes } from "@/components/dashboard/
 import { GardeProduitPhysique } from "@/components/dashboard/GardeProduitPhysique";
 
 import { useDevise } from "@/components/dashboard/DeviseProvider";
+import { LienRetour } from "@/components/dashboard/design-system/components/PageHeader";
 import { useT } from "@/components/I18nProvider";
 import { PolitiquePrix } from "@/components/dashboard/PolitiquePrix";
 
@@ -109,6 +110,16 @@ function FormulaireProduit() {
     urlFournisseur: "",
     nomFournisseur: "",
   });
+
+  // Brouillon gardé seulement pour l'aller-retour par « Gérer les catégories » (repris une fois puis effacé).
+  const BROUILLON = "axso:brouillon-produit";
+  useEffect(() => {
+    try {
+      const b = JSON.parse(sessionStorage.getItem(BROUILLON) || "null");
+      sessionStorage.removeItem(BROUILLON);
+      if (b?.form) { setForm(f => ({ ...f, ...b.form })); setVariantes(b.variantes || []); }
+    } catch {}
+  }, []);
 
   const nomsOptions = optionsVariantes(categoriesBoutique, form.categorie).noms;
   useEffect(() => {
@@ -313,9 +324,9 @@ function FormulaireProduit() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <Link href="/dashboard/produits" className="w-9 h-9 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-900 hover:border-[#F5A623]/30 transition-all">
+          <LienRetour href="/dashboard/produits" className="w-9 h-9 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-gray-400 hover:text-gray-900 hover:border-[#F5A623]/30 transition-all">
             <ArrowLeft size={16} />
-          </Link>
+          </LienRetour>
           <div>
             <h1 className="text-xl font-bold text-gray-900 font-[family-name:var(--merchant-font)]">{tr("Nouveau produit")}</h1>
             <p className="text-gray-400 text-xs">{tr("Physique, digital ou dropshipping")}</p>
@@ -678,7 +689,7 @@ function FormulaireProduit() {
               {(categoriesBoutique ?? []).map(c => <option key={c.id} value={c.nom}>{tr(c.nom)}</option>)}
               {form.categorie && categoriesBoutique && !categoriesBoutique.some(c => c.nom === form.categorie) && <option value={form.categorie}>{tr(form.categorie)}</option>}
             </select>
-            <Link href="/dashboard/produits/categories" className="block -mt-2 text-[12px] font-medium text-[#B45309] hover:underline">{tr("Gérer les catégories et leurs options →")}</Link>
+            <Link href="/dashboard/produits/categories" onClick={() => sessionStorage.setItem(BROUILLON, JSON.stringify({ form, variantes }))} className="block -mt-2 text-[12px] font-medium text-[#B45309] hover:underline">{tr("Gérer les catégories et leurs options →")}</Link>
             <div className="flex gap-2">
               <input value={tagInput} onChange={e => setTagInput(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); const t = tagInput.trim().toLowerCase(); if (t && !form.tags.includes(t)) set("tags", [...form.tags, t]); setTagInput(""); }}}

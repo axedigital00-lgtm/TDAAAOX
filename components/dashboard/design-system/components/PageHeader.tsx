@@ -1,6 +1,7 @@
 "use client";
 import { useT } from "@/components/I18nProvider";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../icons/Icon";
 import { Button, type ButtonProps } from "./Button";
@@ -17,6 +18,17 @@ export type Action = {
   loading?: boolean;
   destructive?: boolean;
 };
+
+/** Flèche retour : revient à la page précédente (ex. fiche produit → collections → fiche produit).
+ *  Arrivé par un lien direct ou un nouvel onglet (pas d'historique), on va à `href`. */
+export function LienRetour({ href, ...props }: React.ComponentProps<typeof Link> & { href: string }) {
+  const router = useRouter();
+  return <Link href={href} {...props} onClick={(e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || window.history.length < 2) return;
+    e.preventDefault();
+    router.back();
+  }} />;
+}
 
 /** Conteneur de page (§5.4) : full 1200px, narrow 1000px, thin 720px. */
 export function Page({ width = "full", children }: { width?: "full" | "narrow" | "thin"; children: React.ReactNode }) {
@@ -79,7 +91,7 @@ export function PageHeader({
   return (
     <div className="axd-ph">
       <h1 className="axd-ph__title">
-        {backHref && <Link href={backHref} className="axd-ph__back" aria-label={t("Retour")}><Icon name="chevronLeft" /></Link>}
+        {backHref && <LienRetour href={backHref} className="axd-ph__back" aria-label={t("Retour")}><Icon name="chevronLeft" /></LienRetour>}
         {icon && <Icon name={icon} />}
         <span className="axd-ph__text">{t(title)}</span>
       </h1>

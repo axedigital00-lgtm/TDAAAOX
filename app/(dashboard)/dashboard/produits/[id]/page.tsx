@@ -116,7 +116,7 @@ export default function EditProduitPage() {
         // Produit introuvable (404, autre boutique) ou erreur serveur : message au lieu d'un plantage
         if (!ok || !p) { setErreurChargement(d.message || d.error || tr("Produit introuvable")); setLoading(false); return; }
         setStats({ ventes: p.ventes ?? 0, vues: p.vues ?? 0, avis: p._count?.avis ?? 0, commandes: p._count?.lignesCommande ?? 0 });
-        setFormState({
+        const serveur: FormState = {
           nom: p.nom ?? "",
           slug: p.slug ?? "",
           description: p.description ?? "",
@@ -151,7 +151,14 @@ export default function EditProduitPage() {
           nomFournisseur: p.nomFournisseur ?? "",
           affiliationActive: p.affiliationActive ?? false,
           tauxCommissionAff: p.tauxCommissionAff ? String(Math.round(p.tauxCommissionAff * 100)) : "",
-        });
+        };
+        // Saisie non enregistrée gardée pendant l'aller-retour par « Gérer les catégories » : reprise une fois,
+        // et la barre « modifications non enregistrées » reste affichée (référence = version serveur).
+        let brouillon = {};
+        try { brouillon = JSON.parse(sessionStorage.getItem(`axso:brouillon-produit:${id}`) || "{}"); } catch {}
+        sessionStorage.removeItem(`axso:brouillon-produit:${id}`);
+        setReference(JSON.stringify(serveur));
+        setFormState({ ...serveur, ...brouillon });
         // Load variantes
         if (p.variantes?.length) {
           setVariantes(p.variantes.map((v: any) => ({
@@ -888,7 +895,7 @@ export default function EditProduitPage() {
               {(categoriesBoutique ?? []).map(c => <option key={c.id} value={c.nom}>{tr(c.nom)}</option>)}
               {form.categorie && categoriesBoutique && !categoriesBoutique.some(c => c.nom === form.categorie) && <option value={form.categorie}>{tr(form.categorie)}</option>}
             </select>
-            <Link href="/dashboard/produits/categories" className="block -mt-2 text-[12px] font-medium text-[#B45309] hover:underline">{tr("Gérer les catégories et leurs options →")}</Link>
+            <Link href="/dashboard/produits/categories" onClick={() => sessionStorage.setItem(`axso:brouillon-produit:${id}`, JSON.stringify(form))} className="block -mt-2 text-[12px] font-medium text-[#B45309] hover:underline">{tr("Gérer les catégories et leurs options →")}</Link>
             {!estDigital && <Link href={`/dashboard/produits/${id}/gros`} className="block text-[12px] font-medium text-[#B45309] hover:underline">{tr("Vente en gros : prix dégressifs et quantités minimum →")}</Link>}
             <div className="flex gap-2">
               <input value={tagInput} onChange={e => setTagInput(e.target.value)}
