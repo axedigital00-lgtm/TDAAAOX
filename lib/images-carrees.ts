@@ -7,6 +7,8 @@
 
 // 1200 px suffit au zoom des fiches ; avec 0,82 une photo pèse ~150-300 Ko au lieu de 1 à 4 Mo,
 // ce qui compte sur les connexions mobiles (l'envoi est limité par le débit montant).
+import { televerser } from "./televerser";
+
 const COTE_MAX = 1200;
 const QUALITE = 0.82;
 const POIDS_OK = 350 * 1024;
@@ -78,7 +80,9 @@ export async function envoyerImagesCarrees(fichiers: File[], rogner?: (f: File) 
     const f = await preparerPhoto(brut);
     const fd = new FormData();
     fd.append("file", f);
-    const res = await fetch("/api/upload", { method: "POST", body: fd }).catch(() => null);
+    // Envoi direct navigateur → stockage, comme le logo et les vidéos : passer par /api/upload
+    // (écriture depuis le serveur Cloudflare) restait bloqué indéfiniment en prod.
+    const res = await televerser(fd, "image").catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok) { erreur = data.error === "blob_not_configured" ? "Stockage des fichiers non configuré" : data.error || "Erreur upload"; continue; }
     urls.push(data.url);

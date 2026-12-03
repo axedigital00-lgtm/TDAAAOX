@@ -68,6 +68,7 @@ function FormulaireProduit() {
   const [imageInput, setImageInput] = useState("");
   const [rogner, fenetreRognage] = useRogneur();
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadingFichier, setUploadingFichier] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -171,7 +172,7 @@ function FormulaireProduit() {
   async function uploadMedia(file: File, type: "image" | "video") {
     const fd = new FormData();
     fd.append("file", file);
-    setUploadingMedia(true);
+    setUploadingVideo(true);
     try {
       const res = await televerser(fd);
       const data = await res.json();
@@ -182,7 +183,7 @@ function FormulaireProduit() {
     } catch (err: any) {
       toast.error(tr(err.message));
     } finally {
-      setUploadingMedia(false);
+      setUploadingVideo(false);
     }
   }
 
@@ -634,9 +635,9 @@ function FormulaireProduit() {
             <div className="space-y-3 pt-3 border-t border-gray-100">
               <div className="flex items-center justify-between">
                 <label className="text-gray-600 text-xs font-medium">{tr("Vidéos produit")}</label>
-                <button onClick={() => videoInputRef.current?.click()} disabled={uploadingMedia}
+                <button onClick={() => videoInputRef.current?.click()} disabled={uploadingVideo}
                   className="flex items-center gap-1.5 text-xs bg-gray-50 text-gray-600 border border-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-all">
-                  {uploadingMedia ? <Loader2 size={10} className="animate-spin" /> : <Video size={10} />}{" "}{tr("Upload vidéo MP4")}
+                  {uploadingVideo ? <Loader2 size={10} className="animate-spin" /> : <Video size={10} />}{" "}{tr("Upload vidéo MP4")}
                 </button>
                 <input ref={videoInputRef} type="file" className="hidden" accept="video/mp4,video/webm"
                   onChange={e => e.target.files?.[0] && uploadMedia(e.target.files[0], "video")} />
