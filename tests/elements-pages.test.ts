@@ -29,3 +29,12 @@ test("page reconnue avec ou sans le nom de la boutique dans l'adresse (sous-doma
   assert.equal(pageDepuisChemin("ma-boutique", "/checkout"), "commande");
   assert.equal(pageDepuisChemin("ma-boutique", "/produits/abc"), "produit");
 });
+
+test("Ombre portée : même CSS pour un élément et pour un bloc du Constructeur", async () => {
+  const { cssElements, ombreCss } = await import("@/lib/element-styles");
+  const { blockStyleToCss } = await import("@/components/storefront/blocks/styleUtils");
+  assert.equal(ombreCss("aucune"), "none");
+  assert.equal(ombreCss("inconnue"), undefined);
+  assert.match(cssElements({ e: { base: { ombre: "forte" } } }, "", false, true), /^e\{box-shadow:0 16px 40px rgba\(0,0,0,0\.24\) !important;\}$/);
+  assert.equal(blockStyleToCss({ ombre: { niveau: "legere", couleur: "#F5A623" } }).boxShadow, "0 1px 3px color-mix(in srgb, #F5A623 24%, transparent)");
+});

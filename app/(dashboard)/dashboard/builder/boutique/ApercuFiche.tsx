@@ -9,6 +9,8 @@ import { create } from "zustand";
 import { useT } from "@/components/I18nProvider";
 import { lireReglagesPaiement } from "@/lib/paiement-pays";
 import { useElementsApercu } from "../pages/useElementsApercu";
+import { ApercuPage } from "../pages/ApercuPage";
+import type { PageEditee } from "../pages/pages";
 import type { ElementsPage } from "@/lib/elements-pages";
 
 // Fiche en cours d'édition (null = template global) — partagée entre le
@@ -41,9 +43,39 @@ const EXEMPLE: Produit = {
   ],
 };
 
-// Aperçu en direct de la fiche produit dans le Constructeur — même composant
-// que la boutique en ligne, alimenté par la config en cours d'édition.
-export function ApercuFiche({ config, tenant, device, selection, onChoisir }: { config: ThemeConfig; tenant: any; device: Device; selection: string | null; onChoisir: (el: Element) => void }) {
+type PropsApercu = { config: ThemeConfig; tenant: any; device: Device; version: number; onNaviguer: (page: PageEditee) => void; selection: string | null; onChoisir: (el: Element) => void };
+
+// Aperçu de la fiche produit dans le Constructeur : la VRAIE page publiée
+// (/[slug]/produits/[id]) dans un cadre, comme les autres pages sans sections.
+// Seul moyen d'être fidèle : en-tête/pied du design, CSS personnalisé, prix
+// commission comprise, vrais avis, vidéos, produits similaires… sont calculés
+// côté serveur par la page. Rechargée à chaque enregistrement (enregistrement
+// rapide automatique, comme les autres pages en cadre).
+// Produit montré : celui choisi dans le panneau ; pour le modèle global, le
+// premier produit en ligne qui suit ce modèle (sans fiche propre). Sans tel
+// produit, repli sur l'aperçu d'exemple ci-dessous.
+export function ApercuFiche(props: PropsApercu) {
+  const choisi = useFicheCible(s => s.produitId);
+  const perso = props.config.productPagesParProduit;
+  const [candidats, setCandidats] = useState<{ id: string; type: string }[] | null>(null);
+  useEffect(() => {
+    fetch("/api/produits?limit=100&actif=true").then(r => r.json())
+      .then(d => setCandidats((d.produits ?? []).map((p: any) => ({ id: p.id, type: p.type }))))
+      .catch(() => setCandidats([]));
+  }, []);
+  if (!candidats) return <div className="flex-1 min-w-0 bg-[#F1F2F4]" />;
+  // Ni produit hors ligne (404 sur une boutique publiée), ni événement / bootcamp (leur page publique est l'inscription) :
+  // ceux-là gardent l'aperçu reconstruit ci-dessous.
+  const montrables = candidats.filter(p => p.type !== "evenement" && p.type !== "bootcamp");
+  const id = choisi ? montrables.find(p => p.id === choisi)?.id : montrables.find(p => !perso?.[p.id])?.id;
+  if (!id) return <ApercuFicheExemple {...props} />;
+  return <ApercuPage slug={props.tenant.slug} chemin={`/produits/${id}`} device={props.device} version={props.version} onNaviguer={props.onNaviguer}
+    reglages={props.config.elementsPages?.produit as ElementsPage | undefined} selection={props.selection} onChoisir={props.onChoisir} />;
+}
+
+// Aperçu d'exemple (boutique sans produit en ligne) : même composant que la
+// boutique, alimenté par la config en cours d'édition.
+function ApercuFicheExemple({ config, tenant, device, selection, onChoisir }: PropsApercu) {
   // Chaque élément de la fiche se sélectionne d'un clic (réglages de config.elementsPages.produit).
   const [zone, setZone] = useState<HTMLDivElement | null>(null);
   useElementsApercu(zone, config.elementsPages?.produit as ElementsPage | undefined, selection, onChoisir);

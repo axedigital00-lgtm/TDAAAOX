@@ -151,8 +151,9 @@ export function appliquerActionFiche(pp: ThemeProductPageConfig | null | undefin
     }
     case "afficher":
     case "masquer":
-      // Le bouton Commander/Acheter vit dans cette section : jamais masqué (on masque la quantité ou WhatsApp dans ses réglages).
-      if (a.action === "masquer" && (cible!.type === "quantity" || cible!.type === "variants")) throw new Error(`« ${SECTIONS_FICHE[cible!.type].label} » ne peut pas être masquée : le client doit pouvoir choisir et commander.`);
+      // Le bouton Commander/Acheter vit dans « Quantité & achat » : jamais masquée (on masque la quantité ou WhatsApp dans ses réglages).
+      // « Variantes » se masque : plus de sélecteur, la commande part sans variante, au prix et sur le stock du produit.
+      if (a.action === "masquer" && cible!.type === "quantity") throw new Error(`« ${SECTIONS_FICHE.quantity.label} » ne peut pas être masquée : elle contient le bouton pour commander.`);
       return { pp: { ...base, sections: sections.map((s) => (s.id === cible!.id ? { ...s, actif: a.action === "afficher" } : s)) } };
     case "configurer":
       return { pp: { ...base, sections: sections.map((s) => (s.id === cible!.id ? { ...s, config: { ...s.config, ...a.config } } : s)) } };

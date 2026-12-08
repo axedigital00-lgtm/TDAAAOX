@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { BlockNode, BlockStyleOverrides } from "@/lib/theme-config";
 import { fontEntry } from "@/lib/theme-fonts";
-import { importPolices } from "@/lib/element-styles";
+import { importPolices, ombreCss } from "@/lib/element-styles";
 
 // Seuils partagés par tout le système responsive du constructeur libre —
 // mêmes coupures que le sélecteur Device du tableau de bord
@@ -23,7 +23,7 @@ export const BREAKPOINT_MOBILE_MAX = "639px";
 // y impose sa couleur, sa taille, sa police, son arrondi… qui masquaient ceux
 // du panneau. Espacements et dimensions restent sur l'enveloppe.
 export const TYPES_A_CIBLE = new Set(["heading", "text", "button", "image"]);
-const estVisuel = (prop: string) => /^(color|font-|text-align|line-height|letter-spacing|background|border)/.test(prop);
+const estVisuel = (prop: string) => /^(color|font-|text-align|line-height|letter-spacing|background|border|box-shadow)/.test(prop);
 const partager = (props: Record<string, string>) => {
   const visuels: Record<string, string> = {}, autres: Record<string, string> = {};
   for (const [k, v] of Object.entries(props)) (estVisuel(k) ? visuels : autres)[k] = v;
@@ -57,6 +57,8 @@ function flattenStyleKebab(style?: Omit<BlockStyleOverrides, "responsive" | "cus
   if (style.typography?.espacement) out["letter-spacing"] = style.typography.espacement;
   if (style.border?.radius) out["border-radius"] = style.border.radius;
   if (style.border?.width) out["border"] = `${style.border.width} solid ${style.border.color || "currentColor"}`;
+  const ombre = ombreCss(style.ombre?.niveau, style.ombre?.couleur);
+  if (ombre) out["box-shadow"] = ombre;
   return out;
 }
 
@@ -89,6 +91,7 @@ export function blockStyleToCss(style?: BlockStyleOverrides, cible = false): CSS
   if (flat["text-align"]) css.textAlign = flat["text-align"] as any;
   if (flat["border-radius"]) css.borderRadius = flat["border-radius"];
   if (flat["border"]) css.border = flat["border"];
+  if (flat["box-shadow"]) css.boxShadow = flat["box-shadow"];
   if (style?.width) {
     // Colonne à largeur choisie : grow à 0 sinon "flex-1" l'étirerait au-delà
     // de cette base. Shrink reste à 1 : des largeurs qui totalisent 100 %

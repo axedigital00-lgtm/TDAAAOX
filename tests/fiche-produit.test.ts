@@ -20,3 +20,9 @@ test("Commander via WhatsApp : les boutiques d'avant le 24/10/2026 gardent leur 
   assert.equal(whatsappFicheActif({ commanderWhatsApp: true }, nouvelle), true);
   assert.equal(whatsappFicheActif({}, null), false);
 });
+
+test("Variantes masquable ; « Quantité & achat » (bouton Commander) jamais masquée", () => {
+  const { pp } = appliquerActionFiche(null, { action: "masquer", section: "variants" });
+  assert.equal(sectionsFiche(pp).find((s) => s.type === "variants")!.actif, false);
+  assert.throws(() => appliquerActionFiche(null, { action: "masquer", section: "quantity" }), /ne peut pas être masquée/);
+});

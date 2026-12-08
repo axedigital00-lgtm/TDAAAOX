@@ -24,12 +24,28 @@ export interface ElementStyle {
   bordureEpaisseur?: string;
   bordureCouleur?: string;
   rayon?: string;
+  ombre?: NiveauOmbre; // ombre portée (box-shadow) ; « aucune » retire celle du design
+  ombreCouleur?: string; // vide = noir
   paddingHaut?: string; paddingDroite?: string; paddingBas?: string; paddingGauche?: string;
   margeHaut?: string; margeDroite?: string; margeBas?: string; margeGauche?: string;
   largeur?: string;
   largeurMax?: string;
   hauteur?: string;
   masque?: boolean;
+}
+
+// Ombre portée : 3 intensités + « aucune » ; la couleur choisie garde l'opacité du niveau.
+export type NiveauOmbre = "aucune" | "legere" | "moyenne" | "forte";
+export const NIVEAUX_OMBRE = [["aucune", "Aucune"], ["legere", "Légère"], ["moyenne", "Moyenne"], ["forte", "Forte"]] as const; // choix des panneaux
+const OMBRES: Record<Exclude<NiveauOmbre, "aucune">, [string, number]> = {
+  legere: ["0 1px 3px", 12], moyenne: ["0 6px 16px", 16], forte: ["0 16px 40px", 24],
+};
+/** Valeur CSS box-shadow d'un niveau (undefined = niveau inconnu ou absent : rien n'est écrit). */
+export function ombreCss(niveau?: string, couleur?: string): string | undefined {
+  if (niveau === "aucune") return "none";
+  const o = OMBRES[niveau as keyof typeof OMBRES];
+  if (!o) return undefined;
+  return `${o[0]} ${couleur ? `color-mix(in srgb, ${couleur} ${o[1] * 2}%, transparent)` : `rgba(0,0,0,${o[1] / 100})`}`;
 }
 
 export type ElementStyles = Record<string, Partial<Record<EtatStyle, ElementStyle>>>;
@@ -57,6 +73,7 @@ function declarations(s: ElementStyle): string {
     ["border-style", s.bordureEpaisseur ? "solid" : undefined],
     ["border-color", s.bordureCouleur],
     ["border-radius", s.rayon],
+    ["box-shadow", ombreCss(s.ombre, s.ombreCouleur)],
     ["padding-top", s.paddingHaut], ["padding-right", s.paddingDroite], ["padding-bottom", s.paddingBas], ["padding-left", s.paddingGauche],
     ["margin-top", s.margeHaut], ["margin-right", s.margeDroite], ["margin-bottom", s.margeBas], ["margin-left", s.margeGauche],
     ["width", s.largeur],
@@ -125,6 +142,8 @@ if (process.env.ELEMENT_STYLES_CHECK) {
   console.assert(css.includes(`[data-axs-el="t1"]{font-family:'Inter', sans-serif !important;font-size:20px !important;color:#f00 !important;}`), "base");
   console.assert(css.includes(`[data-axs-el="t1"]:hover{color:#00f !important;}`), "survol");
   console.assert(css.includes(`@container (max-width:639px){[data-axs-el="t1"]{font-size:14px !important;display:none !important;}}`), "mobile");
+  console.assert(cssElements(majStyleElement(s, "t2", "base", { ombre: "moyenne" })).includes(`[data-axs-el="t2"]{box-shadow:0 6px 16px rgba(0,0,0,0.16) !important;}`), "ombre");
+  console.assert(ombreCss("aucune") === "none" && ombreCss("x") === undefined, "ombre aucune / inconnue");
   s = majStyleElement(s, "t1", "hover", { couleur: "" });
   console.assert(!cssElements(s).includes(":hover"), "valeur vide = propriété retirée");
   console.log(css);

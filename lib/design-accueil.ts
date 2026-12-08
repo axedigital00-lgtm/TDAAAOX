@@ -98,7 +98,7 @@ export type ActionDesign =
 const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const urlSure = (u: string) => /^(https?:\/\/|\/|#|mailto:|tel:|[a-z0-9-]+(\/|$))/i.test(u.trim()) && !/^\s*javascript:/i.test(u);
 const ETATS: EtatStyle[] = ["base", "hover", "tablet", "mobile"];
-const CHAMPS_STYLE = new Set(["police", "taille", "graisse", "interligne", "espacementLettres", "casse", "alignement", "couleur", "fond", "degrade", "imageFond", "bordureEpaisseur", "bordureCouleur", "rayon", "paddingHaut", "paddingDroite", "paddingBas", "paddingGauche", "margeHaut", "margeDroite", "margeBas", "margeGauche", "largeur", "largeurMax", "hauteur", "masque"]);
+const CHAMPS_STYLE = new Set(["police", "taille", "graisse", "interligne", "espacementLettres", "casse", "alignement", "couleur", "fond", "degrade", "imageFond", "bordureEpaisseur", "bordureCouleur", "rayon", "ombre", "ombreCouleur", "paddingHaut", "paddingDroite", "paddingBas", "paddingGauche", "margeHaut", "margeDroite", "margeBas", "margeGauche", "largeur", "largeurMax", "hauteur", "masque"]);
 
 function modifierElementHtml(html: string, id: string, f: (el: HTMLElement) => void): string | null {
   const racine = parse(html);

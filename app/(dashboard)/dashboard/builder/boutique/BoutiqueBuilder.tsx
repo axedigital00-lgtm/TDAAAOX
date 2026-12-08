@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { LogOut, LayoutList, Settings2, LayoutTemplate, Monitor, Tablet, Smartphone, Undo2, Redo2, ExternalLink, Save, Check, RefreshCw, Rocket, EyeOff, ChevronRight, ArrowLeft, LifeBuoy, X, HelpCircle, type LucideIcon } from "lucide-react";
 import { lienSignalement } from "@/lib/signalements";
@@ -93,7 +93,10 @@ export function BoutiqueBuilder(p: Props) {
   const setPage = (pg: PageEditee) => { setPageBrute(pg); setOnglet("sections"); setReglageOuvert(null); setAjout(null); setSelectedId(null); setElPage(null); };
   // Aperçus en cadre (catalogue, panier…) : rechargés à chaque enregistrement.
   const [versionApercu, setVersionApercu] = useState(0);
-  useEffect(() => { if (p.saved) setVersionApercu((v) => v + 1); }, [p.saved]);
+  // À chaque fin d'enregistrement réussi — pas seulement quand `saved` passe à vrai : il le reste 2,5 s,
+  // et les enregistrements rapprochés (enregistrement automatique) ne rechargeaient plus l'aperçu.
+  const enregistrait = useRef(false);
+  useEffect(() => { if (enregistrait.current && !p.saving && p.saved) setVersionApercu((v) => v + 1); enregistrait.current = p.saving; }, [p.saving, p.saved]);
   // Page libre (page importée…) : sections modifiables comme l'accueil, dans pagesPerso.
   const pagesLibres = ((config as any).pagesPerso ?? {}) as Record<string, { nom?: string; builderTree?: BlockNode[]; css?: string; ordre?: number }>;
   const cle = cleLibre(page);
@@ -101,12 +104,12 @@ export function BoutiqueBuilder(p: Props) {
   const avecSections = page === "accueil" || !!libre;
   const libellePage = libre ? libre.nom || cle! : PAGES.find((pg) => pg.id === page)?.label ?? "";
   const pageEnCadre = !avecSections && page !== "produit";
-  // Sur ces pages, enregistrement rapide pour que l'aperçu suive sans attendre.
+  // Sur ces pages (fiche produit comprise, elle aussi en cadre), enregistrement rapide pour que l'aperçu suive sans attendre.
   useEffect(() => {
-    if (!pageEnCadre || !p.hasChanges || p.saving) return;
+    if (avecSections || !p.hasChanges || p.saving) return;
     const t = setTimeout(p.handleSave, 800);
     return () => clearTimeout(t);
-  }, [pageEnCadre, p.hasChanges, p.saving, config, p.handleSave]);
+  }, [avecSections, p.hasChanges, p.saving, config, p.handleSave]);
   const [reglageOuvert, setReglageOuvert] = useState<string | null>(null);
   const [selectedId, setSelectedIdBrut] = useState<string | null>(null);
   // Élément d'une section de design (titre, bouton, image…) sélectionné dans
@@ -455,7 +458,7 @@ export function BoutiqueBuilder(p: Props) {
         </aside>
 
         {/* ── Aperçu ── (fiche produit quand son panneau est ouvert) */}
-        {page === "produit" ? <ApercuFiche config={config} tenant={tenant} device={device} selection={elPage ? cleEl : null} onChoisir={choisirElPage} />
+        {page === "produit" ? <ApercuFiche config={config} tenant={tenant} device={device} version={versionApercu} onNaviguer={setPage} selection={elPage ? cleEl : null} onChoisir={choisirElPage} />
           : pageEnCadre ? <ApercuPage slug={tenant.slug} chemin={PAGES.find((pg) => pg.id === page)!.chemin} device={device} version={versionApercu} onNaviguer={setPage}
               reglages={reglagesPage} selection={elPage ? cleEl : null} onChoisir={choisirElPage} />
           : <Apercu

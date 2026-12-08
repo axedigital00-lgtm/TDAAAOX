@@ -338,11 +338,11 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
     return (
       <div className="max-w-lg mx-auto py-12 space-y-6">
         <div className="text-center space-y-4">
-          <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto" style={{ background: `${theme.accent}20`, border: `2px solid ${theme.accent}` }}>
-            <CheckCircle2 size={36} style={{ color: theme.accent }} />
+          <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto" style={{ background: "#16A34A20", border: "2px solid #16A34A" }}>
+            <CheckCircle2 size={36} style={{ color: "#16A34A" }} />
           </div>
           <div>
-            <h2 className="text-2xl font-bold font-playfair mb-2" style={{ color: theme.accent }}>{t("Commande #")}{done.numero}{" "}{t("confirmée !")}</h2>
+            <h2 className="text-2xl font-bold font-playfair mb-2" style={{ color: "#16A34A" }}>{t("Commande #")}{done.numero}{" "}{t("confirmée !")}</h2>
             <p className="text-sm opacity-60">
               {done.viaWhatsapp
                 ? t("Votre commande est enregistrée et un onglet WhatsApp s'est ouvert pour la confirmer auprès du vendeur.")

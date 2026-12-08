@@ -276,8 +276,13 @@ export interface OptionsLiens {
   panier?: boolean; politiques?: TypePolitique[]; faq?: boolean;
 }
 
+const ECLAIR = /<path d="M13 2L4 14h7l-1 8 9-12h-7z"\s*(?:\/>|><\/path>)/g;
+const CADENAS_OUVERT = '<rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 7.6-1.7"></path>';
+
 export function corrigerLiensHtml(html: string | undefined, { slug: slugConnu, collections, digital, nom, logoUrl, panier, politiques, faq }: OptionsLiens = {}): string | undefined {
   if (!html) return html;
+  // Icône « éclair » (trop « IA ») des designs déjà enregistrés → cadenas ouvert, comme dans Templates/savoir-site.html.
+  html = html.replaceAll(ECLAIR, CADENAS_OUVERT);
   const avecChrome = /<(header|footer)\b/.test(html);
   if (!avecChrome && !digital) return html;
   const slug = slugConnu || html.match(/href="\/([^/"?#]+)\/(?:produits|panier)"/)?.[1];

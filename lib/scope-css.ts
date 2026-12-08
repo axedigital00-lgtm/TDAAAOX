@@ -92,9 +92,18 @@ function adapterAuConteneur(css: string): string {
 
 // Garde-fous anti-débordement communs à tous les designs (petits écrans).
 // `anywhere` (et non `break-word`) : un mot long ne force plus une colonne de
-// grille à s'élargir. En-tête : le logo rétrécit au lieu de pousser les
-// boutons hors de l'écran ; sur téléphone, « Rechercher » devient une loupe.
-const SECURITE_RESPONSIVE = `img,video,iframe,svg{max-width:100%}h1,h2,h3,h4,h5,h6,p,a,li,span,button{overflow-wrap:anywhere}header>*{min-width:0}header .logo{flex-shrink:0;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@container (max-width:480px){[data-axs-recherche]{font-size:0!important;gap:0!important}[data-axs-recherche]::before{width:18px;height:18px}}`;
+// grille à s'élargir. En-tête : le nom de la boutique passe à la ligne (jamais
+// coupé ni « … ») et les boutons gardent leur place ; sur téléphone, un
+// « Rechercher » sans icône devient une loupe. Champ e-mail (newsletter) :
+// jamais plus large que sa colonne ; champ et bouton l'un sous l'autre sur
+// petit écran.
+const SECURITE_RESPONSIVE = `img,video,iframe,svg{max-width:100%}h1,h2,h3,h4,h5,h6,p,a,li,span,button{overflow-wrap:anywhere}header>*{min-width:0}`
+  + `header .logo{flex:0 1 auto;min-width:auto;max-width:100%;overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.15}`
+  + `header nav li>a~a{margin-left:2em}` // liens À propos / Contact ajoutés dans le <li> de « Boutique » (lib/liens-design.ts)
+  + `header :is(.nav-right,.actions){flex-shrink:0}header :is(.nav-right,.actions)>a{white-space:nowrap}`
+  + `input[type=email]{min-width:0;max-width:100%;box-sizing:border-box}:has(>input[type=email])>*{min-width:0}`
+  + `@container (max-width:480px){[data-axs-recherche]:not(:has(svg,img)){font-size:0!important;gap:0!important}[data-axs-recherche]:not(:has(svg,img))::before{width:18px;height:18px}}`
+  + `@container (max-width:400px){:has(>input[type=email]){flex-wrap:wrap}:has(>input[type=email])>input[type=email]{flex:1 1 100%;width:100%}}`;
 
 function stylesElementsArbre(tree?: BlockNode[]): ElementStyles {
   const tous: ElementStyles = {};
@@ -140,7 +149,9 @@ function remplacerPolices(css: string, origine: Polices, choisies: Polices): str
 export function cssDesignPersonnalise(cfg: CfgDesign): string {
   if (!cfg.builderCss) return "";
   const origine = policesOrigine(cfg);
-  const css = adapterAuConteneur(origine && cfg.fonts ? remplacerPolices(cfg.builderCss, origine, cfg.fonts) : cfg.builderCss);
+  // Étoiles « étincelles » décoratives (séparateurs des bandeaux) : un simple point, même sur les boutiques déjà créées.
+  const builderCss = cfg.builderCss.replace(/content:\s*(["'])[✦✧✨⭐🌟💫]\1/gu, 'content:"•"');
+  const css = adapterAuConteneur(origine && cfg.fonts ? remplacerPolices(builderCss, origine, cfg.fonts) : builderCss);
   // Réglages par élément (panneau de droite) : après le design, pour primer.
   const elements = stylesElementsArbre(cfg.builderTree);
   return [

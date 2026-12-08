@@ -286,6 +286,7 @@ export interface BlockStyleOverrides {
   // Au survol (desktop) — couleurs du texte et du fond.
   hover?: { color?: string; background?: string };
   border?: { radius?: string; width?: string; color?: string };
+  ombre?: { niveau?: string; couleur?: string }; // niveau : aucune | legere | moyenne | forte (lib/element-styles.ts ombreCss)
   visibility?: { desktop?: boolean; tablet?: boolean; mobile?: boolean };
   width?: string;
   customClass?: string;
@@ -486,7 +487,7 @@ const DEFAULTS: Record<string, ThemeConfig> = {
     navigationStyle: { ...DEFAULT_NAV, style: "light" },
     animations: { ...DEFAULT_ANIMATIONS, preset: "luxury" },
     sections: {
-      annonce: { actif: true, texte: "🌿 Produits naturels & authentiques — Livraison soignée sous 48h — Satisfaction garantie", couleurFond: "#c2622d", couleurTexte: "#ffffff" },
+      annonce: { actif: true, texte: "Produits naturels & authentiques — Livraison soignée sous 48h — Satisfaction garantie", couleurFond: "#c2622d", couleurTexte: "#ffffff" },
       hero: { actif: true, style: "split", titre: "L'authenticité à l'état pur", sousTitre: "Des produits sélectionnés avec soin, pour une vie plus belle et naturelle", ctaTexte: "Découvrir", ctaLien: "produits", overlay: 30, hauteur: "80vh", textPosition: "left" },
       confiance: { ...DEFAULT_CONFIANCE },
       vedettes: { actif: true, titre: "Nos Coups de Cœur", nombre: 8, triPar: "ventes", colonnes: 4, layout: "grid" },

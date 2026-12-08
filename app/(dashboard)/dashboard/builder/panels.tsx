@@ -1178,6 +1178,7 @@ function SectionTypeSettings({ section, update, boutiqueCreeLe }: { section: Pro
         </div>
         <Bascule label={tr("Afficher le nom (Taille, Couleur…)")} value={c.afficherLibelle !== false} onChange={v => up({ afficherLibelle: v })} />
         <p className="text-[12px] text-gray-400 leading-relaxed">{tr("Les valeurs (S, M, Rouge…) se gèrent sur chaque produit.")}</p>
+        <p className="text-[12px] text-gray-400 leading-relaxed">{tr("Section masquée : le client commande sans choisir de variante, au prix de base du produit.")}</p>
       </Bloc>
     );
     case "quantity": return (

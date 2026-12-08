@@ -118,7 +118,7 @@ export function ModuleTutorial({ moduleKey, titre, sousTitre, steps, offrePalier
           <div className="axd-tuto__points" aria-label={tr("Étape {0} sur {1}", step + 1, totalSteps)}>
             {Array.from({ length: totalSteps }).map((_, i) => <span key={i} data-actif={i === step || undefined} data-fait={i < step || undefined} />)}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>
             <button type="button" onClick={fermer} className="axd-btn axd-btn--plain">{tr("Passer")}</button>
             {step > 0 && <button type="button" onClick={() => setStep((v) => v - 1)} className="axd-btn" aria-label={tr("Précédent")}><ArrowLeft size={14} /></button>}
             {step < totalSteps - 1

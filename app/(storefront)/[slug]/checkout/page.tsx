@@ -13,6 +13,7 @@ import { resolveConfigVitrine } from "@/lib/vitrine-design";
 import { Lock } from "lucide-react";
 import { getT } from "@/lib/i18n/serveur";
 import { lireReglagesPaiement } from "@/lib/paiement-pays";
+import { ficheDuProduit, sectionsFiche, whatsappFicheActif } from "@/lib/fiche-produit";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -48,8 +49,13 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   if (!tenant || !(await boutiqueVisible(tenant))) notFound();
 
   const article = await articleCommande(tenant.id, tenant.commissionRate ?? 0.1, await searchParams);
-  const paiement = { paiement: lireReglagesPaiement(tenant.parametresPaiement) };
   const cfg = await resolveConfigVitrine(tenant.themeId, tenant.id, (tenant.themeConfig as Record<string, any>) || {});
+  // « Commander via WhatsApp » coupé sur la fiche du produit (Constructeur) : absent du checkout aussi,
+  // sauf si c'est le seul moyen de commande de la boutique.
+  const reglages = lireReglagesPaiement(tenant.parametresPaiement);
+  const quantite = article ? sectionsFiche(ficheDuProduit(cfg, article.produitId)).find((s) => s.type === "quantity")?.config ?? {} : null;
+  const whatsappFiche = !quantite || whatsappFicheActif(quantite as Record<string, unknown>, tenant.createdAt);
+  const paiement = { paiement: { ...reglages, whatsapp: reglages.whatsapp && (whatsappFiche || !reglages.livraison) } };
   const theme = cfg.colors;
 
   // Boutique à design : même en-tête / pied de page que le reste de la boutique.

@@ -5,6 +5,7 @@ import { Copy, Trash2, X, Monitor, Tablet, Smartphone, ArrowUp, ArrowDown, Plus,
 import type { BlockNode, BlockStyleOverrides } from "@/lib/theme-config";
 import { genBlockId } from "@/lib/block-tree";
 import { FONTS } from "@/lib/theme-fonts";
+import { NIVEAUX_OMBRE } from "@/lib/element-styles";
 import { MediaUpload } from "@/components/ui/MediaUpload";
 import { useT } from "@/components/I18nProvider";
 import { PAGES } from "../pages/pages";
@@ -586,6 +587,22 @@ function StyleEditor({ style, onChange }: { style: BlockStyleOverrides; onChange
         <Field label={t("Couleur")}>
           <CouleurEffacable value={border.color} onChange={(v) => onChange({ border: { ...border, color: v || undefined } })} />
         </Field>
+      </div>
+
+      <div>
+        <p className="text-[13px] font-bold text-gray-500 uppercase tracking-wide mb-2.5">{t("Ombre")}</p>
+        <div className="space-y-2.5">
+          <Field label={t("Ombre portée")}>
+            <select value={style.ombre?.niveau || ""} onChange={(e) => onChange({ ombre: { ...style.ombre, niveau: e.target.value || undefined } })}
+              className="w-full px-2.5 py-2 text-[14px] rounded-md border border-gray-200 focus:border-[#F5A623] outline-none bg-white">
+              <option value="">{t("Par défaut")}</option>
+              {NIVEAUX_OMBRE.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
+            </select>
+          </Field>
+          {style.ombre?.niveau && style.ombre.niveau !== "aucune" && (
+            <Field label={t("Couleur de l'ombre")}><CouleurEffacable value={style.ombre?.couleur} onChange={(v) => onChange({ ombre: { ...style.ombre, couleur: v || undefined } })} /></Field>
+          )}
+        </div>
       </div>
 
       <Field label={t("Largeur (colonnes dans une ligne)")}>

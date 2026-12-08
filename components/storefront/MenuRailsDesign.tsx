@@ -1,0 +1,203 @@
+"use client";
+
+import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { StyleCss } from "./StyleCss";
+
+// Comportements communs à TOUS les designs AXSO importés (Templates/*.html),
+// dont le script d'origine n'est jamais exécuté. Monté une fois par le layout
+// de la vitrine ; éléments ajoutés après l'hydratation (le HTML du design,
+// enregistré en base, n'est pas modifié) :
+//  - menu mobile : bouton « menu » dans l'en-tête, les liens (Accueil,
+//    Boutique, À propos, Contact…) s'ouvrent en panneau sous l'en-tête ;
+//  - rangées qui défilent à l'horizontale (produits, catégories…) : flèches
+//    gauche/droite sur ordinateur (au doigt, le glisser suffit).
+const EMBED = "[data-axs-embed-html]";
+const OUVERT = "data-axs-menu-mobile";
+const BURGER = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`;
+const CROIX = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
+const chevron = (d: string) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+
+// Couleur de fond de l'en-tête, rendue opaque (en-têtes translucides « verre ») :
+// le panneau du menu la reprend sans laisser voir la page dessous.
+function fondVisible(el: HTMLElement | null): string {
+  for (; el; el = el.parentElement) {
+    const c = getComputedStyle(el).backgroundColor;
+    if (!c.startsWith("rgb")) { if (c && c !== "transparent") return c; continue; } // color(srgb …) d'un color-mix
+    const [r, g, b, a = 1] = (c.match(/[\d.]+/g) ?? []).map(Number);
+    if (a > 0 && b !== undefined) return `rgb(${r},${g},${b})`;
+  }
+  return "#fff";
+}
+
+function basculer(entete: Element, ouvrir: boolean) {
+  entete.toggleAttribute(OUVERT, ouvrir);
+  const b = entete.querySelector("[data-axs-menu-btn]");
+  if (!b) return;
+  b.setAttribute("aria-expanded", String(ouvrir));
+  b.setAttribute("aria-label", ouvrir ? "Fermer le menu" : "Ouvrir le menu");
+  b.innerHTML = ouvrir ? CROIX : BURGER;
+}
+
+function poserMenus() {
+  document.querySelectorAll<HTMLElement>(`${EMBED} header`).forEach((entete, i) => {
+    const nav = entete.querySelector("nav");
+    // Menu « Minimal » (NavigationDesign) : il a déjà son bouton.
+    if (!nav || nav.querySelectorAll("a").length < 2 || entete.querySelector("[data-axs-burger], [data-axs-menu-btn]")) return;
+    if (!nav.id) nav.id = `axs-menu-${i}`;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("data-axs-menu-btn", "");
+    b.setAttribute("aria-controls", nav.id);
+    // Avec les boutons de droite (recherche, panier…), sinon à côté du logo.
+    const groupe = entete.querySelector(".nav-right, .actions") ?? entete.querySelector(".logo, [data-axso-nom]")?.parentElement ?? entete;
+    groupe.appendChild(b);
+    // « Mon compte » en texte prend la place du nom sur téléphone : il passe dans le menu.
+    const compte = entete.querySelector<HTMLAnchorElement>(":is(.nav-right, .actions) > a[href*='compte']:not(:has(svg))");
+    if (compte && !nav.querySelector("a[href*='compte']")) {
+      const copie = compte.cloneNode(true) as HTMLAnchorElement;
+      copie.setAttribute("data-axs-menu-copie", "");
+      compte.setAttribute("data-axs-menu-texte", "");
+      const liste = nav.querySelector("ul");
+      if (liste) { const li = document.createElement("li"); li.setAttribute("data-axs-menu-copie", ""); li.appendChild(copie); liste.appendChild(li); } else nav.appendChild(copie);
+    }
+    entete.setAttribute("data-axs-menu", "");
+    if (getComputedStyle(entete).position === "static") entete.style.position = "relative";
+    entete.style.setProperty("--axs-menu-fond", fondVisible(entete));
+    basculer(entete, false);
+  });
+}
+
+// Nom de la boutique : en entier, sur 2 lignes au plus et sans pousser les liens
+// du menu hors de vue — la taille baisse au besoin (16 px minimum).
+function ajusterNoms() {
+  document.querySelectorAll<HTMLElement>(`${EMBED} header :is(.logo, [data-axso-nom])`).forEach((nom) => {
+    nom.style.fontSize = "";
+    nom.style.letterSpacing = nom.style.marginRight = "";
+    const style = getComputedStyle(nom);
+    let taille = parseFloat(style.fontSize);
+    // Ordinateur : les liens du menu (rangée défilante) ne doivent pas être poussés hors de vue.
+    const nav = nom.closest("header")?.querySelector("nav");
+    const trop = () => nom.offsetHeight > taille * 2.7 || nom.scrollWidth > nom.clientWidth + 1 || (!!nav && nav.scrollWidth > nav.clientWidth);
+    // Lettres très espacées (CARAT, DEMEURE…) : on resserre d'abord.
+    if (trop() && parseFloat(style.letterSpacing) > taille * 0.1) { nom.style.letterSpacing = "0.08em"; nom.style.marginRight = "0"; }
+    while (taille > 16 && trop()) { taille -= 1; nom.style.fontSize = `${taille}px`; }
+  });
+}
+
+// Flèches d'une rangée horizontale, posées par-dessus (position absolue dans
+// son parent : la mise en page du design ne bouge pas). Renvoie le nettoyage.
+function poserFleches(rail: HTMLElement): () => void {
+  const parent = rail.parentElement!;
+  const remettre = getComputedStyle(parent).position === "static";
+  if (remettre) parent.style.position = "relative";
+  const bloc = document.createElement("div");
+  bloc.setAttribute("data-axs-rail-nav", "");
+  const bouton = (sens: -1 | 1) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-label", sens < 0 ? "Faire défiler vers la gauche" : "Faire défiler vers la droite");
+    b.setAttribute(sens < 0 ? "data-axs-rail-prec" : "data-axs-rail-suiv", "");
+    b.innerHTML = chevron(sens < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7");
+    b.addEventListener("click", () => {
+      const doux = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      rail.scrollBy({ left: sens * Math.max(rail.clientWidth * 0.8, 200), behavior: doux ? "smooth" : "auto" });
+    });
+    bloc.appendChild(b);
+    return b;
+  };
+  const prec = bouton(-1), suiv = bouton(1);
+  rail.after(bloc);
+  const maj = () => {
+    const max = rail.scrollWidth - rail.clientWidth;
+    bloc.hidden = max <= 4;
+    prec.hidden = rail.scrollLeft <= 4;
+    suiv.hidden = rail.scrollLeft >= max - 4;
+    bloc.style.left = `${rail.offsetLeft}px`;
+    bloc.style.width = `${rail.offsetWidth}px`;
+    bloc.style.top = `${rail.offsetTop + rail.offsetHeight / 2}px`;
+  };
+  maj();
+  const obs = new ResizeObserver(maj);
+  obs.observe(rail);
+  rail.addEventListener("scroll", maj, { passive: true });
+  rail.addEventListener("load", maj, true); // images chargées : la rangée s'allonge
+  return () => {
+    obs.disconnect();
+    rail.removeEventListener("scroll", maj);
+    rail.removeEventListener("load", maj, true);
+    bloc.remove();
+    if (remettre) parent.style.position = "";
+  };
+}
+
+function poserRails(): () => void {
+  const nettoyages: (() => void)[] = [];
+  document.querySelectorAll<HTMLElement>(`${EMBED} :is(div, ul, ol, section, nav)`).forEach((el) => {
+    if (el.closest("header") || !el.parentElement || !/auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+    nettoyages.push(poserFleches(el));
+  });
+  return () => nettoyages.forEach((n) => n());
+}
+
+export function MenuRailsDesign() {
+  const chemin = usePathname();
+
+  useEffect(() => {
+    let image = 0;
+    const ajuster = () => { cancelAnimationFrame(image); image = requestAnimationFrame(ajusterNoms); };
+    ajuster();
+    document.fonts?.ready.then(ajuster);
+    addEventListener("resize", ajuster);
+    return () => { cancelAnimationFrame(image); removeEventListener("resize", ajuster); };
+  }, [chemin]);
+
+  useEffect(() => {
+    poserMenus();
+    document.querySelectorAll(`${EMBED} header[${OUVERT}]`).forEach((h) => basculer(h, false));
+    // Flèches : ordinateur seulement (souris), une fois la page mise en page.
+    if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    let nettoyer = () => {};
+    const t = setTimeout(() => { nettoyer = poserRails(); }, 150);
+    return () => { clearTimeout(t); nettoyer(); };
+  }, [chemin]);
+
+  // Ouverture / fermeture : bouton, clic sur un lien du menu ou en dehors, Échap.
+  useEffect(() => {
+    const onClic = (e: MouseEvent) => {
+      const cible = e.target as Element | null;
+      const bouton = cible?.closest?.("[data-axs-menu-btn]");
+      if (bouton) { const h = bouton.closest("header")!; basculer(h, !h.hasAttribute(OUVERT)); return; }
+      document.querySelectorAll(`header[${OUVERT}]`).forEach((h) => { if (!h.contains(cible) || cible?.closest("nav a")) basculer(h, false); });
+    };
+    const onTouche = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      document.querySelectorAll<HTMLElement>(`header[${OUVERT}]`).forEach((h) => { basculer(h, false); h.querySelector<HTMLElement>("[data-axs-menu-btn]")?.focus(); });
+    };
+    document.addEventListener("click", onClic);
+    document.addEventListener("keydown", onTouche);
+    return () => { document.removeEventListener("click", onClic); document.removeEventListener("keydown", onTouche); };
+  }, []);
+
+  return <StyleCss css={CSS} />;
+}
+
+// Largeur où les designs masquent (ou alignent mal) leurs liens d'en-tête : 880-900 px.
+export const CSS = `${EMBED} :is([data-axs-menu-btn],[data-axs-menu-copie]){display:none}`
+  + `@media (max-width:900px){`
+  + `${EMBED} header[data-axs-menu] [data-axs-menu-btn]{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin:0 -8px 0 4px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}`
+  + `${EMBED} header[data-axs-menu] [data-axs-menu-btn]:focus-visible{outline:2px solid currentColor;outline-offset:-2px}`
+  + `${EMBED} header[data-axs-menu] nav{display:none!important}`
+  + `${EMBED} header[data-axs-menu] [data-axs-menu-texte]{display:none!important}${EMBED} header[data-axs-menu] [data-axs-menu-copie]{display:block}`
+  + `${EMBED} header[data-axs-menu][${OUVERT}]{z-index:60}`
+  + `${EMBED} header[data-axs-menu][${OUVERT}] nav{display:flex!important;flex-direction:column;align-items:stretch;gap:0;position:absolute;top:100%;left:0;right:0;width:auto;max-height:calc(100dvh - 120px);overflow:auto;margin:0;padding:4px 20px 12px;border:0;background:var(--axs-menu-fond,#fff);box-shadow:0 16px 32px rgba(0,0,0,.14);z-index:60;transform:none}`
+  + `${EMBED} header[data-axs-menu][${OUVERT}] nav ul{display:flex!important;flex-direction:column;gap:0;margin:0;padding:0;list-style:none}`
+  + `${EMBED} header[data-axs-menu][${OUVERT}] nav a{display:block;margin:0;padding:14px 0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);white-space:normal;font-size:max(1em,15px)}`
+  + `}`
+  + `[data-axs-rail-nav]{position:absolute;height:0;z-index:3;pointer-events:none}`
+  + `[data-axs-rail-nav][hidden],[data-axs-rail-nav] button[hidden]{display:none!important}`
+  + `[data-axs-rail-nav] button{position:absolute;top:0;transform:translateY(-50%);width:44px;height:44px;border-radius:999px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.94);color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.14);transition:transform .15s,box-shadow .15s;padding:0}`
+  + `[data-axs-rail-nav] button:hover{transform:translateY(-50%) scale(1.06);box-shadow:0 6px 18px rgba(0,0,0,.18)}`
+  + `[data-axs-rail-nav] button:focus-visible{outline:2px solid #111;outline-offset:2px}`
+  + `[data-axs-rail-prec]{left:8px}[data-axs-rail-suiv]{right:8px}`
+  + `@media (hover:none),(pointer:coarse){[data-axs-rail-nav]{display:none!important}}`;

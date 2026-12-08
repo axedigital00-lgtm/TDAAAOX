@@ -228,7 +228,7 @@ function configurer(tree: BlockNode[], id: unknown, patch: unknown, donnees: Don
 const STYLE_CHAMPS: Record<string, string[] | null> = {
   spacing: ["pt", "pb", "pl", "pr", "mt", "mb", "ml", "mr"], background: ["color", "image", "gradient"],
   typography: ["color", "taille", "poids", "align", "police", "interligne", "espacement"], hover: ["color", "background"],
-  border: ["radius", "width", "color"], visibility: ["desktop", "tablet", "mobile"], width: null,
+  border: ["radius", "width", "color"], ombre: ["niveau", "couleur"], visibility: ["desktop", "tablet", "mobile"], width: null,
 };
 // Valeur CSS : jamais de quoi sortir de la déclaration (le style responsive est écrit dans une balise <style>).
 const VALEUR_CSS = /^[^;{}<>"`\\]{0,300}$/;
@@ -633,7 +633,7 @@ export const OPERATIONS: OperationBuilder[] = [
   }),
   op({
     nom: "axso_builder_update_style", capacite: "builder_design",
-    description: "Style d'une section, ligne, colonne ou d'un composant (style de base = ordinateur, hérité par tablette et mobile) : spacing {pt,pb,pl,pr,mt,mb,ml,mr}, background {color,image,gradient}, typography {color,taille,poids,align,police,interligne,espacement}, hover {color,background}, border {radius,width,color}, visibility {desktop,tablet,mobile: booléens}, width.",
+    description: "Style d'une section, ligne, colonne ou d'un composant (style de base = ordinateur, hérité par tablette et mobile) : spacing {pt,pb,pl,pr,mt,mb,ml,mr}, background {color,image,gradient}, typography {color,taille,poids,align,police,interligne,espacement}, hover {color,background}, border {radius,width,color}, ombre {niveau: aucune|legere|moyenne|forte, couleur}, visibility {desktop,tablet,mobile: booléens}, width.",
     parameters: objet({ page: PAGE, node_id: { type: "string" }, style: { type: "object" } }, ["node_id", "style"]),
     appliquer: (cfg, a) => surArbre(cfg, a.page, (tree) => {
       const n = noeud(tree, a.node_id, "Bloc");

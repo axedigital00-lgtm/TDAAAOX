@@ -73,14 +73,15 @@ export function CommandeConfirmeeClient({ commande, theme, slug, nomBoutique, te
         <div
           className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-5 animate-pulse"
           style={{
-            backgroundColor: `${theme.accent}18`,
-            border: `3px solid ${theme.accent}`,
+            // Confirmation toujours en vert, quelle que soit la couleur de la boutique.
+            backgroundColor: "#16A34A18",
+            border: "3px solid #16A34A",
             animationDuration: "2s",
           }}
         >
-          <CheckCircle size={44} style={{ color: theme.accent }} />
+          <CheckCircle size={44} style={{ color: "#16A34A" }} />
         </div>
-        <h1 className="text-3xl font-bold font-playfair mb-2" style={{ color: theme.accent }}>
+        <h1 className="text-3xl font-bold font-playfair mb-2" style={{ color: "#16A34A" }}>
           {t("Commande reçue !")}
         </h1>
         <p className="opacity-70 text-lg">

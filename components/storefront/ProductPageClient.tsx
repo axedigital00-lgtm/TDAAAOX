@@ -7,6 +7,7 @@ import { usePrix } from "@/components/storefront/DeviseVitrine";
 import { useRouter } from "next/navigation";
 import { WishlistHeartButton } from "./WishlistHeartButton";
 import { SECTIONS_FICHE, whatsappFicheActif } from "@/lib/fiche-produit";
+import { IconeAvantage } from "./IconeAvantage";
 import {
   Package, AlertTriangle, Lock, RotateCcw, Check, ChevronLeft,
   Star, Minus, Plus, Truck, ZoomIn,
@@ -27,7 +28,6 @@ type ProdSection = { id: string; type: string; actif: boolean; config: Record<st
 
 /** Config d'une section complétée par ses valeurs par défaut (sections enregistrées avant l'ajout d'une option). */
 const cfgDe = (sec?: ProdSection): Record<string, any> => ({ ...(sec ? SECTIONS_FICHE[sec.type]?.defaut() : {}), ...(sec?.config ?? {}) });
-const estImage = (v: string) => /^(https?:|\/|data:image)/.test(v);
 
 const DEFAULT_SECTIONS: ProdSection[] = [
   { id: "gallery",     type: "gallery",     actif: true, config: { style: "vertical-thumbs", zoom: true, sticky: true } },
@@ -620,7 +620,7 @@ function FeaturesSection({ config, accent, surface, digital }: { config: Record<
       <div className="grid @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3 gap-4">
         {items.map((item, i) => (
           <div key={i} className="flex gap-4 p-5 rounded-2xl" style={{ background: surface }}>
-            <div className="text-2xl flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl" style={{ background: `${accent}15` }}>{tx(item.icone)}</div>
+            <div className="text-2xl flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl" style={{ background: `${accent}15` }}><IconeAvantage icone={item.icone} couleur={accent} /></div>
             <div>
               <p className="font-bold text-sm mb-1">{tx(item.titre)}</p>
               <p className="text-[15px] opacity-70 leading-relaxed">{tx(item.texte)}</p>
@@ -838,7 +838,7 @@ function GuaranteeSection({ config, accent, surface }: { config: Record<string, 
       <div className="grid @min-[640px]:grid-cols-3 gap-4 max-w-3xl">
         {items.map((item, i) => (
           <div key={i} className="text-center p-6 rounded-2xl" style={{ background: surface }}>
-            <div className="text-3xl mb-3">{tx(item.icone)}</div>
+            <div className="mb-3 flex justify-center"><IconeAvantage icone={item.icone} taille={28} couleur={accent} /></div>
             <p className="font-bold text-sm mb-2">{tx(item.titre)}</p>
             <p className="text-xs opacity-55 leading-relaxed">{tx(item.texte)}</p>
           </div>
@@ -1355,9 +1355,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
                   style={cfg.disposition === "liste" ? undefined : { "--cols": Number(cfg.colonnes) || 3, "--cols-m": Math.min(Number(cfg.colonnes) || 3, 2) } as React.CSSProperties}>
                   {badges.map((b, i) => (
                     <div key={i} className={cfg.disposition === "liste" ? "flex items-center gap-3 px-4 py-3 rounded-xl" : "flex flex-col items-center gap-1.5 py-3.5 px-2 rounded-xl text-center"} style={{ background: surface }}>
-                      {b.icone && (estImage(b.icone)
-                        ? <img src={b.icone} alt="" className="w-6 h-6 object-contain" />
-                        : <span className="text-lg leading-none" style={{ color: accent }}>{tx(b.icone)}</span>)}
+                      {b.icone && <IconeAvantage icone={b.icone} taille={20} couleur={accent} />}
                       <p className="text-xs font-semibold leading-tight" style={{ opacity: 0.7 }}>{tx(b.texte)}</p>
                     </div>
                   ))}

@@ -44,7 +44,7 @@ header{background:var(--couleur-fond);border-bottom:1px solid var(--trait);posit
 .annonce-piste{display:inline-flex;width:max-content;animation:defile 38s linear infinite}
 .annonce:hover .annonce-piste{animation-play-state:paused}
 .annonce span{display:inline-block;padding:11px 0;font-size:11px;letter-spacing:.3em;text-transform:uppercase}
-.annonce span::after{content:"✦";display:inline-block;margin:0 2.4em;color:color-mix(in srgb,var(--couleur-fond) 55%,var(--couleur-accent))}
+.annonce span::after{content:"•";display:inline-block;margin:0 2.4em;color:color-mix(in srgb,var(--couleur-fond) 55%,var(--couleur-accent))}
 @keyframes defile{to{transform:translateX(-50%)}}
 .barre{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:center;gap:16px;max-width:var(--max);margin:0 auto;padding:22px var(--gout)}
 .barre .logo{max-width:100%}

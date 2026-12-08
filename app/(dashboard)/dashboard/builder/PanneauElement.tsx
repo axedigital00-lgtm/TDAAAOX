@@ -9,7 +9,7 @@
 import { useState, type ReactNode } from "react";
 import { X, ArrowUpToLine, RotateCcw, Trash2, AlignLeft, AlignCenter, AlignRight, AlignJustify, Monitor, Tablet, Smartphone } from "lucide-react";
 import { FONTS } from "@/lib/theme-fonts";
-import type { ElementStyle, EtatStyle } from "@/lib/element-styles";
+import { NIVEAUX_OMBRE, type ElementStyle, type EtatStyle } from "@/lib/element-styles";
 import { MediaUpload } from "@/components/ui/MediaUpload";
 import { useT } from "@/components/I18nProvider";
 import { ChampLien } from "./canvas/BlockStylePanel";
@@ -157,6 +157,16 @@ export function PanneauElement({ titre, sousTitre, contenu, onContenu, styles, d
             <Champ label={t("Arrondi")}><Mesure value={s.rayon} onChange={(v) => maj({ rayon: v })} placeholder="8px" /></Champ>
           </div>
           <Champ label={t("Couleur de bordure")}><Couleur value={s.bordureCouleur} onChange={(v) => maj({ bordureCouleur: v })} /></Champ>
+        </Groupe>
+
+        <Groupe titre={t("Ombre")}>
+          <Champ label={t("Ombre portée")}>
+            <select value={s.ombre ?? ""} onChange={(e) => maj({ ombre: (e.target.value || undefined) as ElementStyle["ombre"] })} className={INPUT}>
+              <option value="">{t("Du design")}</option>
+              {NIVEAUX_OMBRE.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
+            </select>
+          </Champ>
+          {s.ombre && s.ombre !== "aucune" && <Champ label={t("Couleur de l'ombre")}><Couleur value={s.ombreCouleur} onChange={(v) => maj({ ombreCouleur: v })} /></Champ>}
         </Groupe>
 
         <Groupe titre={t("Espacements")}>

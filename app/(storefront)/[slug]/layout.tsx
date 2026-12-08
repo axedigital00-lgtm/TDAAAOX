@@ -7,6 +7,7 @@ import { resolveConfigVitrine } from "@/lib/vitrine-design";
 import { StorefrontTypography } from "@/components/storefront/StorefrontTypography";
 import { FiltresCatalogue } from "@/components/storefront/FiltresCatalogue";
 import { RechercheDesign } from "@/components/storefront/RechercheDesign";
+import { MenuRailsDesign } from "@/components/storefront/MenuRailsDesign";
 import { WidgetsDesign } from "@/components/storefront/WidgetsDesign";
 import { NavigationDesign } from "@/components/storefront/NavigationDesign";
 import { MenuVitrineProvider, PiedMenuVitrine } from "@/components/storefront/StorefrontNavbar";
@@ -116,6 +117,8 @@ async function ContenuVitrine({ children, params }: Props) {
         <NavigationDesign slug={slug} type={navDesign.type} favoris={!!navDesign.showWishlist} collections={collectionsMega}
           fondEntete={navDesign.style === "dark" ? "#111111" : navDesign.style === "light" ? "#FFFFFF" : cfg.colors.fond} accent={accent} texte={navDesign.style === "dark" ? "#FFFFFF" : cfg.colors.texte} />
       )}
+      {/* Après NavigationDesign : son menu « Minimal » a la priorité sur le menu mobile. */}
+      {cfg.builderCss && <MenuRailsDesign />}
       {animDesign && <AnimationsDesign animations={animDesign} />}
       {tenant.statut === "active" && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(donneesBoutique(tenant)) }} />}
       {!apercu && (

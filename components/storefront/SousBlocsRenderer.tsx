@@ -1,5 +1,6 @@
 import { urlVideoIntegree } from "@/lib/utils";
 import { Star, Check } from "lucide-react";
+import { IconeAvantage } from "./IconeAvantage";
 import { getT } from "@/lib/i18n/serveur";
 
 interface SousBloc { id: string; type: "photos" | "temoignage" | "promo" | "texte" | "video" | "stats" | "features" | "countdown" | "logos" | "confiance" | "liste" | "spacer"; config: Record<string, any>; }
@@ -94,7 +95,7 @@ export async function SousBlocsRenderer({ blocs, accent, texte }: { blocs?: Sous
             <div key={bloc.id} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {items.map((it, i) => (
                 <div key={i} className="flex flex-col items-center text-center gap-2 p-5 rounded-2xl" style={{ background: `${accent}08`, border: `1px solid ${accent}15` }}>
-                  <span className="text-2xl">{t(it.icone)}</span>
+                  <IconeAvantage icone={it.icone} taille={26} couleur={accent} />
                   <p className="font-bold text-sm" style={{ color: texte }}>{t(it.titre)}</p>
                   {it.texte && <p className="text-xs" style={{ color: texte, opacity: 0.6 }}>{t(it.texte)}</p>}
                 </div>

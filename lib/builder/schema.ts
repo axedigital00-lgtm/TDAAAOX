@@ -18,6 +18,7 @@ const STYLE_BASE: Record<keyof Omit<BlockStyleOverrides, "responsive" | "customC
   typography: { color: "couleur", taille: "ex. 18px", poids: "400-900", align: "left|center|right", police: "id de police (lib/theme-fonts)", interligne: "ex. 1.5", espacement: "ex. 0.02em" },
   hover: { color: "couleur du texte au survol (ordinateur)", background: "fond au survol" },
   border: { radius: "ex. 12px", width: "ex. 1px", color: "couleur" },
+  ombre: { niveau: "aucune|legere|moyenne|forte (ombre portée)", couleur: "couleur de l'ombre (vide = noir)" },
   width: "largeur (colonne : ex. 50%)",
 };
 export const STYLE_SCHEMA = { ...STYLE_BASE, visibility: { desktop: "booléen", tablet: "booléen", mobile: "booléen" } satisfies Record<keyof NonNullable<BlockStyleOverrides["visibility"]>, string> };

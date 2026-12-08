@@ -413,7 +413,7 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
               alt: { type: "string", description: "Texte alternatif de l'image" },
               index: { type: "number", description: "Nouvelle position dans sa zone, 0-based (deplacer_section)" },
               etat: { type: "string", enum: ["base", "hover", "tablet", "mobile"] },
-              style: { type: "object", description: "Champs : police (id de police), taille, graisse, interligne, espacementLettres, casse (none|uppercase|lowercase|capitalize), alignement (left|center|right|justify), couleur, fond, degrade, imageFond, bordureEpaisseur, bordureCouleur, rayon, paddingHaut/Droite/Bas/Gauche, margeHaut/Droite/Bas/Gauche, largeur, largeurMax, hauteur, masque (booléen). Valeurs CSS (ex \"24px\", \"#E11D48\")." },
+              style: { type: "object", description: "Champs : police (id de police), taille, graisse, interligne, espacementLettres, casse (none|uppercase|lowercase|capitalize), alignement (left|center|right|justify), couleur, fond, degrade, imageFond, bordureEpaisseur, bordureCouleur, rayon, ombre (aucune|legere|moyenne|forte : ombre portée), ombreCouleur, paddingHaut/Droite/Bas/Gauche, margeHaut/Droite/Bas/Gauche, largeur, largeurMax, hauteur, masque (booléen). Valeurs CSS (ex \"24px\", \"#E11D48\")." },
             },
             required: ["action"],
           },

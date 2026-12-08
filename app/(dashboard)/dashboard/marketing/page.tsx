@@ -58,7 +58,7 @@ export default async function CroissancePage() {
             <p className="axd-muted" style={{ maxWidth: 520, margin: "6px 0 14px" }}>
               <Traduit>Stella analyse vos ventes, votre catalogue et vos clients pour proposer des promotions, des relances WhatsApp et des publications, et vous laisse valider chaque action.</Traduit>
             </p>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
               <Link href={`/dashboard?axia=${encodeURIComponent("Propose-moi un plan marketing pour les 30 prochains jours à partir de mes ventes.")}`} className="axd-btn axd-btn--primary"><Traduit>Démarrer</Traduit></Link>
               <Link href="/dashboard/campagnes" className="axd-btn axd-btn--tint"><Traduit>Voir les campagnes</Traduit></Link>
             </div>

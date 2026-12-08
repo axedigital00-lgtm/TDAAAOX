@@ -44,9 +44,9 @@ export function CarteAffilies() {
             {tr("{0} de tes produits sont cochés « ouverts aux affiliés », mais aucun affilié ne les voit encore. Si tu acceptes, des affiliés pourront les promouvoir : tu ne paies une commission que sur les ventes qu'ils t'apportent.", etat.produitsOuverts)}
           </p>
         </div>
-        <div className="flex gap-2 flex-shrink-0">
-          <button disabled={envoi} onClick={() => choisir("non")} className="h-10 px-4 rounded-xl text-[13px] font-semibold text-[#555555] bg-white border border-[#E5E5E5] hover:bg-[#F5F5F5] disabled:opacity-50">{tr("Non, les retirer")}</button>
-          <button disabled={envoi} onClick={() => choisir("oui")} className="h-10 px-4 rounded-xl text-[13px] font-bold text-white bg-[#111111] hover:opacity-90 disabled:opacity-50">{tr("Oui, les proposer")}</button>
+        <div className="flex flex-wrap gap-2 flex-shrink-0">
+          <button disabled={envoi} onClick={() => choisir("non")} className="min-h-10 py-2 px-4 rounded-xl text-[13px] font-semibold text-[#555555] bg-white border border-[#E5E5E5] hover:bg-[#F5F5F5] disabled:opacity-50">{tr("Non, les retirer")}</button>
+          <button disabled={envoi} onClick={() => choisir("oui")} className="min-h-10 py-2 px-4 rounded-xl text-[13px] font-bold text-white bg-[#111111] hover:opacity-90 disabled:opacity-50">{tr("Oui, les proposer")}</button>
         </div>
       </div>
     );
@@ -60,9 +60,9 @@ export function CarteAffilies() {
         <p className="text-[14px] font-bold text-[#111111]">{tr("Laisse des affiliés vendre pour toi")}</p>
         <p className="text-[13px] text-[#555555]">{tr("Ouvre un produit aux affiliés depuis sa fiche (« Ouvrir aux affiliés ») : ils le font connaître, et tu ne paies que sur les ventes réalisées.")}</p>
       </div>
-      <div className="flex gap-2 flex-shrink-0">
-        <button onClick={() => { setMasquee(true); try { localStorage.setItem(CLE_MASQUEE, "1"); } catch {} }} className="h-10 px-4 rounded-xl text-[13px] font-semibold text-[#555555] hover:bg-[#F5F5F5]">{tr("Plus tard")}</button>
-        <Link href="/dashboard/produits" className="h-10 px-4 rounded-xl text-[13px] font-bold text-white bg-[#111111] hover:opacity-90 inline-flex items-center">{tr("Choisir mes produits")}</Link>
+      <div className="flex flex-wrap gap-2 flex-shrink-0">
+        <button onClick={() => { setMasquee(true); try { localStorage.setItem(CLE_MASQUEE, "1"); } catch {} }} className="min-h-10 py-2 px-4 rounded-xl text-[13px] font-semibold text-[#555555] hover:bg-[#F5F5F5]">{tr("Plus tard")}</button>
+        <Link href="/dashboard/produits" className="min-h-10 py-2 px-4 rounded-xl text-[13px] font-bold text-white bg-[#111111] hover:opacity-90 inline-flex items-center">{tr("Choisir mes produits")}</Link>
       </div>
     </div>
   );

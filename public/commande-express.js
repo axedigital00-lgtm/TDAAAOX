@@ -322,7 +322,7 @@
     function succes(d) {
       fait = true;
       var up = O.apresAchat;
-      boite.innerHTML = '<div class="axce-ok"><div style="font-size:44px">✅</div><h3>' + t("merci", "Commande reçue !") + '</h3><p class="axce-msg">' +
+      boite.innerHTML = '<div class="axce-ok"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg><h3 style="color:#16A34A">' + t("merci", "Commande reçue !") + '</h3><p class="axce-msg">' +
         (F.succes ? echap(F.succes) : t("merciTexte", "Commande n° {0}. La boutique vous contacte pour la livraison. Total à payer à la réception : {1}.")).replace("{0}", echap(d.numero)).replace("{1}", fmt(d.montantTotal)) + "</p>" +
         // Ajout en 1 clic : même commande, même livraison, sans rien ressaisir.
         (up && d.jetonAjout ? '<div class="axce-up">' + (up.produit.image ? '<img src="' + echap(up.produit.image) + '" alt="" style="width:100%;max-height:160px;object-fit:cover;border-radius:12px;margin-bottom:10px">' : "") +

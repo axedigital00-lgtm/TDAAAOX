@@ -81,7 +81,7 @@ export async function ConfirmationDigitaleContent({
             style={{ backgroundColor: "rgba(16,185,129,0.15)", border: "2px solid rgba(16,185,129,0.4)" }}>
             <Package size={36} className="text-green-400" />
           </div>
-          <h1 className="text-3xl font-bold font-playfair mb-2 text-green-400">{t("Commande enregistrée !")}</h1>
+          <h1 className="text-3xl font-bold font-playfair mb-2" style={{ color: "#16A34A" }}>{t("Commande enregistrée !")}</h1>
           <p className="opacity-70 text-lg mb-1">{t("Merci")}{" "}{t(commande.clientNom)}</p>
           <p className="opacity-40 text-sm">{t("Le vendeur va vous contacter pour organiser la livraison.")}</p>
         </div>
@@ -111,10 +111,10 @@ export async function ConfirmationDigitaleContent({
       ) : (
         <div className="text-center mb-10">
           <div className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-5"
-            style={{ backgroundColor: `${theme.accent}20`, border: `2px solid ${theme.accent}` }}>
-            <CheckCircle size={36} style={{ color: theme.accent }} />
+            style={{ backgroundColor: "#16A34A20", border: "2px solid #16A34A" }}>
+            <CheckCircle size={36} style={{ color: "#16A34A" }} />
           </div>
-          <h1 className="text-3xl font-bold font-playfair mb-2" style={{ color: theme.accent }}>
+          <h1 className="text-3xl font-bold font-playfair mb-2" style={{ color: "#16A34A" }}>
             {paye ? t("Commande confirmée !") : t("Commande reçue !")}
           </h1>
           <p className="opacity-70 text-lg mb-1">{t("Merci pour votre commande,")}{" "}{t(commande.clientNom)}</p>

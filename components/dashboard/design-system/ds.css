@@ -36,6 +36,8 @@
 .axd-btn--critical:hover { background: var(--color-critical-text); }
 .axd-btn--sm { height: 26px; padding: 0 10px; font-size: 12px; }
 .axd-btn--full { width: 100%; }
+.axd-btn { max-width: 100%; }
+.axd-btn > svg { flex: none; }
 .axd-btn[disabled], .axd-btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 .axd-btn--loading > :not(.axd-spinner) { visibility: hidden; }
 .axd-spinner {
@@ -69,7 +71,7 @@
 .axd-card--pad { padding: var(--space-400); }
 .axd-card + .axd-card { margin-top: var(--space-400); }
 .axd-grid > .axd-card + .axd-card, .axd-grid > * > .axd-card + .axd-card { margin-top: 0; }
-.axd-card__head { display: flex; align-items: center; gap: var(--space-200); margin-bottom: var(--space-200); }
+.axd-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-200); margin-bottom: var(--space-200); }
 .axd-card__title { font: var(--heading-card); color: var(--color-text-strong); margin: 0; flex: 1; }
 .axd-card__section { padding: var(--space-400); border-top: 1px solid var(--color-border-secondary); }
 .axd-card__section:first-child { border-top: 0; }
@@ -81,7 +83,7 @@
 .axd-page--thin { max-width: var(--page-thin); }
 .axd-ph {
   position: sticky; top: 0; z-index: var(--z-header); display: flex; align-items: center; gap: var(--space-200);
-  min-height: 56px; padding: 10px var(--page-gutter); margin: 0 calc(-1 * var(--page-gutter)) var(--space-100);
+  flex-wrap: wrap; min-height: 56px; padding: 10px var(--page-gutter); margin: 0 calc(-1 * var(--page-gutter)) var(--space-100);
   background: var(--color-header-bg); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 .axd-ph__title { display: flex; align-items: center; gap: var(--space-200); min-width: 0; margin: 0; font: var(--heading-page); color: var(--color-text-strong); }
@@ -91,7 +93,8 @@
 .axd-ph__back { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-md); color: var(--color-text-secondary); }
 .axd-ph__back:hover { background: var(--color-surface-tertiary); }
 .axd-ph__sp { flex: 1; }
-.axd-ph__actions { display: flex; align-items: center; gap: var(--space-200); }
+/* Les actions passent à la ligne (et à droite) plutôt que de sortir de l’écran. */
+.axd-ph__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-200); min-width: 0; max-width: 100%; margin-left: auto; }
 .axd-ph__more { display: none; }
 .axd-ph__extra { display: contents; }
 
@@ -270,7 +273,7 @@ button.axd-row { width: 100%; text-align: left; background: none; border-left: 0
 .axd-modal--sm { width: 440px; } .axd-modal--lg { width: 840px; }
 .axd-modal__head { display: flex; align-items: center; gap: var(--space-200); padding: var(--space-300) var(--space-300) var(--space-300) var(--space-400); border-bottom: 1px solid var(--color-border-secondary); font-weight: 650; color: var(--color-text-strong); position: sticky; top: 0; background: var(--color-surface); z-index: 1; }
 .axd-modal__body { padding: var(--space-400); }
-.axd-modal__foot { display: flex; justify-content: flex-end; gap: var(--space-200); padding: var(--space-300) var(--space-400); border-top: 1px solid var(--color-border-secondary); }
+.axd-modal__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-200); padding: var(--space-300) var(--space-400); border-top: 1px solid var(--color-border-secondary); }
 @keyframes axd-fade { from { opacity: 0; } }
 @keyframes axd-pop { from { opacity: 0; transform: scale(.98); } }
 
@@ -407,7 +410,7 @@ button.axd-row { width: 100%; text-align: left; background: none; border-left: 0
 .axd-axia-card { border-radius: var(--radius-xl); padding: var(--space-300); background: var(--color-surface-secondary); }
 .axd-axia-card[data-confirmation] { background: var(--banner-warning-bg); box-shadow: inset 0 0 0 1px var(--badge-warning-bg); }
 .axd-axia-card__tag { margin: 0 0 var(--space-100); font: 550 12px/16px var(--font-admin); color: var(--banner-warning-text); }
-.axd-axia-card__actions { display: flex; align-items: center; gap: var(--space-200); margin-top: 10px; }
+.axd-axia-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-200); margin-top: 10px; }
 .axd-axia-bubble {
   position: fixed; right: 24px; bottom: 72px; width: 320px; max-width: calc(100vw - 24px); z-index: var(--z-axia);
   background: var(--color-surface); border-radius: var(--radius-2xl); box-shadow: var(--shadow-popover); padding: var(--space-200);
@@ -473,6 +476,12 @@ button.axd-row { width: 100%; text-align: left; background: none; border-left: 0
   .axd-ph__title { font-size: 15px; }
   .axd-ph__meta, .axd-ph__actions > :not(.axd-btn--primary) { display: none; }
   .axd-ph__actions > .axd-ph__more { display: inline-grid; }
+  /* Téléphone : un libellé long passe sur 2 lignes au lieu de déborder (jamais d’ellipse qui cache l’action). */
+  .axd-btn { height: auto; min-height: 30px; padding-top: 5px; padding-bottom: 5px; white-space: normal; text-align: center; }
+  .axd-btn--sm { min-height: 26px; padding-top: 3px; padding-bottom: 3px; line-height: 18px; }
+  /* … sauf dans les bandes qui défilent horizontalement, où le bouton garde sa largeur. */
+  :is(.axd-ix-bar, .axd-chips, .axd-kbar, .axd-mstrip) .axd-btn { flex: none; white-space: nowrap; }
+  .axd-modal__foot > .axd-btn { flex: 1 1 auto; }
   .axd-layout, .axd-g2, .axd-g3, .axd-g4 { grid-template-columns: minmax(0, 1fr); }
   .axd-dock { left: 12px; right: 12px; width: auto; transform: none; bottom: calc(12px + env(safe-area-inset-bottom)); }
   .axd-scrim { padding-top: 0; align-items: flex-end; }
@@ -602,11 +611,16 @@ button.axd-row { width: 100%; text-align: left; background: none; border-left: 0
   background: var(--color-primary); color: var(--color-text-on-dark); border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   animation: axd-fade var(--duration-modal) ease;
 }
-.axd-savebar__msg { display: inline-flex; align-items: center; gap: var(--space-200); font-weight: 550; }
+.axd-savebar__msg { display: inline-flex; align-items: center; gap: var(--space-200); font-weight: 550; min-width: 0; }
+.axd-savebar__msg > svg, .axd-savebar .axd-btn { flex: none; white-space: nowrap; }
 .axd-savebar__ignore { background: transparent; color: var(--color-text-on-dark); box-shadow: inset 0 0 0 1px #4a4a4a; }
 .axd-savebar__ignore:hover { background: #2b2b2b; }
 .axd-savebar__save { background: var(--color-surface); color: var(--color-text-strong); }
-@media (max-width: 820px) { .axd-savebar { top: 0; left: 0; right: 0; height: var(--mobile-bar-height); border-radius: 0; padding: 0 var(--space-300); } }
+@media (max-width: 820px) {
+  .axd-savebar { top: 0; left: 0; right: 0; height: var(--mobile-bar-height); border-radius: 0; padding: 0 var(--space-300); }
+  /* 360 px : le message passe sur 2 lignes, les deux boutons restent entiers. */
+  .axd-savebar__msg { font: 550 12px/15px var(--font-admin); }
+}
 
 .axd-hide-m { }
 @media (max-width: 820px) { .axd-hide-m { display: none !important; } }
@@ -838,7 +852,7 @@ button.axd-store-carte__img { display: block; width: 100%; padding: 0; border: 0
 .axd-guide__pas i b { display: block; height: 100%; border-radius: 2px; background: var(--guide-marque); transition: width .35s ease; }
 .axd-guide__bulle h3 { margin: 10px 0 4px; font: 650 17.5px/24px var(--font-sans); letter-spacing: -.015em; color: #0A1A33; }
 .axd-guide__bulle p { margin: 0; font: 400 14.5px/21px var(--font-sans); color: #4A5568; }
-.axd-guide__actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.axd-guide__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .axd-guide__actions button { height: 44px; padding: 0 16px; white-space: nowrap; border-radius: 14px; border: 0; font: 600 14px/18px var(--font-sans); transition: transform .1s ease, background .15s ease; }
 .axd-guide__actions button:active { transform: scale(.97); }
 .axd-guide__passer { background: none; color: #777; margin-right: auto; padding: 0 6px !important; }
