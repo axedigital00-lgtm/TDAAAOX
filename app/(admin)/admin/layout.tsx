@@ -1,3 +1,4 @@
+import { ProlongerSession } from "@/components/ProlongerSession";
 import { redirect } from "next/navigation";
 import { CAPTER_INSTALLATION } from "@/components/ui/installer-app";
 import { ActivationPush } from "@/components/ActivationPush";
@@ -30,6 +31,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         {children}
       </Coquille>
       <MenusDeroulants />
+      <ProlongerSession />
       {peutVoir(session.role, "finances") && <AxiaAdmin />}
       {peutVoir(session.role, "marchands") && <ActivationPush espace="admin" />}
       {/* Nouvel inscrit : son fort + carte */}

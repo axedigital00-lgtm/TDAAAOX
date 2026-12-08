@@ -1,3 +1,4 @@
+import { ProlongerSession } from "@/components/ProlongerSession";
 import "@fontsource-variable/inter/wght.css";
 import "@/components/livreur/espace-livreur.css";
 import { auth } from "@/lib/auth";
@@ -42,6 +43,7 @@ export default async function LivreurLayout({ children }: { children: React.Reac
     <div className="axe-livreur">
       <ActivationPush espace="livreur" />
       <MenusDeroulants />
+      <ProlongerSession />
       {/* Header premium */}
       <header className="axe-barre sticky top-0 z-50 border-b">
         <div className="max-w-2xl lg:max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">

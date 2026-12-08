@@ -1,3 +1,4 @@
+import { ProlongerSession } from "@/components/ProlongerSession";
 import { BandeauParcours } from "./dashboard/ma-boutique/MaBoutiqueClient";
 import "@fontsource-variable/inter/wght.css";
 import "@/components/dashboard/design-system/tokens/tokens.css";
@@ -72,6 +73,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {essai && <EssaiIllimite phase={essai.phase} finLe={essai.finLe?.toISOString() ?? null} proposer={essai.proposer} montrerFin={essai.montrerFin} />}
       {/* Liste ouverte des menus déroulants, la même dans tous les navigateurs. */}
       <MenusDeroulants />
+      <ProlongerSession />
     </AbonnementOverlayProvider>
     </I18nProvider>
   );

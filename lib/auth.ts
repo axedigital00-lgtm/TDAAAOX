@@ -17,7 +17,8 @@ const loginSchema = z.object({
 
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   adapter: PrismaAdapter(prisma),
-  session: { strategy: "jwt" },
+  // 7 jours sans revenir : reconnexion. Chaque retour repousse l'échéance (components/ProlongerSession.tsx).
+  session: { strategy: "jwt", maxAge: 7 * 24 * 60 * 60 },
   pages: {
     signIn: "/connexion",
     error: "/connexion",

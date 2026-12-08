@@ -1,3 +1,4 @@
+import { ProlongerSession } from "@/components/ProlongerSession";
 import { compteAffilie } from "./session";
 import { lierAffiliationsAuCompte } from "@/lib/affiliation";
 import { EspaceAffilieShell } from "@/components/affilie/EspaceAffilieShell";
@@ -7,5 +8,5 @@ export default async function AffilieLayout({ children }: { children: React.Reac
   const user = await compteAffilie();
   // Partenariats créés avant les comptes affiliés (même e-mail) : rattachés à la première visite.
   if (user.email) await lierAffiliationsAuCompte(user.id, user.email);
-  return <EspaceAffilieShell nom={user.name || user.email || ""}>{children}</EspaceAffilieShell>;
+  return <EspaceAffilieShell nom={user.name || user.email || ""}><ProlongerSession />{children}</EspaceAffilieShell>;
 }

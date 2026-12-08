@@ -53,6 +53,12 @@ export default async function FacturePage({ params }: { params: Promise<{ slug: 
           .fx-px { padding-left: 16px; padding-right: 16px; }
           .fx-client { grid-template-columns: 1fr !important; gap: 20px !important; }
           .fx-client > div:last-child { text-align: left !important; }
+          /* Tableau compact : tient dans l'écran sans défilement horizontal. */
+          .fx-entete-droite { text-align: left !important; }
+          .fx-table { min-width: 0 !important; }
+          .fx-pu, .fx-vignette { display: none !important; }
+          .fx-detail { display: block !important; }
+          .fx-table td, .fx-table th { font-size: 13px !important; }
         }
         @media print {
           body { background: white; }
@@ -76,7 +82,11 @@ export default async function FacturePage({ params }: { params: Promise<{ slug: 
           <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between", flexWrap:"wrap", gap:24, position:"relative", zIndex:1 }}>
             <div>
               {tenant.logoUrl ? (
-                <img src={tenant.logoUrl} alt={tenant.nomBoutique} style={{ height:56, objectFit:"contain", marginBottom:16, filter:"brightness(0) invert(1)" }} />
+                // Pastille blanche : le logo garde ses vraies couleurs sur l'en-tête sombre
+                // (un filtre « tout en blanc » le transformait en rectangle blanc).
+                <div style={{ display:"inline-flex", background:"white", borderRadius:14, padding:8, marginBottom:16 }}>
+                  <img src={tenant.logoUrl} alt={tenant.nomBoutique} style={{ height:48, maxWidth:180, objectFit:"contain", display:"block" }} />
+                </div>
               ) : (
                 <div style={{ fontFamily:"'Playfair Display',serif", fontSize:28, fontWeight:700, color:"white", marginBottom:16, letterSpacing:"-0.5px" }}>
                   {t(tenant.nomBoutique)}
@@ -89,7 +99,7 @@ export default async function FacturePage({ params }: { params: Promise<{ slug: 
                 {tenant.email && <div>{tenant.email}</div>}
               </div>
             </div>
-            <div style={{ textAlign:"right" }}>
+            <div className="fx-entete-droite" style={{ textAlign:"right" }}>
               <div style={{ color:"rgba(245,166,35,0.7)", fontSize:11, fontWeight:600, letterSpacing:"0.15em", textTransform:"uppercase", marginBottom:8 }}>{t("Facture")}</div>
               <div style={{ fontFamily:"'Playfair Display',serif", fontSize:"clamp(24px, 6vw, 36px)", fontWeight:700, color:"white", letterSpacing:"-1px", whiteSpace:"nowrap" }}>#{commande.numero}</div>
               <div style={{ color:"rgba(255,255,255,0.4)", fontSize:12, marginTop:8 }}>{date}</div>
@@ -128,12 +138,12 @@ export default async function FacturePage({ params }: { params: Promise<{ slug: 
         {/* Items table */}
         <div className="fx-px" style={{ paddingBottom:36 }}>
           <div style={{ overflowX:"auto" }}>
-          <table style={{ width:"100%", minWidth:480, borderCollapse:"collapse" }}>
+          <table className="fx-table" style={{ width:"100%", minWidth:480, borderCollapse:"collapse" }}>
             <thead>
               <tr style={{ borderBottom:"2px solid #F0EDE8" }}>
                 <th style={{ textAlign:"left", padding:"12px 0", fontSize:10, fontWeight:700, color:"#999", letterSpacing:"0.12em", textTransform:"uppercase", width:"50%" }}>{t("Produit")}</th>
                 <th style={{ textAlign:"center", padding:"12px 0", fontSize:10, fontWeight:700, color:"#999", letterSpacing:"0.12em", textTransform:"uppercase" }}>{t("Qté")}</th>
-                <th style={{ textAlign:"right", padding:"12px 0", fontSize:10, fontWeight:700, color:"#999", letterSpacing:"0.12em", textTransform:"uppercase" }}>{t("P.U.")}</th>
+                <th className="fx-pu" style={{ textAlign:"right", padding:"12px 0", fontSize:10, fontWeight:700, color:"#999", letterSpacing:"0.12em", textTransform:"uppercase" }}>{t("P.U.")}</th>
                 <th style={{ textAlign:"right", padding:"12px 0", fontSize:10, fontWeight:700, color:"#999", letterSpacing:"0.12em", textTransform:"uppercase" }}>{t("Total")}</th>
               </tr>
             </thead>
@@ -143,19 +153,20 @@ export default async function FacturePage({ params }: { params: Promise<{ slug: 
                   <td style={{ padding:"16px 0", verticalAlign:"middle" }}>
                     <div style={{ display:"flex", alignItems:"center", gap:12 }}>
                       {l.imageUrl ? (
-                        <img src={l.imageUrl} alt={l.nom} style={{ width:44, height:44, borderRadius:10, objectFit:"cover", flexShrink:0 }} />
+                        <img className="fx-vignette" src={l.imageUrl} alt={l.nom} style={{ width:44, height:44, borderRadius:10, objectFit:"cover", flexShrink:0 }} />
                       ) : (
-                        <div style={{ width:44, height:44, borderRadius:10, background:"#F5F4F1", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, color:"#9CA3AF" }}><Package size={20} /></div>
+                        <div className="fx-vignette" style={{ width:44, height:44, borderRadius:10, background:"#F5F4F1", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, color:"#9CA3AF" }}><Package size={20} /></div>
                       )}
                       <div>
                         <div style={{ fontSize:14, fontWeight:500, color:"#1A1A1A" }}>{t(l.nom)}</div>
                         {l.variante && <div style={{ fontSize:11, color:"#999", marginTop:2 }}>{t(l.variante)}</div>}
+                        <div className="fx-detail" style={{ display:"none", fontSize:11, color:"#999", marginTop:2 }}>{l.quantite} × {fmt(l.prix)}</div>
                       </div>
                     </div>
                   </td>
                   <td style={{ textAlign:"center", fontSize:14, color:"#555", padding:"16px 8px" }}>{l.quantite}</td>
-                  <td style={{ textAlign:"right", fontSize:14, color:"#555", padding:"16px 0 16px 8px" }}>{fmt(l.prix)}</td>
-                  <td style={{ textAlign:"right", fontSize:14, fontWeight:600, color:"#1A1A1A", padding:"16px 0 16px 8px" }}>{fmt(l.prix * l.quantite)}</td>
+                  <td className="fx-pu" style={{ textAlign:"right", fontSize:14, color:"#555", padding:"16px 0 16px 8px", whiteSpace:"nowrap" }}>{fmt(l.prix)}</td>
+                  <td style={{ textAlign:"right", fontSize:14, fontWeight:600, color:"#1A1A1A", padding:"16px 0 16px 8px", whiteSpace:"nowrap" }}>{fmt(l.prix * l.quantite)}</td>
                 </tr>
               ))}
             </tbody>
