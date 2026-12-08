@@ -48,6 +48,8 @@ function formatTaille(octets: number) {
 type FormState = {
   nom: string; slug: string; description: string;
   prix: string; prixCompare: string; cout: string; stock: string; sku: string; codeBarres: string;
+  /** Case « Suivre le stock » (physique) : décochée = quantité non suivie, toujours en vente. */
+  suivreStock: boolean;
   categorie: string; tags: string[]; images: string[]; videos: string[];
   actif: boolean; featured: boolean; poids: string;
   metaTitle: string; metaDesc: string; ogImage: string;
@@ -93,7 +95,7 @@ export default function EditProduitPage() {
   const digitalFileRef = useRef<HTMLInputElement>(null);
 
   const [form, setFormState] = useState<FormState>({
-    nom: "", slug: "", description: "", prix: "", prixCompare: "", cout: "", stock: "0", sku: "", codeBarres: "",
+    nom: "", slug: "", description: "", prix: "", prixCompare: "", cout: "", stock: "0", suivreStock: true, sku: "", codeBarres: "",
     categorie: "", tags: [], images: [], videos: [],
     actif: true, featured: false, poids: "",
     metaTitle: "", metaDesc: "", ogImage: "",
@@ -125,6 +127,7 @@ export default function EditProduitPage() {
           prixCompare: p.prixCompare?.toString() ?? "",
           cout: p.cout?.toString() ?? "",
           stock: p.stock?.toString() ?? "0",
+          suivreStock: p.suivreStock ?? true,
           sku: p.sku ?? "",
           codeBarres: p.codeBarres ?? "",
           categorie: p.categorie ?? "",
@@ -235,6 +238,8 @@ export default function EditProduitPage() {
   const margeCout = form.cout && form.prix
     ? Math.round((1 - parseFloat(form.cout) / parseFloat(form.prix)) * 100) : null;
   const estDigital = TYPES_NUMERIQUES.has(form.type);
+  // Physique sans suivi du stock : ni quantité du produit, ni quantité par variante.
+  const stockMasque = form.type === "physique" && !form.suivreStock;
   // Mêmes types que TYPES_NUMERIQUES (lib/pricing.ts) : minimum Axso de 20 % pour l'affilié (10 % en physique), lib/affiliation-regles.ts.
   const affDigital = estDigital;
   const prixNum = parseFloat(form.prix), prixCompareNum = parseFloat(form.prixCompare);
@@ -325,7 +330,7 @@ export default function EditProduitPage() {
     if (!form_.nom || !form_.prix) { toast.error(tr("Nom et prix obligatoires")); return; }
     const prix = parseFloat(form_.prix), stock = parseInt(form_.stock, 10);
     if (!(prix > 0)) { toast.error(tr("Le prix de vente doit être supérieur à 0")); return; }
-    if (!estDigital && (isNaN(stock) || stock < 0)) { toast.error(tr("Le stock doit être un nombre entier positif")); return; }
+    if (!estDigital && !stockMasque && (isNaN(stock) || stock < 0)) { toast.error(tr("Le stock doit être un nombre entier positif")); return; }
     if (form_.cout && parseFloat(form_.cout) < 0) { toast.error(tr("Le coût ne peut pas être négatif")); return; }
     setSaving(true);
     try {
@@ -333,7 +338,8 @@ export default function EditProduitPage() {
         nom: form_.nom, slug: form_.slug, description: form_.description || null,
         prix,
         prixCompare: parseFloat(form_.prixCompare) > prix ? parseFloat(form_.prixCompare) : null,
-        stock: estDigital ? 99999 : stock,
+        stock: estDigital ? 99999 : stockMasque ? undefined : stock, // non suivi : la quantité en base reste telle quelle
+        ...(form_.type === "physique" && { suivreStock: form_.suivreStock }),
         sku: form_.sku || null, codeBarres: form_.codeBarres || null, categorie: form_.categorie || null,
         tags: form_.tags, images: form_.images, videos: form_.videos,
         actif: form_.actif, featured: form_.featured, type: form_.type,
@@ -540,11 +546,22 @@ export default function EditProduitPage() {
               <div className="space-y-4 pt-5 border-t border-gray-100">
                 <p className="text-[12px] font-semibold text-[#111111]">{tr("Inventaire")}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="ax-label block mb-1.5">{tr("Stock disponible")}</label>
-                    <input type="number" inputMode="numeric" step="1" min="0" value={form.stock} onChange={e => set("stock", e.target.value)} className={inputClass} />
-                    {variantes.length > 0 && <p className="text-[11px] text-gray-400 mt-1">{tr("Les variantes ont chacune leur propre stock (colonne de droite).")}</p>}
-                  </div>
+                  {form.type === "physique" && (
+                    <label className="sm:col-span-2 flex items-start gap-2.5 cursor-pointer">
+                      <input type="checkbox" checked={form.suivreStock} onChange={e => set("suivreStock", e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#F5A623]" />
+                      <span>
+                        <span className="block text-[13px] font-medium text-[#111111]">{tr("Suivre le stock")}</span>
+                        <span className="block text-[11px] text-gray-400">{form.suivreStock ? tr("Le produit passe en rupture quand la quantité atteint 0.") : tr("Quantité non suivie : le produit reste toujours en vente.")}</span>
+                      </span>
+                    </label>
+                  )}
+                  {!stockMasque && (
+                    <div>
+                      <label className="ax-label block mb-1.5">{tr("Stock disponible")}</label>
+                      <input type="number" inputMode="numeric" step="1" min="0" value={form.stock} onChange={e => set("stock", e.target.value)} className={inputClass} />
+                      {variantes.length > 0 && <p className="text-[11px] text-gray-400 mt-1">{tr("Les variantes ont chacune leur propre stock (colonne de droite).")}</p>}
+                    </div>
+                  )}
                   <div>
                     <label className="ax-label block mb-1.5">{tr("SKU / Référence")}</label>
                     <input value={form.sku} onChange={e => set("sku", e.target.value)} placeholder={tr("SKU-001")} className={inputClass} />
@@ -933,7 +950,7 @@ export default function EditProduitPage() {
                       <span className="text-[12px] font-semibold text-[#111] flex-1 min-w-0 break-words">{tr(v.valeur)}</span>
                       {v.sku && <span className="text-[10px] text-[#AAA] font-mono">{tr(v.sku)}</span>}
                       <span className="text-[12px] text-[#F5A623] font-bold">{fmt(Number(v.prix || form.prix) || 0)}</span>
-                      <span className="text-[11px] text-[#888]">{tr("S:")}{v.stock}</span>
+                      {!stockMasque && <span className="text-[11px] text-[#888]">{tr("S:")}{v.stock}</span>}
                       <button onClick={() => supprimerVariante(v.id, idx)} className="text-red-400 hover:text-red-600 ml-1 text-xs">✕</button>
                     </div>
                   ))}
@@ -953,8 +970,10 @@ export default function EditProduitPage() {
                     value={varianteForm.sku} onChange={e => setVarianteForm(v => ({ ...v, sku: e.target.value }))} />
                   <input className="w-full min-w-0 border border-[#E8E8E8] rounded-xl px-3 py-2 text-[12px] outline-none bg-white" placeholder={tr("Prix (défaut: {0})", form.prix)} type="number"
                     value={varianteForm.prix} onChange={e => setVarianteForm(v => ({ ...v, prix: e.target.value }))} />
-                  <input className="w-full min-w-0 border border-[#E8E8E8] rounded-xl px-3 py-2 text-[12px] outline-none bg-white" placeholder={tr("Stock")} type="number"
-                    value={varianteForm.stock} onChange={e => setVarianteForm(v => ({ ...v, stock: e.target.value }))} />
+                  {!stockMasque && (
+                    <input className="w-full min-w-0 border border-[#E8E8E8] rounded-xl px-3 py-2 text-[12px] outline-none bg-white" placeholder={tr("Stock")} type="number"
+                      value={varianteForm.stock} onChange={e => setVarianteForm(v => ({ ...v, stock: e.target.value }))} />
+                  )}
                 </div>
                 <button onClick={ajouterVariante} disabled={!varianteForm.valeur || savingVariante}
                   className="w-full py-2 rounded-xl border-2 border-dashed border-[#F5A623]/40 text-[12px] text-[#F5A623] font-semibold hover:bg-[#FFF8EC] transition-all disabled:opacity-40">

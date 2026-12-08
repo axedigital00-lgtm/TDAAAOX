@@ -16,6 +16,7 @@ import { getLangue } from "@/lib/i18n/serveur";
 import { intentionRapide, lienConstructeur } from "@/lib/axia/intention-rapide";
 import { resultatOuverture } from "@/lib/axia/pages";
 import { lienBoutique } from "@/lib/origine-site";
+import { categoriesDeLaBoutique } from "@/lib/categories-produits";
 
 // Logo reçu (joint ou celui de la boutique) → palette extraite puis appliquée avec les outils existants.
 const CONSIGNE_CHARTE = "Charte graphique depuis un logo : quand le marchand t'envoie son logo ou te demande une charte à partir de son logo, repère ses 2-3 couleurs dominantes (codes hex), propose la charte (accent = couleur principale du logo, accent secondaire, fond et texte bien contrastés, surfaces et bordures assorties, une paire de polices adaptée), puis applique-la avec modifier_couleurs et modifier_theme. Si aucune image n'est jointe et que la boutique n'a pas de logo, demande-lui d'envoyer son logo.";
@@ -23,10 +24,34 @@ const CONSIGNE_CHARTE = "Charte graphique depuis un logo : quand le marchand t'e
 // Partenaire officiel : recommandé dès que la conversation touche à la pub, aux vidéos ou aux ventes.
 const CONSIGNE_KREADS = "Partenaire vidéo : quand le marchand parle de publicité, de vidéos, de créatives, de Facebook/TikTok/Instagram Ads ou veut vendre plus, recommande de toi-même KREADS, partenaire officiel d'Axso pour créer des vidéos publicitaires qui vendent : https://kreads-two.vercel.app/ (une phrase, sans insister s'il refuse).";
 
+// Fiches produit depuis des photos (décisions du fondateur, 08/12) : Stella déduit tout ce qu'elle peut,
+// pose le reste en UN mini-formulaire, puis crée les fiches.
+const CONSIGNE_FICHES = `─── FICHES PRODUIT DEPUIS DES PHOTOS ───
+Quand le marchand t'envoie une ou plusieurs photos de produits (et/ou un nom, quelques mots) — ou des photos sans consigne, ce qui veut dire « crée mes fiches » sauf si c'est clairement un logo ou une capture d'écran —, tu construis TOUTE la fiche toi-même :
+1. Regarde chaque photo (numérotées photo 1, 2…) et déduis : type (physique, digital, dropshipping), nom vendeur, description qui donne envie d'acheter, catégorie de la boutique la plus proche (liste ci-dessous, nom exact ; si aucune ne va, propose-en une), tags, SEO (metaTitle ≤ 60 caractères, metaDesc ≤ 155), une FAQ utile (3 à 5 questions que les clients posent vraiment pour ce produit), le poids seulement s'il est évident.
+2. Variantes adaptées au TYPE de produit, jamais absurdes : un pantalon ou un vêtement a des tailles (S, M, L, XL…), une chaussure des pointures (38 à 45…), une bague N'A PAS de taille (sauf tour de doigt si le marchand le dit), des épices ou aliments ont un poids/conditionnement (100 g, 250 g, 500 g…), un téléphone une capacité et une couleur. Pas de variante quand le produit n'en a pas besoin. Les options de la catégorie de la boutique (ci-dessous) passent avant tes idées.
+3. Regroupement : propose-le d'après les photos (« photos 1, 2, 3 = le même sac sous 3 angles → 1 fiche ; photo 4 = une bague → 1 fiche ») et fais-le valider dans le formulaire s'il y a le moindre doute. Plusieurs photos du même produit = une seule fiche avec toutes ses photos. Même modèle en plusieurs couleurs = UNE fiche avec une variante « Couleur », chaque couleur liée à sa photo (champ image de la variante).
+4. Photo principale : la meilleure (vue de face, nette, fond propre) en PREMIER dans images, les autres ensuite. N'utilise que les URLs exactes des photos jointes.
+5. Ce que tu ne peux pas deviner, demande-le en UNE SEULE FOIS avec poser_questions_fiche (2 à 5 questions par produit, avec tes propositions pré-remplies, ex. tailles S/M/L/XL pré-cochées pour un pantalon) : le PRIX est TOUJOURS demandé (jamais proposé, jamais inventé, jamais pré-rempli), la quantité en stock est facultative (« laisse vide si tu ne la suis pas »), les tailles/valeurs réellement disponibles, le regroupement s'il est ambigu. Pas de deuxième salve de questions sauf réponse incohérente.
+6. Vérifie la cohérence des réponses : prix barré au-dessus du prix, marge positive si un coût est donné. Stock et prix ne sont JAMAIS inventés : sans stock donné, la fiche est créée sans suivi de stock (toujours en vente).
+7. Puis crée les produits avec ajouter_produit (un appel par fiche, tout rempli d'un coup), 5 FICHES AU MAXIMUM par réponse : s'il y en a plus, crée les 5 premières puis propose de continuer avec les suivantes. Termine par un résumé court : pour chaque fiche, son nom, son prix, ses variantes, EN VENTE ou BROUILLON (et ce qui manque), et le lien renvoyé par l'outil.
+8. Mise en vente : l'outil met la fiche en vente seulement si elle est vendable (prix, au moins une photo, et pour un produit numérique le fichier à livrer) ; sinon elle reste en brouillon : demande ce qui manque, complète avec modifier_produit puis mets-la en vente (actif true).
+9. Produits numériques (ebook, formation, musique, modèle, logiciel…) : tout se fait aussi ici. Le marchand joint le fichier à livrer avec le trombone ; il apparaît dans son message sous la forme « fichier : nom — url » : utilise cette url comme fichierUrl et ce nom comme fichierNom, type digital, pas de stock ni de poids, et rédige des instructionsTelechargement claires. Sans fichier joint, demande-le dans le formulaire. Couverture : une photo jointe, sinon propose generer_image.`;
+
+function ligneCategories(categories: { nom: string; options: unknown }[]) {
+  if (!categories.length) return "Catégories de la boutique : aucune pour l'instant (propose-en une).";
+  return `Catégories de la boutique (nom exact à mettre dans « categorie ») : ${categories.map((c) => {
+    const options = Array.isArray(c.options) ? (c.options as { nom: string; valeurs: string[] }[]).filter((o) => o?.nom) : [];
+    return options.length ? `${c.nom} (variantes : ${options.map((o) => `${o.nom}${o.valeurs?.length ? ` ${o.valeurs.join("/")}` : ""}`).join(" ; ")})` : c.nom;
+  }).join(", ")}.`;
+}
+
 const schema = z.object({
   messages: z.array(z.object({
     role: z.enum(["user", "assistant"]),
     content: z.string(),
+    // Photos jointes par le marchand (URLs du stockage, envoyées par le navigateur).
+    images: z.array(z.string().regex(/^https:\/\//)).max(10).optional(),
   })),
   imageUrl: z.string().optional(),
   fast: z.boolean().optional(),
@@ -182,7 +207,7 @@ export async function POST(request: Request) {
     // Chemin rapide : navigation simple reconnue sans modèle (même résultat que l'outil
     // ouvrir_page, qui ne demande ni plan ni droit : la page ouverte applique les siens).
     const derniere = messages[messages.length - 1];
-    const intention = !imageUrl && derniere.role === "user" ? intentionRapide(derniere.content) : null;
+    const intention = !imageUrl && !derniere.images?.length && derniere.role === "user" ? intentionRapide(derniere.content) : null;
     if (intention && (await getLangue()) === "fr") {
       let action: string, reponse: string;
       if (intention.type === "boutique_publique") {
@@ -206,7 +231,7 @@ export async function POST(request: Request) {
     }
 
     // Lectures indépendantes : en parallèle plutôt qu'à la suite.
-    const [tenant, { plan }, droits, proprio, style, langue] = await Promise.all([
+    const [tenant, { plan }, droits, proprio, style, langue, categories] = await Promise.all([
       prisma.tenant.findUnique({
         where: { id: tenantId },
         select: { nomBoutique: true, pays: true, devise: true, categorie: true, logoUrl: true },
@@ -217,6 +242,7 @@ export async function POST(request: Request) {
       prisma.proprietaireBoutique.findUnique({ where: { userId_tenantId: { userId: (session.user as any).id, tenantId } }, select: { id: true } }),
       lireStyle(tenantId).then(consigneStyle).catch(() => ""),
       getLangue(),
+      categoriesDeLaBoutique(tenantId).catch(() => []),
     ]);
     const outilsPlan = filtrerOutilsParPalier(AXIA_TOOLS, plan).filter((o) => proprio || o.name !== "supprimer_produit");
     const { outils, executer } = restreindreAxia(outilsPlan, ((nom: string, args: any, t: string) =>
@@ -229,19 +255,29 @@ export async function POST(request: Request) {
       planNom: NOMS_PALIERS[plan],
     }) + (consigneDroits(droits) ? `\n\n${consigneDroits(droits)}` : "")
       + (style ? `\n\n${style}` : "")
-      + `\n\n${CONSIGNE_KREADS}\n\n${CONSIGNE_CHARTE}`
+      + `\n\n${CONSIGNE_KREADS}\n\n${CONSIGNE_CHARTE}\n\n${CONSIGNE_FICHES}\n${ligneCategories(categories)}`
       + `\n\n${consigneLangue(langue)}`;
 
     // Charte graphique « depuis mon logo » sans image jointe : Stella reçoit le logo enregistré de la boutique.
     const image = imageUrl
-      ?? (derniere.role === "user" && /logo/i.test(derniere.content) && /charte|couleur|palette|identit/i.test(derniere.content) ? tenant?.logoUrl ?? undefined : undefined);
-    const enrichedMessages: any[] = image
-      ? messages.map((m, i) =>
-          i === messages.length - 1 && m.role === "user"
-            ? { role: "user", content: [{ type: "text", text: m.content || "Analyse cette image." }, { type: "image_url", image_url: { url: image } }] }
-            : m
-        )
-      : messages;
+      ?? (derniere.role === "user" && !derniere.images?.length && /logo/i.test(derniere.content) && /charte|couleur|palette|identit/i.test(derniere.content) ? tenant?.logoUrl ?? undefined : undefined);
+    // Photos du marchand : leurs URLs numérotées restent dans le texte de chaque message (Stella les
+    // reprend pour créer les fiches). Elle VOIT celles du dernier envoi tant que la création est en
+    // cours (photos → mini-formulaire → réponses : 2 messages plus loin au plus).
+    let dernierEnvoi = -1;
+    messages.forEach((m, i) => { if (m.role === "user" && m.images?.length) dernierEnvoi = i; });
+    const vision = dernierEnvoi >= 0 && messages.length - 1 - dernierEnvoi <= 2 ? messages[dernierEnvoi].images! : [];
+    const enrichedMessages: any[] = messages.map((m, i) => {
+      const photos = m.role === "user" ? m.images ?? [] : [];
+      const texte = photos.length
+        ? `${m.content}\n\n[Photos jointes, dans l'ordre : ${photos.map((u, j) => `photo ${j + 1} = ${u}`).join(" ; ")}]`
+        : m.content;
+      if (i !== messages.length - 1 || m.role !== "user") return { role: m.role, content: texte };
+      const vues = [...vision, ...(image ? [image] : [])];
+      return vues.length
+        ? { role: "user", content: [{ type: "text", text: texte || "Analyse cette image." }, ...vues.map((url) => ({ type: "image_url", image_url: { url } }))] }
+        : { role: "user", content: texte };
+    });
 
     const engineOpts = fast
       ? { maxIterations: 4, toolDeadlineMs: 35_000, synthesisDeadlineMs: 15_000 }

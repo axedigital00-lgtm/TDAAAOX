@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
       <g:price>${prixFormate} ${tenant.devise}</g:price>
       ${prixCompareFormate ? `<g:sale_price>${prixFormate} ${tenant.devise}</g:sale_price>` : ""}
       ${prixCompareFormate ? `<g:sale_price_original>${prixCompareFormate} ${tenant.devise}</g:sale_price_original>` : ""}
-      <g:availability>${p.stock > 0 ? "in_stock" : "out_of_stock"}</g:availability>
+      <g:availability>${!p.suivreStock || p.stock > 0 ? "in_stock" : "out_of_stock"}</g:availability>
       <g:condition>new</g:condition>
       ${p.categorie ? `<g:product_type>${escapeXml(p.categorie)}</g:product_type>` : ""}
       ${p.categorie ? `<g:google_product_category>${escapeXml(p.categorie)}</g:google_product_category>` : ""}

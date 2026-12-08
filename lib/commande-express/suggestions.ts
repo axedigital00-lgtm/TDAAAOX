@@ -9,7 +9,7 @@ export async function suggererOffres(tenantId: string) {
   const depuis = new Date(Date.now() - 60 * 86_400_000);
   const [offres, produits, lignes, codes] = await Promise.all([
     prisma.offreReleasit.findMany({ where: { tenantId: tenantId }, select: { type: true, produitId: true, produitOffertId: true } }),
-    prisma.produit.findMany({ where: { tenantId: tenantId, actif: true, type: { in: ["physique", "dropshipping"] } }, select: { id: true, nom: true, prix: true, stock: true, type: true } }),
+    prisma.produit.findMany({ where: { tenantId: tenantId, actif: true, type: { in: ["physique", "dropshipping"] } }, select: { id: true, nom: true, prix: true, stock: true, suivreStock: true, type: true } }),
     prisma.ligneCommande.findMany({ where: { commande: { tenantId: tenantId, createdAt: { gte: depuis }, statut: { not: "annulee" } } }, select: { commandeId: true, produitId: true, quantite: true }, take: 5000 }),
     prisma.codePromo.findMany({ where: { tenantId: tenantId, actif: true }, select: { id: true, code: true, type: true, valeur: true }, take: 20 }),
   ]);
@@ -48,7 +48,7 @@ export async function suggererOffres(tenantId: string) {
 
   // 3. Après la commande : un petit article d'impulsion (le moins cher en stock).
   if (!offres.some((o) => o.type === "apres_achat")) {
-    const petit = produits.filter((p) => p.type !== "physique" || p.stock > 0).sort((x, y) => x.prix - y.prix)[0];
+    const petit = produits.filter((p) => p.type !== "physique" || !p.suivreStock || p.stock > 0).sort((x, y) => x.prix - y.prix)[0];
     if (petit) suggestions.push({ type: "apres_achat", titre: `Ajout en 1 clic : « ${petit.nom} »`, raison: "Un petit prix se décide en une seconde, juste après « Commande reçue ».", offre: { type: "apres_achat", titre: "Complétez votre commande", texte: "Livré avec le reste, sans frais en plus", produitOffertId: petit.id } });
   }
 

@@ -76,7 +76,7 @@ export async function orchestrerAutonomie(tenantId: string): Promise<string[]> {
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true, devise: true } }),
   ]);
 
-  const produitsStockBas = produits.filter((p) => p.stock <= 5);
+  const produitsStockBas = produits.filter((p) => p.type === "physique" && p.suivreStock && p.stock <= 5);
   // À réactiver : clients ayant déjà commandé, sans commande depuis 30 jours (pas la date d'inscription).
   const nbClientsInactifs = await prisma.client.count({ where: { tenantId, ...clientsInactifs(30) } });
   const totalCA = await prisma.commande.aggregate({

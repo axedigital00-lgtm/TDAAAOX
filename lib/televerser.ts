@@ -36,3 +36,20 @@ export async function televerser(fd: FormData, categorieForcee?: CategorieFichie
     return reponse({ error: e instanceof Error ? e.message : "Envoi impossible" }, 500);
   }
 }
+
+// Fichiers joints à Stella (produit numérique à livrer : PDF, ZIP, audio…) : envoyés au stockage,
+// rendus comme lignes « fichier : nom — url » insérées dans le message, que Stella lit telles quelles.
+export const ACCEPT_STELLA = "image/*,.pdf,.zip,.mp3,.mp4,.docx,.xlsx,.wav,.ogg,.epub";
+export async function joindreFichiers(fichiers: File[]): Promise<{ lignes: string; erreur?: string }> {
+  const lignes: string[] = [];
+  let erreur: string | undefined;
+  for (const f of fichiers) {
+    const fd = new FormData();
+    fd.append("file", f);
+    const res = await televerser(fd).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (res?.ok && data.url) lignes.push(`fichier : ${f.name} — ${data.url}`);
+    else erreur = data.error || "Envoi impossible";
+  }
+  return { lignes: lignes.join("\n"), erreur };
+}

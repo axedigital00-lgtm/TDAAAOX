@@ -212,6 +212,7 @@ export function preparerVenteLocale(e: EntreeVenteLocale): VentePreparee {
     if (!dem.reglages.stock.venteSansStock) {
       for (const s of sorties) {
         const a = e.articles.find((x) => x.produitId === s.produitId)!;
+        if (a.suivreStock === false) continue; // stock non suivi : toujours vendable
         const connu = stockLocal(a, s.varianteId);
         if (connu < s.quantite) {
           throw new ErreurPos("stock_insuffisant", 409, `Stock insuffisant pour « ${a.nom} » d'après le dernier stock connu de cet appareil (${libelleQuantite(Math.max(0, connu), a.uniteVente)}). La vente n'a pas été enregistrée.`, { produitId: s.produitId });

@@ -3,7 +3,8 @@
 //
 // Règles :
 // - Seuls les produits physiques ont un stock suivi (digital = illimité,
-//   dropshipping = stock chez le fournisseur).
+//   dropshipping = stock chez le fournisseur), et seulement si `suivreStock`
+//   (case « Suivre le stock » ; décochée = vendable sans limite).
 // - Toute écriture de stock passe par mouvementStock (lib/pos/stock.ts), qui tient
 //   ensemble le total de l'article et sa ventilation par entrepôt.
 // - Le stock sort à la création de la commande (paiement à la livraison) ou de
@@ -79,11 +80,12 @@ async function variantesDeLigne(tx: Tx, l: LigneVariante): Promise<(string | nul
 export async function sortirStock(tx: Tx, p: { tenantId: string; commandeId: string; motif: string; creePar?: string | null; entrepotId?: string | null; varianteId?: string | null; autoriserNegatif?: boolean; /** Seulement ces lignes (ajout après achat). */ ligneIds?: string[] }) {
   const lignes = await tx.ligneCommande.findMany({
     where: { commandeId: p.commandeId, ...(p.ligneIds && { id: { in: p.ligneIds } }) },
-    include: { produit: { select: { type: true, nom: true } } },
+    include: { produit: { select: { type: true, nom: true, suivreStock: true } } },
   });
   const lieu = await resoudreLieu(tx, p.tenantId, p.entrepotId);
   for (const l of lignes) {
-    if (l.produit.type !== "physique") continue;
+    // Stock non suivi : toujours vendable, aucun mouvement (rendreStock, qui lit le journal, n'aura rien à rendre).
+    if (l.produit.type !== "physique" || !l.produit.suivreStock) continue;
     const libelle = `Stock insuffisant pour « ${l.produit.nom}${l.variante ? ` (${l.variante})` : ""} »`;
     const ids = await variantesDeLigne(tx, l);
     if (ids === undefined) throw new RuptureStock(libelle);

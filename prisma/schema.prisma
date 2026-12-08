@@ -109,6 +109,7 @@ model Produit {
   prixCompare                Float?
   cout                       Float?
   stock                      Int      @default(0)
+  suivreStock                Boolean  @default(true) // false = quantité non suivie : toujours en vente, jamais « rupture »
   sku                        String?
   codeBarres                 String? // EAN/UPC — utilisé par le scanner de la Caisse POS
   images                     String[]

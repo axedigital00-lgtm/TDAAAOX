@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { schemaProduit } from "@/lib/validations";
+import { creerProduit } from "@/lib/produits";
 import { z } from "zod";
 
 export async function GET(request: Request) {
@@ -48,42 +48,9 @@ export async function POST(request: Request) {
     const tenantId = (session.user as any)?.tenantId;
     // Sans boutique (admin, livreur) : un filtre tenantId vide ouvrirait toutes les boutiques.
     if (!tenantId) return NextResponse.json({ error: "Non autorisé", message: "Non autorisé" }, { status: 401 });
-    const body = await request.json();
-    const data = schemaProduit.parse(body);
-
-    // Vérifier si le slug existe déjà pour ce tenant
-    const slugExiste = await prisma.produit.findUnique({
-      where: { tenantId_slug: { tenantId, slug: data.slug } },
-    });
-
-    if (slugExiste) {
-      return NextResponse.json(
-        { message: "Un produit avec ce slug existe déjà" },
-        { status: 400 }
-      );
-    }
-
-    const { variantes: variantesInput, ...produitData } = data as any;
-
-    const produit = await prisma.produit.create({
-      data: { ...produitData, tenantId },
-    });
-
-    // Create variants if provided
-    if (variantesInput?.length) {
-      await prisma.variante.createMany({
-        data: variantesInput.map((v: any) => ({
-          produitId: produit.id,
-          nom: v.nom,
-          valeur: v.valeur,
-          sku: v.sku || null,
-          prix: v.prix || null,
-          stock: v.stock ?? 0,
-          image: v.image || null,
-        })),
-      });
-    }
-
+    // Même création que Stella (ajouter_produit) : lib/produits.ts.
+    const produit = await creerProduit(tenantId, await request.json());
+    if (!produit) return NextResponse.json({ message: "Un produit avec ce slug existe déjà" }, { status: 400 });
     return NextResponse.json({ produit }, { status: 201 });
   } catch (err) {
     if (err instanceof z.ZodError) {

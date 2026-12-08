@@ -84,9 +84,10 @@ export const GET = routePos(async (ctx, req) => {
   const filtre = p.get("filtre");
   const base: Prisma.ProduitWhereInput = { tenantId: ctx.tenantId, type: "physique", actif: true };
   // Un article à variantes est en rupture dès qu'une de ses variantes actives l'est.
-  const rupture: Prisma.ProduitWhereInput = { OR: [{ variantes: { none: { actif: true } }, stock: { lte: 0 } }, { variantes: { some: { actif: true, stock: { lte: 0 } } } }] };
+  // Stock non suivi (case « Suivre le stock » décochée) : jamais en rupture ni en stock bas.
+  const rupture: Prisma.ProduitWhereInput = { suivreStock: true, OR: [{ variantes: { none: { actif: true } }, stock: { lte: 0 } }, { variantes: { some: { actif: true, stock: { lte: 0 } } } }] };
   // Le seuil d'alerte (stockMin) n'existe que sur le produit : « stock bas » ne concerne pas les articles à variantes.
-  const bas: Prisma.ProduitWhereInput = { variantes: { none: { actif: true } }, stockMin: { not: null, gt: 0 }, AND: [{ stock: { gt: 0 } }, { stock: { lte: prisma.produit.fields.stockMin } }] };
+  const bas: Prisma.ProduitWhereInput = { suivreStock: true, variantes: { none: { actif: true } }, stockMin: { not: null, gt: 0 }, AND: [{ stock: { gt: 0 } }, { stock: { lte: prisma.produit.fields.stockMin } }] };
   const where: Prisma.ProduitWhereInput = {
     ...base,
     ...(p.get("categorie") ? { categorie: p.get("categorie") } : {}),
@@ -107,7 +108,7 @@ export const GET = routePos(async (ctx, req) => {
       where, orderBy: [{ nom: "asc" }, { id: "asc" }], take: limite + 1,
       ...(p.get("curseur") ? { cursor: { id: p.get("curseur")! }, skip: 1 } : {}),
       select: {
-        id: true, nom: true, images: true, sku: true, codeBarres: true, categorie: true, uniteVente: true, stock: true, stockReserve: true, stockMin: true, cout: true, prix: true,
+        id: true, nom: true, images: true, sku: true, codeBarres: true, categorie: true, uniteVente: true, stock: true, suivreStock: true, stockReserve: true, stockMin: true, cout: true, prix: true,
         variantes: { where: { actif: true }, orderBy: [{ nom: "asc" }, { valeur: "asc" }], select: { id: true, nom: true, valeur: true, sku: true, codeBarres: true, stock: true } },
       },
     }),
@@ -136,7 +137,7 @@ export const GET = routePos(async (ctx, req) => {
       return {
         id: x.id, nom: x.nom, image: x.images[0] ?? null, images: x.images, sku: x.sku, codeBarres: x.codeBarres, categorie: x.categorie, uniteVente: x.uniteVente,
         stock, stockMin: x.stockMin, prix: x.prix, cout: couts ? x.cout : null,
-        statutStock: stock <= 0 ? "rupture" : !variantes.length && x.stockMin && stock <= x.stockMin ? "bas" : "ok",
+        statutStock: !x.suivreStock ? "ok" : stock <= 0 ? "rupture" : !variantes.length && x.stockMin && stock <= x.stockMin ? "bas" : "ok",
         etats: variantes.length ? sommerEtats(variantes.map((v) => v.etats)) : etats.get(cleArticle(x.id, null))!,
         variantes,
       };

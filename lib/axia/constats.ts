@@ -85,12 +85,12 @@ async function causesBaisse(ctx: Ctx): Promise<string[]> {
     .sort((a, b) => b.perte - a.perte)
     .slice(0, 2);
   if (reculs.length) {
-    const produits = await prisma.produit.findMany({ where: { id: { in: reculs.map((r) => r.id) } }, select: { id: true, nom: true, stock: true, type: true, actif: true } });
+    const produits = await prisma.produit.findMany({ where: { id: { in: reculs.map((r) => r.id) } }, select: { id: true, nom: true, stock: true, suivreStock: true, type: true, actif: true } });
     for (const r of reculs) {
       const p = produits.find((x) => x.id === r.id);
       if (!p) continue;
       if (!p.actif) causes.push(`« ${p.nom} », qui se vendait bien, est désactivé`);
-      else if (p.type === "physique" && p.stock <= 0) causes.push(`« ${p.nom} », qui se vendait bien, est en rupture de stock`);
+      else if (p.type === "physique" && p.suivreStock && p.stock <= 0) causes.push(`« ${p.nom} », qui se vendait bien, est en rupture de stock`);
       else causes.push(`« ${p.nom} » s'est moins vendu (${r.perte} ventes de moins)`);
     }
   }
@@ -125,7 +125,7 @@ async function ventes(ctx: Ctx): Promise<Constat | null> {
 
 async function stockBas(ctx: Ctx): Promise<Constat | null> {
   const produits = await prisma.produit.findMany({
-    where: { tenantId: ctx.tenantId, actif: true, type: "physique", stock: { lte: 10 } },
+    where: { tenantId: ctx.tenantId, actif: true, type: "physique", suivreStock: true, stock: { lte: 10 } },
     select: { id: true, nom: true, stock: true, stockMin: true },
     take: 100,
   });

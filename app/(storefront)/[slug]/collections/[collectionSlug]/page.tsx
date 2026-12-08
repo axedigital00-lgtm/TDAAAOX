@@ -162,7 +162,7 @@ export default async function CollectionPage({ params }: Props) {
                             -{t(remise)}%
                           </span>
                         )}
-                        {p.stock === 0 && (
+                        {p.type === "physique" && p.suivreStock && p.stock <= 0 && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-black/60 text-white">
                             {t("Épuisé")}
                           </span>

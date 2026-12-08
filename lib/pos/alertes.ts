@@ -94,8 +94,8 @@ export async function calculerAlertes(tenantId: string, o: { voirCouts?: boolean
   const magasinsReels = { magasinId: { notIn: (await prisma.magasin.findMany({ where: { tenantId, demo: true }, select: { id: true } })).map((m) => m.id) } };
 
   const sources = await Promise.allSettled([
-    /* 0 */ prisma.produit.findMany({ where: { ...physiques, stock: { lte: 0 }, variantes: { none: { actif: true, stock: { gt: 0 } } } }, select: { nom: true }, take: 200 }),
-    /* 1 */ prisma.produit.findMany({ where: { ...physiques, stock: { gt: 0, lte: prisma.produit.fields.stockMin } }, select: { nom: true }, take: 200 }),
+    /* 0 */ prisma.produit.findMany({ where: { ...physiques, suivreStock: true, stock: { lte: 0 }, variantes: { none: { actif: true, stock: { gt: 0 } } } }, select: { nom: true }, take: 200 }),
+    /* 1 */ prisma.produit.findMany({ where: { ...physiques, suivreStock: true, stock: { gt: 0, lte: prisma.produit.fields.stockMin } }, select: { nom: true }, take: 200 }),
     /* 2 */ Promise.all([prisma.produit.count({ where: dormants }), prisma.produit.findMany({ where: dormants, orderBy: { stock: "desc" }, take: 3, select: { nom: true } })]),
     /* 3 */ alertesLots(tenantId, { limite: 200 }),
     /* 4 */ prisma.sessionCaisse.findMany({

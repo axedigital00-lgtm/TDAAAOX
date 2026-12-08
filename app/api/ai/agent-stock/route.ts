@@ -105,7 +105,7 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
   try {
     if (name === "tableau_de_bord_stock") {
       const produits = await prisma.produit.findMany({
-        where: { tenantId },
+        where: { tenantId, suivreStock: true }, // stock non suivi : hors tableau de bord du stock
         orderBy: { stock: "asc" },
       });
 
@@ -135,7 +135,7 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
     if (name === "predire_ruptures") {
       const horizon = args.horizon_jours || 30;
       const produits = await prisma.produit.findMany({
-        where: { tenantId, actif: true, stock: { gt: 0 } },
+        where: { tenantId, actif: true, suivreStock: true, stock: { gt: 0 } },
       });
 
       const predictions = produits

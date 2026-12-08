@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
         csvEscape(p.id),
         csvEscape(p.nom),
         csvEscape((p.description || p.nom).slice(0, 5000)),
-        csvEscape(p.stock > 0 ? "in stock" : "out of stock"),
+        csvEscape(!p.suivreStock || p.stock > 0 ? "in stock" : "out of stock"),
         csvEscape("new"),
         csvEscape(prix),
         csvEscape(productUrl),

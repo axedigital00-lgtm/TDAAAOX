@@ -204,13 +204,13 @@ async function autoRepondre(tenantId: string, de: string, messageRecu: string, p
   const [produits, regles, nbMessages] = await Promise.all([
     prisma.produit.findMany({
       where: { tenantId, actif: true }, orderBy: { ventes: "desc" }, take: 60,
-      select: { nom: true, prix: true, stock: true, type: true },
+      select: { nom: true, prix: true, stock: true, suivreStock: true, type: true },
     }),
     prisma.reglePort.findMany({ where: { tenantId, actif: true }, orderBy: { frais: "asc" }, take: 15 }),
     prisma.messageRecu.count({ where: { tenantId, source: "whatsapp", de } }),
   ]);
   const devise = tenant.devise ?? "";
-  const catalogue = produits.map(p => `- ${p.nom} : ${p.prix} ${devise} — ${p.type === "digital" ? "disponible (produit digital)" : p.stock > 0 ? `en stock (${p.stock})` : "en rupture"}`).join("\n");
+  const catalogue = produits.map(p => `- ${p.nom} : ${p.prix} ${devise} — ${p.type === "digital" ? "disponible (produit digital)" : !p.suivreStock ? "disponible" : p.stock > 0 ? `en stock (${p.stock})` : "en rupture"}`).join("\n");
   // Même ordre que le calcul (lib/livraison.ts) : la gratuité passe avant tout, puis zones, règles, tarif standard.
   const pl = lireReglagesLivraison(tenant.parametresLivraison);
   const livraison = pl.gratuite ? "Livraison offerte." : [

@@ -25,6 +25,8 @@ export type Suggestion = {
   aVariantes: boolean;
   /** Stock dans le magasin (somme des variantes le cas échéant). */
   stock: number;
+  /** false = stock non suivi : toujours vendable. */
+  suivreStock: boolean;
   /** Nombre de commandes où il a été acheté avec un article du panier, sur `surCommandes`. */
   occurrences: number;
   surCommandes: number;
@@ -58,7 +60,7 @@ export async function suggestionsCoAchat(tenantId: string, produitIds: string[],
   const [produits, entrepotId] = await Promise.all([
     prisma.produit.findMany({
       where: { tenantId, actif: true, type: "physique", id: { in: retenus.map(([id]) => id) } },
-      select: { id: true, nom: true, prix: true, images: true, stock: true, uniteVente: true, variantes: { where: { actif: true }, select: { id: true, stock: true } } },
+      select: { id: true, nom: true, prix: true, images: true, stock: true, suivreStock: true, uniteVente: true, variantes: { where: { actif: true }, select: { id: true, stock: true } } },
     }),
     entrepotDuMagasin(prisma, tenantId, o.magasinId),
   ]);
@@ -72,10 +74,10 @@ export async function suggestionsCoAchat(tenantId: string, produitIds: string[],
     const stock = p.variantes.length
       ? p.variantes.reduce((s, v) => s + Math.max(0, stocks.get(cleArticle(p.id, v.id)) ?? 0), 0)
       : stocks.get(cleArticle(p.id)) ?? 0;
-    if (stock <= 0) return [];
+    if (p.suivreStock && stock <= 0) return [];
     return [{
       produitId: p.id, nom: p.nom, prix: p.prix, image: p.images[0] ?? null, uniteVente: p.uniteVente === "kg" ? "kg" as const : "piece" as const,
-      aVariantes: p.variantes.length > 0, stock, occurrences, surCommandes: commandes.length,
+      aVariantes: p.variantes.length > 0, stock, suivreStock: p.suivreStock, occurrences, surCommandes: commandes.length,
     }];
   }).slice(0, Math.min(Math.max(o.limite ?? 4, 1), 10));
 }

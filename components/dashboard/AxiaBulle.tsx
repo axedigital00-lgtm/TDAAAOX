@@ -2,12 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X, Volume2, VolumeX, MessageCircle, Check, Loader2, Send } from "lucide-react";
+import { X, Volume2, VolumeX, MessageCircle, Check, Loader2, Send, Paperclip } from "lucide-react";
 import { AxiaMark } from "@/components/dashboard/design-system/icons/Icon";
 import { useT } from "@/components/I18nProvider";
 import { useAbonnementOverlay } from "@/components/dashboard/AbonnementOverlayProvider";
 import { palierAuMoins } from "@/lib/plans";
 import { pageAOuvrir, ouvrirPage } from "@/lib/axia/pages";
+import { formulaireDansActions } from "@/lib/axia/formulaire";
+import { FormulaireStella } from "@/components/dashboard/FormulaireStella";
+import { envoyerImagesCarrees } from "@/lib/images-carrees";
+import { ACCEPT_STELLA, joindreFichiers } from "@/lib/televerser";
+import { toast } from "sonner";
 
 // Stella dans le dashboard : Stella y prend la parole d'elle-même (constats sur la
 // boutique, rappels) et y demande l'accord du marchand avant toute action
@@ -74,7 +79,11 @@ export function AxiaBulle() {
   const [enCours, setEnCours] = useState<string | null>(null);
   const [retour, setRetour] = useState<{ succes: boolean; texte: string } | null>(null);
   const annonces = useRef(new Set<string>());
-  const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  // images : photos jointes par le marchand ; actions : résultats d'outils (mini-formulaire de Stella).
+  const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string; images?: string[]; actions?: string[] }[]>([]);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [envoiPhotos, setEnvoiPhotos] = useState(false);
+  const fichierRef = useRef<HTMLInputElement>(null);
   const [saisie, setSaisie] = useState("");
   const [reflechit, setReflechit] = useState(false);
   const finRef = useRef<HTMLDivElement>(null);
@@ -138,23 +147,26 @@ export function AxiaBulle() {
   useEffect(() => { window.dispatchEvent(new CustomEvent("axia:panneau", { detail: panneau })); }, [panneau]);
 
   async function envoyer(texte?: string) {
-    const contenu = (texte ?? saisie).trim();
-    if (!contenu || reflechit) return;
-    const historique = [...messages, { role: "user" as const, content: contenu }];
+    const jointes = texte === undefined ? photos : [];
+    const contenu = (texte ?? saisie).trim() || (jointes.length ? "Voici mes photos." : "");
+    if (!contenu || reflechit || envoiPhotos) return;
+    const historique = [...messages, { role: "user" as const, content: contenu, ...(jointes.length > 0 && { images: jointes }) }];
     setMessages(historique);
     setSaisie("");
+    if (jointes.length) setPhotos([]);
     setReflechit(true);
     try {
-      const envoyes = historique.map((m, i) => i === historique.length - 1
-        ? { ...m, content: `[Contexte : le marchand est sur la page ${pathname} du dashboard et te parle depuis la fenêtre Stella, sans la quitter.] ${m.content}` }
-        : m);
+      const envoyes = historique.map(({ role, content, images }, i) => ({
+        role, ...(images && { images }),
+        content: i === historique.length - 1 ? `[Contexte : le marchand est sur la page ${pathname} du dashboard et te parle depuis la fenêtre Stella, sans la quitter.] ${content}` : content,
+      }));
       const res = await fetch("/api/ai/axia", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: envoyes, stream: false, fast: false }),
       });
       const data = await res.json();
-      setMessages((m) => [...m, { role: "assistant", content: data.reponse || t("Je n'ai pas pu traiter cette demande.") }]);
+      setMessages((m) => [...m, { role: "assistant", content: data.reponse || t("Je n'ai pas pu traiter cette demande."), actions: data.actions }]);
       // Stella a pu agir (produit, promo…) : la page et les propositions se mettent à jour.
       router.refresh();
       charger();
@@ -168,6 +180,20 @@ export function AxiaBulle() {
     }
   }
   envoyerRef.current = envoyer;
+
+  // Photos jointes : envoyées tout de suite au stockage (navigateur → stockage, comme le formulaire produit).
+  async function joindre(e: React.ChangeEvent<HTMLInputElement>) {
+    const fichiers = Array.from(e.target.files ?? []).slice(0, 10);
+    e.target.value = "";
+    if (!fichiers.length) return;
+    setEnvoiPhotos(true);
+    const images = fichiers.filter((f) => f.type.startsWith("image/")), autres = fichiers.filter((f) => !f.type.startsWith("image/"));
+    const [{ urls, erreur }, joints] = await Promise.all([envoyerImagesCarrees(images), joindreFichiers(autres)]);
+    setEnvoiPhotos(false);
+    setPhotos((p) => [...p, ...urls].slice(0, 10));
+    if (joints.lignes) setSaisie((x) => (x.trim() ? `${x.trim()}\n` : "") + joints.lignes);
+    if (erreur || joints.erreur) toast.error(t("Fichier non envoyé : {0}", (erreur || joints.erreur)!));
+  }
 
   function retirer(id: string) {
     setListe((l) => l.filter((p) => p.id !== id));
@@ -264,9 +290,20 @@ export function AxiaBulle() {
             {retour && <p className="axd-axia-retour" data-succes={retour.succes}>{retour.texte}</p>}
             {liste.map(carte)}
             {!liste.length && !messages.length && <p style={{ color: "var(--color-text-secondary)", margin: 0 }}>{t("Rien à signaler pour le moment. Pose-moi une question ou demande-moi d'agir, sans quitter cette page.")}</p>}
-            {messages.map((m, i) => (
-              <div key={i} className={`axd-axia-msg axd-axia-msg--${m.role === "user" ? "me" : "ai"}`}>{m.content}</div>
-            ))}
+            {messages.map((m, i) => {
+              const formulaire = m.role === "assistant" && i === messages.length - 1 && !reflechit ? formulaireDansActions(m.actions) : null;
+              return (
+                <div key={i} style={{ display: "contents" }}>
+                  {!!m.images?.length && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "flex-end" }}>
+                      {m.images.map((src, j) => <img key={src} src={src} alt={t("Photo {0}", j + 1)} style={{ width: 56, height: 56, objectFit: "cover", borderRadius: "var(--radius-lg)" }} />)}
+                    </div>
+                  )}
+                  <div className={`axd-axia-msg axd-axia-msg--${m.role === "user" ? "me" : "ai"}`}>{m.content}</div>
+                  {formulaire && <FormulaireStella formulaire={formulaire} onEnvoyer={(texte) => envoyer(texte)} />}
+                </div>
+              );
+            })}
             {reflechit && <div className="axd-axia-msg axd-axia-msg--ai" style={{ color: "var(--color-text-subdued)" }}><Loader2 size={13} className="animate-spin" style={{ display: "inline", marginRight: 6, verticalAlign: "-2px" }} />{t("Stella analyse…")}</div>}
             <div ref={finRef} />
           </div>
@@ -274,13 +311,28 @@ export function AxiaBulle() {
             <textarea value={saisie} onChange={(e) => setSaisie(e.target.value)} disabled={reflechit} autoFocus
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } }}
               placeholder={t("Demandez à Stella…")} aria-label={t("Message pour Stella")} />
+            {(photos.length > 0 || envoiPhotos) && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8, alignItems: "center" }}>
+                {photos.map((src) => (
+                  <button key={src} type="button" onClick={() => setPhotos((p) => p.filter((x) => x !== src))} aria-label={t("Retirer la photo")} style={{ position: "relative", padding: 0, border: 0, background: "none" }}>
+                    <img src={src} alt="" style={{ width: 48, height: 48, objectFit: "cover", borderRadius: "var(--radius-lg)" }} />
+                    <X size={12} style={{ position: "absolute", top: 2, right: 2, background: "rgba(0,0,0,.65)", color: "#fff", borderRadius: 999 }} />
+                  </button>
+                ))}
+                {envoiPhotos && <Loader2 size={16} className="animate-spin" />}
+              </div>
+            )}
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
+              <button type="button" className="axd-icon-btn" onClick={() => fichierRef.current?.click()} disabled={reflechit} aria-label={t("Joindre des photos")} title={t("Joindre des photos")}>
+                <Paperclip size={15} />
+              </button>
+              <input ref={fichierRef} type="file" accept={ACCEPT_STELLA} multiple hidden onChange={joindre} />
               {pathname !== "/dashboard" && (
                 <button type="button" className="axd-btn axd-btn--plain axd-btn--sm" onClick={() => { setPanneau(false); if (pro) router.push("/dashboard"); else openAbonnement("palier1", MESSAGE_PRO); }}>
                   <MessageCircle size={13} /> {t("Ouvrir en plein écran")}
                 </button>
               )}
-              <button type="submit" disabled={reflechit || !saisie.trim()} className="axd-btn axd-btn--primary axd-btn--sm" style={{ marginLeft: "auto" }}>
+              <button type="submit" disabled={reflechit || envoiPhotos || (!saisie.trim() && !photos.length)} className="axd-btn axd-btn--primary axd-btn--sm" style={{ marginLeft: "auto" }}>
                 <Send size={13} />{t("Envoyer")}
               </button>
             </div>

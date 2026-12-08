@@ -41,9 +41,9 @@ export function alerterStockApres(tenantId: string, produitId: string, varianteI
 }
 
 async function alerterStock(tenantId: string, produitId: string, varianteId: string | null) {
-  const p = await prisma.produit.findFirst({ where: { id: produitId, tenantId }, select: { nom: true, stock: true, stockMin: true } });
+  const p = await prisma.produit.findFirst({ where: { id: produitId, tenantId }, select: { nom: true, stock: true, stockMin: true, suivreStock: true } });
   const v = varianteId ? await prisma.variante.findFirst({ where: { id: varianteId, produitId }, select: { nom: true, valeur: true, stock: true } }) : null;
-  if (!p || (varianteId && !v)) return;
+  if (!p || !p.suivreStock || (varianteId && !v)) return; // stock non suivi : jamais d'alerte
   const stock = v ? v.stock : p.stock;
   const rupture = stock <= 0;
   // Le seuil n'existe que sur le produit : une variante n'alerte qu'à la rupture.

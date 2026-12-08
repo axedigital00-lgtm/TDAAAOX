@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     const taux = tenant.commissionRate ?? 0.1;
     const produits = await prisma.produit.findMany({
       where: { tenantId: tenant.id, id: { in: ids }, actif: true },
-      select: { id: true, nom: true, type: true, images: true, prix: true, prixCompare: true, stock: true, categorie: true, ventes: true },
+      select: { id: true, nom: true, type: true, images: true, prix: true, prixCompare: true, stock: true, suivreStock: true, categorie: true, ventes: true },
     });
 
     const result = produits.map((p) => ({
@@ -26,6 +26,8 @@ export async function GET(req: NextRequest) {
       images: p.images,
       categorie: p.categorie,
       stock: p.stock,
+      suivreStock: p.suivreStock,
+      type: p.type,
       ventes: p.ventes,
       prixAffiche: prixClient(p.prix, taux, p.type),
       prixCompareAffiche: p.prixCompare ? prixClient(p.prixCompare, taux, p.type) : null,

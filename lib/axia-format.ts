@@ -21,6 +21,8 @@ export function renderMarkdown(raw: string): string {
     .replace(/^---+$/gm, '<hr class="axia-hr"/>')
     // Links
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\)]+)\)/g, '<a href="$2" target="_blank" rel="noopener" class="axia-link">$1</a>')
+    // Pages du dashboard (ex. fiche produit créée par Stella) : même onglet.
+    .replace(/\[([^\]]+)\]\((\/dashboard\/[\w\-\/?=&]+)\)/g, '<a href="$2" class="axia-link">$1</a>')
     // Lists
     .replace(/^[-•*] (.+)$/gm, '<li class="axia-li">$1</li>')
     .replace(/^\d+\. (.+)$/gm, '<li class="axia-li axia-ol">$1</li>')

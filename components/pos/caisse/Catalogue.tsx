@@ -162,6 +162,7 @@ export function Catalogue({ caisseId, modeSimple, champRef, onAjouter, actions, 
                           <span className="text-[13.5px] font-bold text-[#111111]">{fmt(a.prix)}{a.uniteVente === "kg" ? <span className="text-[11px] font-semibold text-[#666666]"> /kg</span> : null}</span>
                           {a.variantes.length > 0
                             ? <Badge>{t("{0} variantes", a.variantes.length)}</Badge>
+                            : a.suivreStock === false ? null
                             : stock <= 0 ? <Badge ton="danger">{t("Rupture")}</Badge>
                             : <Badge>{t("Stock")} {libelleQuantite(stock, a.uniteVente)}</Badge>}
                         </span>

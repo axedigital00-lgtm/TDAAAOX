@@ -65,7 +65,7 @@ export function EditeurLigne({ ligne, nouveau, droits, plafondRemisePct, modeSim
     onValider({
       ...ligne, quantite: q,
       varianteId: variante?.id ?? null,
-      ...(variante ? { variante: `${variante.nom}: ${variante.valeur}`, prixUnitaire: variante.prix, cout: variante.cout, image: variante.image ?? ligne.image, stock: variante.stockMagasin ?? variante.stock } : {}),
+      ...(variante ? { variante: `${variante.nom}: ${variante.valeur}`, prixUnitaire: variante.prix, cout: variante.cout, image: variante.image ?? ligne.image, stock: ligne.stock === null ? null : variante.stockMagasin ?? variante.stock } : {}),
       numeroSerie: ligne.suiviSerie ? serie.trim() || null : null,
       // Un numéro retapé remplace celui reconnu au scan.
       numeroSerieId: ligne.suiviSerie && (!serie.trim() || serie.trim() === ligne.numeroSerie) ? ligne.numeroSerieId ?? null : null,
@@ -123,7 +123,7 @@ export function EditeurLigne({ ligne, nouveau, droits, plafondRemisePct, modeSim
                   <button key={v.id} type="button" aria-pressed={varianteId === v.id} onClick={() => setVarianteId(v.id)}
                     className={cn("min-h-14 rounded-xl border px-3 py-2 text-left transition-colors", FOCUS, varianteId === v.id ? "border-[#111111] bg-[#111111] text-white" : "border-[#E8E8E8] bg-white hover:border-[#8a8a8a]")}>
                     <span className="block text-[13px] font-bold leading-tight">{v.valeur}</span>
-                    <span className="block text-[11px] opacity-80">{fmt(v.prix)} · {stock > 0 ? `${t("Stock")} ${libelleQuantite(stock, ligne.uniteVente)}` : t("Rupture")}</span>
+                    <span className="block text-[11px] opacity-80">{fmt(v.prix)}{ligne.stock === null ? null : <> · {stock > 0 ? `${t("Stock")} ${libelleQuantite(stock, ligne.uniteVente)}` : t("Rupture")}</>}</span>
                   </button>
                 );
               })}

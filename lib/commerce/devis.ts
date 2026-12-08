@@ -25,10 +25,10 @@ export async function catalogueVendable(tenantId: string, remisePct = 0) {
   const produits = await prisma.produit.findMany({
     where: { tenantId, actif: true, type: "physique" },
     orderBy: { nom: "asc" }, take: 500,
-    select: { id: true, nom: true, prix: true, stock: true, images: true, sku: true, venteGros: true, variantes: { where: { actif: true }, select: { nom: true, valeur: true, prix: true } } },
+    select: { id: true, nom: true, prix: true, stock: true, suivreStock: true, images: true, sku: true, venteGros: true, variantes: { where: { actif: true }, select: { nom: true, valeur: true, prix: true } } },
   });
   return produits.flatMap((p) => {
-    const base = { produitId: p.id, nom: p.nom, sku: p.sku, stock: p.stock, imageUrl: p.images[0] ?? null, gros: lireVenteGros(p.venteGros) };
+    const base = { produitId: p.id, nom: p.nom, sku: p.sku, stock: p.stock, suivreStock: p.suivreStock, imageUrl: p.images[0] ?? null, gros: lireVenteGros(p.venteGros) };
     if (!p.variantes.length) return [{ ...base, variante: null as string | null, prix: prixEntreprise(p.prix, remisePct), prixBase: p.prix }];
     return p.variantes.map((v) => ({ ...base, variante: `${v.nom}: ${v.valeur}`, prix: prixEntreprise(v.prix ?? p.prix, remisePct), prixBase: v.prix ?? p.prix }));
   });

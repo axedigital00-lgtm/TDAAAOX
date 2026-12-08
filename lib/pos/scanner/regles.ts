@@ -90,13 +90,13 @@ export function codeAmbigu(code: string, variantes: (Candidat & { produitId: str
 export type EtatScan = "ok" | "inconnu" | "ambigu" | "inactif" | "epuise";
 
 /** Ce que le scan a donné, en une phrase pour celui qui tient le téléphone. */
-export function evaluerScan(article: Pick<ArticleResolu, "actif" | "stock" | "stockMagasin" | "variantes" | "varianteId"> | null, ambigu: boolean, contexte: ContexteScan): { etat: EtatScan; resultat: "trouve" | "inconnu" | "ambigu"; message: string | null } {
+export function evaluerScan(article: Pick<ArticleResolu, "actif" | "stock" | "stockMagasin" | "suivreStock" | "variantes" | "varianteId"> | null, ambigu: boolean, contexte: ContexteScan): { etat: EtatScan; resultat: "trouve" | "inconnu" | "ambigu"; message: string | null } {
   if (!article) return { etat: "inconnu", resultat: "inconnu", message: "Produit non reconnu. Vous pouvez le créer ou le rechercher depuis la caisse." };
   if (ambigu) return { etat: "ambigu", resultat: "ambigu", message: "Ce code correspond à plusieurs articles. Recherchez le bon article sur la caisse." };
   if (!article.actif) return { etat: "inactif", resultat: "trouve", message: "Cet article a été retiré de la vente. Il n'a pas été ajouté." };
   const stock = article.stockMagasin ?? article.stock;
   // Un stock à zéro ne gêne ni un comptage ni une réception : on ne le signale que là où il compte.
-  if (stock <= 0 && (contexte === "vente" || contexte === "prix" || contexte === "stock" || contexte === "recherche")) {
+  if (article.suivreStock !== false && stock <= 0 && (contexte === "vente" || contexte === "prix" || contexte === "stock" || contexte === "recherche")) {
     return { etat: "epuise", resultat: "trouve", message: "Stock épuisé dans ce magasin." };
   }
   if (contexte === "vente" && article.variantes.length && !article.varianteId) {

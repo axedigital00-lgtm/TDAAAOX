@@ -156,6 +156,8 @@ export type ArticleResolu = {
   stock: number;
   /** Stock dans l'entrepôt du magasin demandé ; null si aucun magasin n'a été précisé. */
   stockMagasin: number | null;
+  /** false = quantité non suivie par le marchand : toujours vendable, jamais « Rupture ». Absent = suivie. */
+  suivreStock?: boolean;
   suiviSerie: boolean;
   /** false = désactivé par le marchand : affichable, mais refusé à la vente. */
   actif: boolean;

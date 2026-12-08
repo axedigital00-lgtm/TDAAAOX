@@ -32,14 +32,14 @@ export const jsonLd = (o: unknown) => JSON.stringify(o).replace(/</g, "\\u003c")
 
 type ProduitSeo = {
   id: string; slug?: string | null; nom: string; description?: string | null; images: string[]; prix: number;
-  stock: number; type: string; sku?: string | null; categorie?: string | null; avis?: { note: number }[];
+  stock: number; suivreStock?: boolean; type: string; sku?: string | null; categorie?: string | null; avis?: { note: number }[];
 };
 
 /** Données structurées Product + Offer (+ note moyenne), et fil d'Ariane, pour une fiche produit. */
 export function donneesProduit(t: TenantAdresse & { nomBoutique: string; devise: string }, p: ProduitSeo) {
   const url = adresse(t, cheminProduit(p));
   const notes = (p.avis ?? []).map((a) => a.note).filter((n) => n >= 1 && n <= 5);
-  const enStock = p.type !== "physique" || p.stock > 0;
+  const enStock = p.type !== "physique" || p.suivreStock === false || p.stock > 0;
   const produit = {
     "@context": "https://schema.org", "@type": "Product", name: p.nom, url,
     image: p.images.slice(0, 6).map(imageAbsolue), description: texteSeo(p.description, 500) || p.nom,

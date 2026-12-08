@@ -1176,7 +1176,7 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
 
       case "recommandations_client": {
         const topProduits = await prisma.produit.findMany({
-          where: { tenantId, actif: true, stock: { gt: 0 } },
+          where: { tenantId, actif: true, OR: [{ stock: { gt: 0 } }, { suivreStock: false }] },
           orderBy: { ventes: "desc" },
           take: args.limite ?? 5,
           select: { nom: true, prix: true, categorie: true, ventes: true },

@@ -34,7 +34,9 @@ import { AXIA_POS_TOOLS, executerOutilPos } from "./pos-tools";
 import { AXIA_ACADEMIE_TOOLS, executerOutilAcademie } from "./academie-tools";
 import { AXIA_RELEASIT_TOOLS, executerOutilReleasit } from "./releasit-tools";
 import { PAGES_DASHBOARD, resultatOuverture } from "./pages";
-import { modifierProduit, supprimerProduit } from "@/lib/produits";
+import { creerProduit, modifierProduit, supprimerProduit } from "@/lib/produits";
+import { categoriesDeLaBoutique } from "@/lib/categories-produits";
+import { nettoyerFormulaire, resultatFormulaire } from "./formulaire";
 import { mouvementStock } from "@/lib/pos/stock";
 import { evaluerPublication } from "@/lib/boutique-completion";
 import { commandesCeMois } from "@/lib/abonnement";
@@ -52,7 +54,7 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
   {
     name: "generer_image",
     tier: "palier2",
-    description: "Génère une image produit ultra HD via Gemini (modèle image natif). TOUJOURS appeler avant ajouter_produit.",
+    description: "Génère une image produit ultra HD via Gemini (modèle image natif), quand le marchand n'a pas de photo du produit. S'il a envoyé ses photos, utilise-les telles quelles (ajouter_produit images).",
     parameters: {
       type: "object" as const,
       properties: {
@@ -94,22 +96,69 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
   },
   // ─── PRODUITS ─────────────────────────────────────────────────────────────
   {
+    name: "poser_questions_fiche",
+    tier: "palier1",
+    description: "Affiche au marchand un mini-formulaire (une seule salve) avec ce que tu ne peux pas deviner pour créer ses fiches produit : prix (TOUJOURS demandé, jamais pré-rempli), stock (facultatif), valeurs de variantes réellement disponibles (pré-cochées d'après tes propositions), regroupement des photos s'il est ambigu. 2 à 5 questions par produit. Sa réponse revient comme un message « Mes réponses : … ». N'appelle aucun autre outil dans la même réponse.",
+    parameters: {
+      type: "object" as const,
+      properties: {
+        titre: { type: "string", description: "Ex. « 2 fiches à finaliser »" },
+        questions: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string", description: "Identifiant court, ex. prix_sac" },
+              libelle: { type: "string", description: "Question courte, ex. « Prix de vente (FCFA) »" },
+              type: { type: "string", enum: ["texte", "nombre", "choix", "cases"], description: "cases = plusieurs valeurs cochables (tailles, couleurs) ; choix = une seule" },
+              options: { type: "array", items: { type: "string" }, description: "Valeurs proposées (choix, cases)" },
+              valeur: { description: "Pré-remplissage : texte, nombre, ou liste des valeurs pré-cochées (cases). Jamais pour le prix ni le stock." },
+              requis: { type: "boolean", description: "true pour le prix" },
+              groupe: { type: "string", description: "Nom du produit concerné (plusieurs fiches)" },
+            },
+            required: ["libelle", "type"],
+          },
+        },
+      },
+      required: ["questions"],
+    },
+  },
+  {
     name: "ajouter_produit",
     tier: "palier1",
-    description: "Ajoute un nouveau produit à la boutique (passe imageUrl si tu as généré une image avant). Demande toujours le type (physique, digital ou dropshipping) avant de créer le produit si le marchand ne l'a pas précisé : les infos à recueillir diffèrent selon le type (stock/poids pour physique, fichier à livrer pour digital, fournisseur pour dropshipping).",
+    description: "Crée une fiche produit complète, comme le formulaire « Nouveau produit » du dashboard (un appel par fiche). Le prix vient TOUJOURS du marchand. Stock facultatif : sans stock donné, le produit est créé sans suivi de stock (toujours en vente) ; si tu donnes un stock avec des variantes, donne-le pour chaque variante. Si le type (physique, digital, dropshipping) n'est pas évident, demande-le : les infos diffèrent (stock/poids pour physique, fichier à livrer pour digital, fournisseur pour dropshipping).",
     parameters: {
       type: "object" as const,
       properties: {
         nom: { type: "string" },
         description: { type: "string" },
-        prix: { type: "number" },
-        categorie: { type: "string" },
+        prix: { type: "number", description: "Prix de vente donné par le marchand" },
+        prixCompare: { type: "number", description: "Prix barré, au-dessus du prix (sinon ignoré)" },
+        cout: { type: "number", description: "Coût d'achat unitaire, s'il l'a donné" },
+        categorie: { type: "string", description: "Nom exact d'une catégorie de la boutique, ou nouvelle catégorie validée par le marchand (créée si besoin)" },
+        images: { type: "array", items: { type: "string" }, description: "URLs des photos de CE produit, la principale (vue de face, nette, fond propre) en premier" },
         imageUrl: { type: "string", description: "URL de l'image générée par generer_image" },
         tags: { type: "array", items: { type: "string" } },
+        metaTitle: { type: "string", description: "Titre SEO (60 caractères max)" },
+        metaDesc: { type: "string", description: "Description SEO (155 caractères max)" },
+        faq: { type: "array", items: { type: "object", properties: { question: { type: "string" }, reponse: { type: "string" } }, required: ["question", "reponse"] }, description: "3 à 5 questions utiles des clients" },
+        variantes: {
+          type: "array",
+          description: "Variantes adaptées au type de produit (Taille, Pointure, Couleur, Poids, Capacité…), seulement les valeurs disponibles",
+          items: {
+            type: "object",
+            properties: {
+              nom: { type: "string", description: "Option, ex. Taille" }, valeur: { type: "string", description: "Valeur, ex. XL" },
+              prix: { type: "number", description: "Prix propre à la variante, s'il diffère" }, image: { type: "string", description: "URL de la photo de cette valeur (ex. la couleur)" },
+              stock: { type: "number", description: "Quantité donnée par le marchand" }, sku: { type: "string" },
+            },
+            required: ["nom", "valeur"],
+          },
+        },
         type: { type: "string", enum: ["physique", "digital", "dropshipping"], description: "Type de produit — défaut physique" },
         // Produit physique
-        stock: { type: "number", description: "Quantité en stock (produit physique)" },
-        poids: { type: "number", description: "Poids en kg, utilisé pour calculer les frais de livraison (produit physique)" },
+        stock: { type: "number", description: "Quantité en stock donnée par le marchand (facultatif)" },
+        poids: { type: "number", description: "Poids en kg (frais de livraison), seulement s'il est évident ou donné" },
         // Produit digital
         fichierUrl: { type: "string", description: "URL du fichier téléchargeable livré après achat (produit digital)" },
         fichierNom: { type: "string", description: "Nom du fichier affiché au client (produit digital)" },
@@ -119,7 +168,7 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
         urlFournisseur: { type: "string", description: "URL de la fiche produit chez le fournisseur (dropshipping)" },
         nomFournisseur: { type: "string", description: "Nom du fournisseur (dropshipping)" },
       },
-      required: ["nom", "prix", "categorie"],
+      required: ["nom", "prix"],
     },
   },
   {
@@ -187,6 +236,7 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
         texteBoutonAchat: { type: "string", description: "Texte du bouton d'achat" },
         type: { type: "string", enum: ["physique", "digital", "dropshipping"] },
         stock: { type: "number", description: "Nouvelle quantité en stock (produit physique sans variantes)" },
+        suivreStock: { type: "boolean", description: "Suivre le stock (physique) : false = quantité non suivie, toujours en vente ; mets true quand le marchand donne une quantité à suivre" },
         poids: { type: "number", description: "Poids en kg" },
         sku: { type: "string" },
         codeBarres: { type: "string" },
@@ -1092,13 +1142,13 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
 // Champs du formulaire produit recopiés tels quels par modifier_produit (les autres sont traités à part).
 const CHAMPS_PRODUIT = [
   "nom", "description", "prix", "cout", "categorie", "tags", "actif", "featured", "visibleListage", "masquerVentes",
-  "texteBoutonAchat", "type", "poids", "sku", "codeBarres", "videos", "ogImage", "fichierUrl", "fichierNom",
+  "texteBoutonAchat", "type", "suivreStock", "poids", "sku", "codeBarres", "videos", "ogImage", "fichierUrl", "fichierNom",
   "instructionsTelechargement", "prixFournisseur", "urlFournisseur", "nomFournisseur", "affiliationActive", "faq",
 ];
 
 function ficheProduit(p: Prisma.ProduitGetPayload<{ include: { variantes: true } }>): string {
   return [
-    `Produit « ${p.nom} » (${p.type}) — ${p.actif ? "en vente" : "brouillon (invisible)"} | prix ${p.prix}${p.prixCompare ? ` (barré ${p.prixCompare})` : ""} | stock ${p.type === "physique" ? p.stock : "non suivi"} | catégorie : ${p.categorie || "aucune"}`,
+    `Produit « ${p.nom} » (${p.type}) — ${p.actif ? "en vente" : "brouillon (invisible)"} | prix ${p.prix}${p.prixCompare ? ` (barré ${p.prixCompare})` : ""} | stock ${p.type === "physique" && p.suivreStock ? p.stock : "non suivi"} | catégorie : ${p.categorie || "aucune"}`,
     `Description : ${p.description?.slice(0, 400) || "aucune"}`,
     `Tags : ${p.tags.join(", ") || "aucun"} | SEO : ${p.metaTitle || "—"} / ${p.metaDesc || "—"}`,
     `Images : ${p.images.length ? p.images.map((u, i) => `${i + 1}. ${u}`).join(" ; ") : "aucune"}`,
@@ -1118,6 +1168,18 @@ async function fixerStock(tenantId: string, produitId: string, varianteId: strin
   });
 }
 
+/** Nom de la catégorie de la boutique pour ce produit : l'existante qui correspond, sinon créée (Catalogue → Catégories). */
+async function categorieBoutique(tenantId: string, nom: string): Promise<string> {
+  const propre = nom.trim().slice(0, 60);
+  const slug = slugify(propre);
+  if (!slug) return propre;
+  const categories = await categoriesDeLaBoutique(tenantId);
+  const existante = categories.find((c) => c.slug === slug || c.nom.toLowerCase() === propre.toLowerCase());
+  if (existante) return existante.nom;
+  await prisma.categorieProduit.create({ data: { tenantId, nom: propre, slug, ordre: categories.length } }).catch(() => null);
+  return propre;
+}
+
 /** Œil général de Stella : tout ce qui demande l'attention du marchand, en une lecture. */
 async function etatGeneral(tenantId: string): Promise<string> {
   const ilYA = (jours: number) => new Date(Date.now() - jours * 86_400_000);
@@ -1133,7 +1195,7 @@ async function etatGeneral(tenantId: string): Promise<string> {
     prisma.commande.count({ where: { tenantId, statut: "expediee" } }),
     prisma.commande.count({ where: { tenantId, statut: "tentative_echouee" } }),
     prisma.commande.aggregate({ where: { tenantId, methodePaiement: { in: ["whatsapp_cod", "direct_cod"] }, statut: "livree", codRemis: false }, _sum: { montantTotal: true }, _count: true }),
-    prisma.produit.findMany({ where: { tenantId, actif: true, type: "physique", stock: { lte: 10 } }, select: { nom: true, stock: true, stockMin: true }, orderBy: { stock: "asc" }, take: 100 }),
+    prisma.produit.findMany({ where: { tenantId, actif: true, type: "physique", suivreStock: true, stock: { lte: 10 } }, select: { nom: true, stock: true, stockMin: true }, orderBy: { stock: "asc" }, take: 100 }),
     prisma.commande.count({ where: { tenantId, paiementStatut: PAIEMENT.ATTENTE, statut: { not: "annulee" }, methodePaiement: { not: { contains: "cod" } }, createdAt: { gte: ilYA(3) } } }),
     prisma.retourRMA.count({ where: { tenantId, statut: { in: ["ouvert", "en_cours"] } } }),
     prisma.messageRecu.count({ where: { tenantId, direction: "entrant", repondu: false, createdAt: { gte: ilYA(7) } } }),
@@ -1198,40 +1260,82 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         }
       }
 
-      case "ajouter_produit": {
-        const prodSlug = slugify(args.nom) || `produit-${Date.now()}`;
-        const images = args.imageUrl ? [args.imageUrl] : [];
-        const type = args.type === "digital" || args.type === "dropshipping" ? args.type : "physique";
+      case "poser_questions_fiche": {
+        const f = nettoyerFormulaire(args);
+        if (!f) return { succes: false, resultat: "Formulaire vide : donne au moins une question (libellé, type, et options pour choix/cases)." };
+        return { succes: true, resultat: resultatFormulaire(f) };
+      }
 
-        const data: any = {
-          tenantId, nom: args.nom, slug: prodSlug, description: args.description || "",
-          prix: args.prix, categorie: args.categorie, type,
-          images, tags: args.tags || [], actif: true,
+      case "ajouter_produit": {
+        // Même création que le formulaire « Nouveau produit » (creerProduit, lib/produits.ts), mêmes règles.
+        const type = args.type === "digital" || args.type === "dropshipping" ? args.type : "physique";
+        const num = (v: unknown) => (v === undefined || v === null || v === "" ? undefined : Number(v));
+        const url = (v: unknown) => (typeof v === "string" && /^https?:\/\//.test(v) ? v : undefined);
+        const variantes: any[] = Array.isArray(args.variantes) ? args.variantes.filter((v: any) => v?.valeur) : [];
+        // Stock strict : uniquement des quantités entières données par le marchand. Sans quantité, le
+        // produit physique est créé sans suivi de stock (case « Suivre le stock » décochée : toujours en vente).
+        const stocks = [args.stock, ...variantes.map((v) => v.stock)].filter((x) => x !== undefined && x !== null);
+        if (stocks.some((x) => !(Number.isInteger(x) && x >= 0))) return { succes: false, resultat: "Le stock doit être un nombre entier positif, donné par le marchand. Rien n'a été créé." };
+        const suivreStock = type === "physique" && stocks.length > 0;
+        const stockTotal = args.stock ?? variantes.reduce((t, v) => t + (v.stock ?? 0), 0);
+        // Photos : la principale d'abord ; celles des variantes rejoignent le carrousel.
+        const images = [...new Set([...(Array.isArray(args.images) ? args.images : []), args.imageUrl, ...variantes.map((v) => v.image)].map(url).filter(Boolean) as string[])];
+        const prix = Number(args.prix);
+        const prixCompare = num(args.prixCompare);
+        const base = slugify(args.nom) || `produit-${Date.now()}`;
+        let slug = base;
+        for (let n = 2; await prisma.produit.findUnique({ where: { tenantId_slug: { tenantId, slug } }, select: { id: true } }); n++) slug = `${base}-${n}`;
+
+        // Mise en vente seulement si la fiche est vendable telle quelle ; sinon brouillon + ce qui manque.
+        const fichier = type === "digital" ? url(args.fichierUrl) : undefined;
+        const manque = [
+          !(prix > 0) && "le prix",
+          !images.length && "une photo",
+          type === "digital" && !fichier && "le fichier à livrer",
+        ].filter(Boolean) as string[];
+
+        const body = {
+          actif: manque.length === 0,
+          nom: args.nom, slug, description: args.description || undefined, prix,
+          // Comme le formulaire : un prix barré qui n'est pas au-dessus du prix est ignoré.
+          prixCompare: prixCompare && prixCompare > prix ? prixCompare : undefined,
+          cout: num(args.cout), categorie: args.categorie ? await categorieBoutique(tenantId, String(args.categorie)) : undefined,
+          tags: Array.isArray(args.tags) ? args.tags.map(String) : [], images, type,
+          metaTitle: args.metaTitle ? String(args.metaTitle).slice(0, 60) : undefined,
+          metaDesc: args.metaDesc ? String(args.metaDesc).slice(0, 155) : undefined,
+          stock: type === "digital" ? 99999 : type === "physique" ? (suivreStock ? stockTotal : 0) : args.stock ?? 0,
+          ...(type === "physique" && { suivreStock }),
+          ...(type !== "digital" && { poids: num(args.poids) || undefined }),
+          ...(type === "digital" && { fichierUrl: url(args.fichierUrl), fichierNom: args.fichierNom || undefined, instructionsTelechargement: args.instructionsTelechargement || undefined }),
+          ...(type === "dropshipping" && { prixFournisseur: num(args.prixFournisseur) || undefined, urlFournisseur: url(args.urlFournisseur), nomFournisseur: args.nomFournisseur || undefined }),
+          variantes: variantes.map((v) => ({
+            nom: String(v.nom || "Variante"), valeur: String(v.valeur), sku: v.sku || undefined,
+            prix: num(v.prix) || undefined, stock: suivreStock ? v.stock ?? 0 : 0, image: url(v.image),
+          })),
         };
 
-        if (type === "digital") {
-          // Un produit digital n'a pas de stock physique à gérer.
-          data.stock = 0;
-          if (args.fichierUrl) data.fichierUrl = args.fichierUrl;
-          if (args.fichierNom) data.fichierNom = args.fichierNom;
-          if (args.instructionsTelechargement) data.instructionsTelechargement = args.instructionsTelechargement;
-        } else {
-          // Stock strict : celui fourni par le marchand, sinon 0 (invendable) — jamais inventé.
-          data.stock = Math.max(0, Math.floor(Number(args.stock) || 0));
-          if (args.poids != null) data.poids = args.poids;
-          if (type === "dropshipping") {
-            if (args.prixFournisseur != null) data.prixFournisseur = args.prixFournisseur;
-            if (args.urlFournisseur) data.urlFournisseur = args.urlFournisseur;
-            if (args.nomFournisseur) data.nomFournisseur = args.nomFournisseur;
-          }
+        let cree;
+        try {
+          cree = await creerProduit(tenantId, body);
+        } catch (e: any) {
+          if (e instanceof z.ZodError) return { succes: false, resultat: `Données refusées : ${e.issues.map((i) => `${i.path.join(".")} — ${i.message}`).join(" ; ")}. Rien n'a été créé.` };
+          if (e?.code === "P2002") return { succes: false, resultat: "Ce code-barres est déjà utilisé par un autre produit de la boutique. Rien n'a été créé." };
+          throw e;
         }
+        if (!cree) return { succes: false, resultat: "Un produit avec ce nom existe déjà — réessaie. Rien n'a été créé." };
+        // La FAQ ne fait pas partie de la création : elle passe par la même mise à jour que le formulaire.
+        const faq = (Array.isArray(args.faq) ? args.faq : []).filter((q: any) => q?.question && q?.reponse).map((q: any) => ({ question: String(q.question), reponse: String(q.reponse) }));
+        if (faq.length) await modifierProduit(tenantId, cree.id, { faq }).catch(() => null);
 
-        const cree = await prisma.produit.create({ data, select: { id: true } });
-
-        const details = [images.length ? "image IA" : null, type === "digital" && !args.fichierUrl ? "fichier à ajouter" : null,
-          type !== "digital" && data.stock === 0 ? "stock à 0 : invendable tant que le stock réel n'est pas renseigné" : null].filter(Boolean).join(", ");
+        const details = [
+          `${images.length} photo(s)`,
+          body.variantes.length && `${body.variantes.length} variante(s)`,
+          type === "physique" && (suivreStock ? `stock suivi : ${stockTotal}` : "stock non suivi (toujours en vente)"),
+          faq.length && "FAQ",
+        ].filter(Boolean).join(", ");
         // `donnees` : lu par les IA externes (lib/controle-ia) pour enchaîner une étape sur ce produit.
-        return { succes: true, resultat: `✅ Produit ${type} "${args.nom}" créé à ${args.prix}${details ? ` (${details})` : ""}`, donnees: { produitId: cree.id } };
+        const statut = manque.length ? `créée en BROUILLON (pas encore en vente : il manque ${manque.join(", ")} — demande-le au marchand puis complète avec modifier_produit et actif true)` : "créée et EN VENTE";
+        return { succes: true, resultat: `✅ Fiche ${type} « ${args.nom} » ${statut}, à ${prix} (${details}). Lien de la fiche : /dashboard/produits/${cree.id}`, donnees: { produitId: cree.id } };
       }
 
       case "lister_produits": {

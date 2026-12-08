@@ -57,7 +57,7 @@ export function ligneDepuisArticle(a: ArticleResolu, o: { varianteId?: string | 
     nom: a.nom, variante: v ? `${v.nom}: ${v.valeur}` : a.variante,
     prixUnitaire: v ? v.prix : a.prix,
     uniteVente: a.uniteVente, tauxTVA: a.tauxTVA, cout: v ? v.cout : a.cout, categorie: a.categorie, image: v?.image ?? a.image,
-    stock: v ? v.stockMagasin ?? v.stock : a.stockMagasin ?? a.stock,
+    stock: a.suivreStock === false ? null : v ? v.stockMagasin ?? v.stock : a.stockMagasin ?? a.stock,
     variantes: a.variantes, suiviSerie: a.suiviSerie,
   };
 }

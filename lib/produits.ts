@@ -1,9 +1,29 @@
-// Modification et suppression d'un produit : même logique pour le formulaire
-// du dashboard (app/api/produits/[id]) et pour Stella (modifier_produit, supprimer_produit).
+// Création, modification et suppression d'un produit : même logique pour le formulaire
+// du dashboard (app/api/produits, app/api/produits/[id]) et pour Stella (ajouter_produit, modifier_produit, supprimer_produit).
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
+import { schemaProduit } from "@/lib/validations";
 import { assurerProgrammeAffiliation } from "./affiliation";
+
+/**
+ * Crée un produit et ses variantes. Lève ZodError (données invalides) ou l'erreur Prisma P2002
+ * (code-barres déjà pris) ; renvoie null si le slug est déjà pris dans la boutique.
+ */
+export async function creerProduit(tenantId: string, body: unknown) {
+  const { variantes, ...data } = schemaProduit.parse(body);
+  if (await prisma.produit.findUnique({ where: { tenantId_slug: { tenantId, slug: data.slug } }, select: { id: true } })) return null;
+  const produit = await prisma.produit.create({ data: { ...data, tenantId } });
+  if (variantes?.length) {
+    await prisma.variante.createMany({
+      data: variantes.map((v) => ({
+        produitId: produit.id, nom: v.nom, valeur: v.valeur, sku: v.sku || null,
+        prix: v.prix || null, stock: v.stock ?? 0, image: v.image || null,
+      })),
+    });
+  }
+  return produit;
+}
 
 export const schemaProduitMaj = z.object({
   nom: z.string().min(2).optional(),
@@ -13,6 +33,7 @@ export const schemaProduitMaj = z.object({
   prixCompare: z.number().positive().optional().nullable(),
   cout: z.number().min(0).optional().nullable(),
   stock: z.number().int().min(0).optional(),
+  suivreStock: z.boolean().optional(),
   sku: z.string().optional().nullable(),
   codeBarres: z.string().optional().nullable(),
   images: z.array(z.string()).optional(),

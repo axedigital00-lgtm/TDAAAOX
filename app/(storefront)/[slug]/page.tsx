@@ -417,7 +417,7 @@ export default async function StorefrontPage({ params }: Props) {
                             -{t(remise)}%
                           </span>
                         )}
-                        {p.stock === 0 && (
+                        {p.type === "physique" && p.suivreStock && p.stock <= 0 && (
                           <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-gray-500/80 text-white">
                             {t("Épuisé")}
                           </span>

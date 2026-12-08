@@ -90,6 +90,8 @@ function FormulaireProduit() {
     prixCompare: "",
     cout: "",
     stock: "0",
+    // Case « Suivre le stock » (physique) : décochée par défaut, la quantité est facultative et le produit toujours en vente.
+    suivreStock: false,
     sku: "",
     codeBarres: "",
     categorie: "",
@@ -126,6 +128,9 @@ function FormulaireProduit() {
   useEffect(() => {
     if (!nomsOptions.includes(varianteForm.nom)) setVarianteForm(v => ({ ...v, nom: nomsOptions[0] }));
   }, [nomsOptions.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Physique sans suivi du stock : ni quantité du produit, ni quantité par variante.
+  const stockMasque = form.type === "physique" && !form.suivreStock;
 
   function set(field: string, value: any) {
     setForm(f => {
@@ -252,7 +257,7 @@ function FormulaireProduit() {
         description: form.description || undefined,
         prix: parseFloat(form.prix),
         prixCompare: form.prixCompare ? parseFloat(form.prixCompare) : undefined,
-        stock: form.type === "digital" ? 99999 : parseInt(form.stock) || 0,
+        stock: form.type === "digital" ? 99999 : form.type === "physique" && !form.suivreStock ? 0 : parseInt(form.stock) || 0,
         sku: form.sku || undefined,
         codeBarres: form.codeBarres || undefined,
         categorie: form.categorie || undefined,
@@ -269,6 +274,7 @@ function FormulaireProduit() {
       if (form.type === "physique") {
         payload.poids = form.poids ? parseFloat(form.poids) : undefined;
         payload.cout = form.cout ? parseFloat(form.cout) : undefined;
+        payload.suivreStock = form.suivreStock;
       }
       if (form.type === "digital") {
         payload.fichierUrl = form.fichierUrl;
@@ -285,7 +291,7 @@ function FormulaireProduit() {
         payload.variantes = variantes.map(v => ({
           nom: v.nom, valeur: v.valeur, sku: v.sku || undefined,
           prix: v.prix ? parseFloat(v.prix) : undefined,
-          stock: parseInt(v.stock) || 0,
+          stock: stockMasque ? 0 : parseInt(v.stock) || 0,
           image: v.image || undefined,
         }));
       }
@@ -437,10 +443,21 @@ function FormulaireProduit() {
               </div>
               {form.type !== "digital" && (
                 <>
-                  <div>
-                    <label className="ax-label block mb-1.5">{tr("Stock initial")}</label>
-                    <input type="number" value={form.stock} onChange={e => set("stock", e.target.value)} min="0" className={inputClass} />
-                  </div>
+                  {form.type === "physique" && (
+                    <label className="sm:col-span-2 flex items-start gap-2.5 cursor-pointer">
+                      <input type="checkbox" checked={form.suivreStock} onChange={e => set("suivreStock", e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#F5A623]" />
+                      <span>
+                        <span className="block text-[13px] font-medium text-[#111111]">{tr("Suivre le stock")}</span>
+                        <span className="block text-[11px] text-gray-400">{form.suivreStock ? tr("Le produit passe en rupture quand la quantité atteint 0.") : tr("Quantité non suivie : le produit reste toujours en vente.")}</span>
+                      </span>
+                    </label>
+                  )}
+                  {!stockMasque && (
+                    <div>
+                      <label className="ax-label block mb-1.5">{tr("Stock initial")}</label>
+                      <input type="number" value={form.stock} onChange={e => set("stock", e.target.value)} min="0" className={inputClass} />
+                    </div>
+                  )}
                   <div>
                     <label className="ax-label block mb-1.5">{tr("SKU / Référence")}</label>
                     <input value={form.sku} onChange={e => set("sku", e.target.value)} placeholder={tr("SKU-001")} className={inputClass} />
@@ -748,13 +765,15 @@ function FormulaireProduit() {
                     value={varianteForm.prix}
                     onChange={e => setVarianteForm(v => ({ ...v, prix: e.target.value }))}
                   />
-                  <input
-                    className="w-full min-w-0 border border-[#E8E8E8] rounded-xl px-3 py-2 text-[12px] outline-none bg-white"
-                    placeholder={tr("Stock")}
-                    type="number"
-                    value={varianteForm.stock}
-                    onChange={e => setVarianteForm(v => ({ ...v, stock: e.target.value }))}
-                  />
+                  {!stockMasque && (
+                    <input
+                      className="w-full min-w-0 border border-[#E8E8E8] rounded-xl px-3 py-2 text-[12px] outline-none bg-white"
+                      placeholder={tr("Stock")}
+                      type="number"
+                      value={varianteForm.stock}
+                      onChange={e => setVarianteForm(v => ({ ...v, stock: e.target.value }))}
+                    />
+                  )}
                 </div>
                 <button
                   onClick={() => {
@@ -777,7 +796,7 @@ function FormulaireProduit() {
                       <span className="text-[12px] font-semibold text-[#111] flex-1 min-w-0 break-words">{tr(v.valeur)}</span>
                       {v.sku && <span className="text-[10px] text-[#AAA] font-mono">{tr(v.sku)}</span>}
                       <span className="text-[12px] text-[#F5A623] font-bold">{v.prix || form.prix} XAF</span>
-                      <span className="text-[11px] text-[#888]">{tr("S:")}{v.stock}</span>
+                      {!stockMasque && <span className="text-[11px] text-[#888]">{tr("S:")}{v.stock}</span>}
                       <button onClick={() => setVariantes(vs => vs.filter((_, i) => i !== idx))} className="text-red-400 hover:text-red-600 ml-1">
                         <X size={12} />
                       </button>

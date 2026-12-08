@@ -10,7 +10,7 @@ import { useT } from "@/components/I18nProvider";
 
 interface Produit {
   id: string; nom: string; images: string[]; categorie: string | null;
-  stock: number; ventes: number; prixAffiche: number; prixCompareAffiche: number | null;
+  stock: number; suivreStock: boolean; type: string; ventes: number; prixAffiche: number; prixCompareAffiche: number | null;
 }
 
 export function WishlistGrid({
@@ -72,7 +72,7 @@ export function WishlistGrid({
                     {remise > 0 && (
                       <span className="absolute top-2.5 left-2.5 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-red-500 text-white">-{t(remise)}%</span>
                     )}
-                    {p.stock === 0 && (
+                    {p.type === "physique" && p.suivreStock && p.stock <= 0 && (
                       <span className="absolute bottom-2.5 left-2.5 text-[10px] font-bold px-2 py-0.5 rounded-lg bg-black/60 text-white">{t("Épuisé")}</span>
                     )}
                   </div>

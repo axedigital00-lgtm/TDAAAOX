@@ -148,6 +148,7 @@ export default async function ProduitPage({ params }: Props) {
     prixCompareAffiche,
     remise,
     stock: produit.stock,
+    suivreStock: produit.suivreStock,
     type: produit.type,
     fichierNom: produit.fichierNom,
     categorie: produit.categorie,

@@ -19,6 +19,7 @@ interface Produit {
   nom: string;
   prix: number;
   stock: number;
+  suivreStock?: boolean; // false = stock non suivi : toujours vendable
   sku: string | null;
   images: string[];
   categorie: string | null;
@@ -232,7 +233,7 @@ export function POSPanel() {
               <button
                 key={p.id}
                 onClick={() => handleProduitClick(p)}
-                disabled={p.stock <= 0 && p.variantes.length === 0}
+                disabled={p.suivreStock !== false && p.stock <= 0 && p.variantes.length === 0}
                 className="bg-white border border-[#F0F0F0] rounded-[12px] p-3 text-left hover:border-[#8a8a8a]/40 hover:shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {p.images[0] ? (
@@ -352,7 +353,7 @@ export function POSPanel() {
               {varianteModal.variantes.map(v => (
                 <button
                   key={v.id}
-                  disabled={v.stock <= 0}
+                  disabled={varianteModal.suivreStock !== false && v.stock <= 0}
                   onClick={() => ajouterAuCart(varianteModal, v.id, `${v.nom}: ${v.valeur}`)}
                   className="w-full flex items-center justify-between p-3 rounded-xl border border-[#E8E8E8] hover:border-[#8a8a8a]/50 hover:bg-[#FFF8EC] transition-all disabled:opacity-40"
                 >

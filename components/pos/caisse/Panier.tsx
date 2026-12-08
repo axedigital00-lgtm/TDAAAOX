@@ -175,7 +175,7 @@ function Total({ libelle, valeur }: { libelle: string; valeur: string }) {
   return <div className="flex justify-between gap-3"><dt className="min-w-0 truncate">{libelle}</dt><dd className="flex-shrink-0 font-semibold tabular-nums text-[#111111]">{valeur}</dd></div>;
 }
 
-type Suggestion = { produitId: string; nom: string; prix: number; uniteVente?: "piece" | "kg"; stock: number; occurrences?: number; surCommandes?: number };
+type Suggestion = { produitId: string; nom: string; prix: number; uniteVente?: "piece" | "kg"; stock: number; suivreStock?: boolean; occurrences?: number; surCommandes?: number };
 
 /**
  * Suggestions « souvent achetés ensemble » (/api/pos/suggestions) : une
@@ -227,7 +227,7 @@ function Suggestions({ caisseId, onAjouter }: { caisseId: string | null; onAjout
           <div key={x.produitId} className="flex items-center gap-2">
             <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-[#111111]">
               <span className="font-semibold">{x.nom}</span>
-              <span className="block text-[11px] text-[#666666]">{fmt(x.prix)}{x.uniteVente === "kg" ? " /kg" : ""} · {stock > 0 ? t("En stock") : t("Rupture")}</span>
+              <span className="block text-[11px] text-[#666666]">{fmt(x.prix)}{x.uniteVente === "kg" ? " /kg" : ""} · {stock > 0 || x.suivreStock === false ? t("En stock") : t("Rupture")}</span>
             </p>
             <Bouton variante="discret" taille="compact" onClick={() => ajouter(x)} charge={ajout === x.produitId}>{t("Ajouter")}</Bouton>
             <BoutonIcone label={t("Ignorer la suggestion {0}", x.nom)} onClick={() => setIgnores((v) => [...v, x.produitId])} className="border-transparent bg-transparent"><X size={15} aria-hidden /></BoutonIcone>

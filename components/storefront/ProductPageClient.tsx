@@ -54,6 +54,8 @@ export interface ProductPageClientProps {
     id: string; nom: string; description: string | null; descriptionIA: string | null;
     images: string[]; videos?: string[]; prixAffiche: number; prixCompareAffiche: number | null;
     remise: number; stock: number; type: string;
+    /** false = quantité non suivie (case « Suivre le stock » décochée) : toujours en vente. Absent = suivi. */
+    suivreStock?: boolean;
     fichierNom: string | null; categorie: string | null; marque: string | null;
     variantes: Variante[]; avis: Avis[];
     collections: { nom: string; slug: string }[]; noteMoyenne: number;
@@ -1130,8 +1132,9 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   const showBadges      = isOn("info") && infoCfg.badges !== false;
   // Produits digitaux : pas de stock, de quantité ni de livraison physique.
   const estDigital      = TYPES_DIGITAUX.has(produit.type);
-  // Stock suivi seulement pour le physique (dropshipping : stock chez le fournisseur ; packs : pas de stock).
-  const stockSuivi      = produit.type === "physique";
+  // Stock suivi seulement pour le physique (dropshipping : stock chez le fournisseur ; packs : pas de stock)
+  // et si le marchand l'a demandé (case « Suivre le stock »).
+  const stockSuivi      = produit.type === "physique" && produit.suivreStock !== false;
   const showStock       = isOn("info") && infoCfg.stock !== false && stockSuivi;
   const showAiDesc      = descCfg.ai !== false;
   const similarTitre    = simCfg.titre || "Vous aimerez aussi";

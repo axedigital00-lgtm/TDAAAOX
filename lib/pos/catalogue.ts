@@ -16,7 +16,7 @@ import { stocksDuLieu } from "./stock";
 import { cleArticle, normaliserSerie, type ArticleResolu } from "./types";
 
 const SELECTION = {
-  id: true, nom: true, prix: true, cout: true, stock: true, sku: true, codeBarres: true, images: true, categorie: true,
+  id: true, nom: true, prix: true, cout: true, stock: true, suivreStock: true, sku: true, codeBarres: true, images: true, categorie: true,
   marque: true, uniteVente: true, tauxTVA: true, suiviSerie: true, actif: true, type: true,
   variantes: { where: { actif: true }, select: { id: true, nom: true, valeur: true, prix: true, cout: true, stock: true, sku: true, codeBarres: true, image: true } },
 } satisfies Prisma.ProduitSelect;
@@ -34,7 +34,7 @@ function versArticle(p: ProduitCatalogue, varianteId: string | null, stocks: Map
     // Avec des variantes, le stock vendable est le leur (lib/stock.ts) : le total affiché est leur somme.
     stock: v ? v.stock : p.variantes.length ? p.variantes.reduce((s, x) => s + x.stock, 0) : p.stock,
     stockMagasin: v ? ici(v.id) : p.variantes.length ? (stocks ? p.variantes.reduce((s, x) => s + (ici(x.id) ?? 0), 0) : null) : ici(null),
-    suiviSerie: p.suiviSerie, actif: p.actif,
+    suivreStock: p.suivreStock, suiviSerie: p.suiviSerie, actif: p.actif,
     variantes: p.variantes.map((x) => ({
       id: x.id, nom: x.nom, valeur: x.valeur, prix: x.prix ?? p.prix, cout: x.cout ?? p.cout,
       stock: x.stock, stockMagasin: ici(x.id), sku: x.sku, codeBarres: x.codeBarres, image: x.image,

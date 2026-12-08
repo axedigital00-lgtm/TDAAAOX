@@ -30,7 +30,7 @@ const VUES = [
 const FILTRES_VUE: Record<string, Prisma.ProduitWhereInput> = {
   actifs: { actif: true },
   brouillon: { actif: false },
-  stock_bas: { type: { not: "digital" }, stock: { lte: SEUIL_STOCK_BAS } },
+  stock_bas: { type: { not: "digital" }, suivreStock: true, stock: { lte: SEUIL_STOCK_BAS } },
 };
 // Anciens liens (?filtre=actif…) : toujours acceptés.
 const FILTRES_HISTORIQUES: Record<string, string> = { actif: "actifs", inactif: "brouillon", faible: "stock_bas", epuise: "stock_bas" };
@@ -68,14 +68,14 @@ export default async function ProduitsPage({ searchParams }: { searchParams: Pro
   const [produits, total, lignes, stocks] = await Promise.all([
     prisma.produit.findMany({
       where, orderBy: TRIS[sort], skip: (page - 1) * PAR_PAGE, take: PAR_PAGE,
-      select: { id: true, nom: true, images: true, actif: true, stock: true, categorie: true, type: true, nomFournisseur: true, marque: true },
+      select: { id: true, nom: true, images: true, actif: true, stock: true, suivreStock: true, categorie: true, type: true, nomFournisseur: true, marque: true },
     }),
     prisma.produit.count({ where }),
     prisma.ligneCommande.findMany({
       where: { commande: { tenantId, createdAt: { gte: depuis }, statut: { not: "annulee" } } },
       select: { produitId: true, quantite: true, prix: true },
     }),
-    prisma.produit.findMany({ where: { tenantId, actif: true, type: { not: "digital" } }, select: { id: true, nom: true, stock: true } }),
+    prisma.produit.findMany({ where: { tenantId, actif: true, type: { not: "digital" }, suivreStock: true }, select: { id: true, nom: true, stock: true } }),
   ]);
 
   // Taux de vente : unités vendues / (unités vendues + unités en stock).
@@ -128,7 +128,7 @@ export default async function ProduitsPage({ searchParams }: { searchParams: Pro
       image: <span className="axd-thumb">{p.images[0] ? <img src={p.images[0]} alt="" loading="lazy" /> : <Icon name="image" />}</span>,
       produit: <span className="axd-ix-clamp">{p.nom}</span>,
       statut: <MappedBadge {...productBadge(p.actif ? "active" : "draft")} />,
-      stock: p.type === "digital" ? <span className="axd-subdued"><Traduit>Stock non suivi</Traduit></span>
+      stock: p.type === "digital" || !p.suivreStock ? <span className="axd-subdued"><Traduit>Stock non suivi</Traduit></span>
         : <span className={p.stock <= SEUIL_STOCK_BAS ? "axd-critical-text" : undefined}>{nombre(p.stock)} en stock</span>,
       categorie: p.categorie ?? "",
       type: TYPES[p.type] ?? p.type,

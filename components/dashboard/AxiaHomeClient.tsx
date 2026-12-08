@@ -3,7 +3,7 @@ import { AxiaMark } from "@/components/dashboard/design-system/icons/Icon";
 import { AvatarCompte } from "@/components/dashboard/AvatarCompte";
 import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { Send, Mic, LayoutDashboard, History, Sparkles, PanelLeft, Plus, Volume2, VolumeX, Phone, Paperclip, X, Copy, Check, RotateCcw, Square, MessageSquare, Bell } from "lucide-react";
+import { Send, Mic, LayoutDashboard, History, Sparkles, PanelLeft, Plus, Volume2, VolumeX, Phone, Paperclip, X, Copy, Check, RotateCcw, Square, MessageSquare, Bell, Loader2 } from "lucide-react";
 import { renderMarkdown, parseContent } from "@/lib/axia-format";
 import { useAxiaConversations } from "@/hooks/useAxiaConversations";
 import { AxiaConversationSidebar } from "@/components/dashboard/AxiaConversationSidebar";
@@ -12,6 +12,11 @@ import { ModuleTutorial, BoutonRevoirTutoriel } from "@/components/dashboard/Mod
 import { useT } from "@/components/I18nProvider";
 import { useRouter } from "next/navigation";
 import { pageAOuvrir, ouvrirPage, sansMarque } from "@/lib/axia/pages";
+import { formulaireDansActions, estFormulaire } from "@/lib/axia/formulaire";
+import { FormulaireStella } from "@/components/dashboard/FormulaireStella";
+import { envoyerImagesCarrees } from "@/lib/images-carrees";
+import { ACCEPT_STELLA, joindreFichiers } from "@/lib/televerser";
+import { toast } from "sonner";
 
 const AXIA_TUTORIAL_STEPS = [
   { Icon: MessageSquare, titre: "Discute avec Stella", description: "Pose n'importe quelle question sur ta boutique — ventes, stock, clients — ou demande-lui d'agir directement : créer un produit, lancer une promo, relancer un client." },
@@ -24,8 +29,8 @@ interface Msg {
   role: "user" | "assistant";
   content: string;
   streaming?: boolean;
-  imageUrl?: string;
-  images?: string[];
+  imageUrl?: string; // anciennes conversations (une image en base64)
+  images?: string[]; // marchand : photos jointes (URLs du stockage, numérotées pour Stella) ; Stella : images générées
   videos?: string[];
   audios?: string[];
   actions?: string[];
@@ -84,7 +89,9 @@ export function AxiaHomeClient() {
   const [voiceMode, setVoiceMode] = useState(false);
   const [voicePhase, setVoicePhase] = useState<VoicePhase>("idle");
   const [ttsOn, setTtsOn] = useState(true);
-  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  // Photos jointes au prochain message, déjà envoyées au stockage (URLs) ; envoiPhotos = envoi en cours.
+  const [pendingPhotos, setPendingPhotos] = useState<string[]>([]);
+  const [envoiPhotos, setEnvoiPhotos] = useState(false);
   const [interimText, setInterimText] = useState("");
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [thinkingMsgIdx, setThinkingMsgIdx] = useState(0);
@@ -227,7 +234,7 @@ export function AxiaHomeClient() {
   }, [speak]);
 
   // ── Envoi vers l'API (SSE) ─────────────────────────────────────────────────
-  const callAI = useCallback(async (_text: string, historyBefore: Msg[], imgUrl?: string | null) => {
+  const callAI = useCallback(async (_text: string, historyBefore: Msg[]) => {
     if (loadingRef.current) return;
     setLoading(true);
     setInterimText("");
@@ -242,8 +249,9 @@ export function AxiaHomeClient() {
         signal: abortRef.current.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: historyBefore.map(m => ({ role: m.role, content: m.content })),
-          imageUrl: imgUrl ?? undefined,
+          // Photos du marchand : leurs URLs suivent chaque message (Stella les reprend pour créer les fiches) ;
+          // seules celles du dernier message lui sont montrées (vision).
+          messages: historyBefore.map(m => ({ role: m.role, content: m.content, ...(m.role === "user" && !!m.images?.length && { images: m.images }) })),
           fast: false,
           stream: true,
         }),
@@ -327,19 +335,19 @@ export function AxiaHomeClient() {
   }, [speakThenListen]);
 
   // ── Envoi utilisateur ─────────────────────────────────────────────────────
-  const sendMessage = useCallback(async (text: string, imgUrl?: string | null) => {
+  const sendMessage = useCallback(async (text: string, photos?: string[]) => {
     const t = text.trim();
     if (!t || loadingRef.current) return;
     if (!activeIdRef.current) {
       const id = await creerConversation();
       activeIdRef.current = id;
     }
-    const userMsg: Msg = { role: "user", content: t, imageUrl: imgUrl ?? undefined };
+    const userMsg: Msg = { role: "user", content: t, ...(!!photos?.length && { images: photos }) };
     const nextMessages = [...messagesRef.current, userMsg];
     messagesRef.current = nextMessages;
     setMessages(nextMessages);
     if (voiceModeRef.current) { setVoicePhase("thinking"); speakThinkingFiller(); }
-    callAI(t, nextMessages, imgUrl);
+    callAI(t, nextMessages);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callAI, speakThinkingFiller, creerConversation]);
 
@@ -439,13 +447,19 @@ export function AxiaHomeClient() {
   };
 
   // ── Pièce jointe ──────────────────────────────────────────────────────────
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => setPendingImage(ev.target?.result as string);
-    reader.readAsDataURL(file);
+  // Plusieurs photos à la fois, envoyées tout de suite au stockage (navigateur → stockage, comme le
+  // formulaire produit) : Stella les voit et peut les mettre telles quelles sur les fiches.
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fichiers = Array.from(e.target.files ?? []).slice(0, 10);
     e.target.value = "";
+    if (!fichiers.length) return;
+    setEnvoiPhotos(true);
+    const images = fichiers.filter(f => f.type.startsWith("image/")), autres = fichiers.filter(f => !f.type.startsWith("image/"));
+    const [{ urls, erreur }, joints] = await Promise.all([envoyerImagesCarrees(images), joindreFichiers(autres)]);
+    setEnvoiPhotos(false);
+    setPendingPhotos(p => [...p, ...urls].slice(0, 10));
+    if (joints.lignes) setInput(i => (i.trim() ? `${i.trim()}\n` : "") + joints.lignes);
+    if (erreur || joints.erreur) toast.error(tr("Fichier non envoyé : {0}", (erreur || joints.erreur)!));
   };
 
   const autoGrowInput = (el: HTMLTextAreaElement) => {
@@ -455,12 +469,12 @@ export function AxiaHomeClient() {
 
   const handleSendChat = () => {
     const t = input.trim();
-    if ((!t && !pendingImage) || loading) return;
+    if ((!t && !pendingPhotos.length) || loading || envoiPhotos) return;
     setInput("");
     if (inputRef.current) inputRef.current.style.height = "auto";
-    const img = pendingImage;
-    setPendingImage(null);
-    if (t) sendMessage(t, img);
+    const photos = pendingPhotos;
+    setPendingPhotos([]);
+    sendMessage(t || "Voici mes photos.", photos);
   };
 
   // ── Conversations ─────────────────────────────────────────────────────────
@@ -673,7 +687,7 @@ export function AxiaHomeClient() {
             <p className="axd-muted" style={{ textAlign: "center", margin: "0 0 28px" }}>{tr("Que veux-tu faire pour ta boutique aujourd'hui ?")}</p>
 
             <ChatInput
-              input={input} setInput={setInput} loading={loading} pendingImage={pendingImage} setPendingImage={setPendingImage}
+              input={input} setInput={setInput} loading={loading} photos={pendingPhotos} setPhotos={setPendingPhotos} envoiPhotos={envoiPhotos}
               inputRef={inputRef} fileRef={fileRef} onFile={handleFileChange} onSend={handleSendChat} onStop={stopGeneration}
               autoGrow={autoGrowInput} centered
             />
@@ -740,15 +754,29 @@ export function AxiaHomeClient() {
                           )}
                         </div>
                       )}
-                      {allImages.length > 0 && (
+                      {allImages.length > 0 && (m.role === "user" ? (
+                        // Numérotées comme Stella les voit (« photos 1, 2, 3 = le même sac »).
+                        <div className="flex flex-wrap gap-2 justify-end">
+                          {allImages.map((src, j) => (
+                            <div key={j} className="relative">
+                              <img src={src} alt="" className="w-20 h-20 object-cover rounded-xl" loading="lazy" />
+                              <span className="absolute top-1 left-1 text-[10px] font-bold text-white bg-black/60 rounded-md px-1.5">{j + 1}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
                         <div className="flex flex-wrap gap-2">
                           {allImages.map((src, j) => <img key={j} src={src} alt="" className="rounded-xl max-w-[200px]" loading="lazy" />)}
                         </div>
-                      )}
+                      ))}
                       {allVideos.map((src, j) => <video key={j} src={src} controls className="rounded-xl max-w-full max-h-56" />)}
-                      {m.actions && m.actions.length > 0 && (
+                      {m.role === "assistant" && isLast && !loading && (() => {
+                        const formulaire = formulaireDansActions(m.actions);
+                        return formulaire && <FormulaireStella formulaire={formulaire} onEnvoyer={(t) => sendMessage(t)} />;
+                      })()}
+                      {m.actions && m.actions.some(a => !estFormulaire(a)) && (
                         <div className="flex flex-wrap gap-1.5">
-                          {m.actions.map((a, j) => (
+                          {m.actions.filter(a => !estFormulaire(a)).map((a, j) => (
                             <span key={j} className="axd-badge axd-badge--success">
                               {tr(sansMarque(a))}
                             </span>
@@ -776,7 +804,7 @@ export function AxiaHomeClient() {
               <div ref={bottomRef} />
             </div>
             <ChatInput
-              input={input} setInput={setInput} loading={loading} pendingImage={pendingImage} setPendingImage={setPendingImage}
+              input={input} setInput={setInput} loading={loading} photos={pendingPhotos} setPhotos={setPendingPhotos} envoiPhotos={envoiPhotos}
               inputRef={inputRef} fileRef={fileRef} onFile={handleFileChange} onSend={handleSendChat} onStop={stopGeneration}
               autoGrow={autoGrowInput}
             />
@@ -802,10 +830,10 @@ export function AxiaHomeClient() {
 
 // ── Barre de saisie — texte, pièce jointe, envoi/stop ─────────────────────
 function ChatInput({
-  input, setInput, loading, pendingImage, setPendingImage, inputRef, fileRef, onFile, onSend, onStop, autoGrow, centered,
+  input, setInput, loading, photos, setPhotos, envoiPhotos, inputRef, fileRef, onFile, onSend, onStop, autoGrow, centered,
 }: {
   input: string; setInput: (v: string) => void; loading: boolean;
-  pendingImage: string | null; setPendingImage: (v: string | null) => void;
+  photos: string[]; setPhotos: (v: string[]) => void; envoiPhotos: boolean;
   inputRef: React.RefObject<HTMLTextAreaElement | null>; fileRef: React.RefObject<HTMLInputElement | null>;
   onFile: (e: React.ChangeEvent<HTMLInputElement>) => void; onSend: () => void; onStop: () => void;
   autoGrow: (el: HTMLTextAreaElement) => void; centered?: boolean;
@@ -813,21 +841,27 @@ function ChatInput({
   const tr = useT();
   return (
     <div className={centered ? "w-full max-w-2xl mx-auto" : "flex-shrink-0 px-4 sm:px-6 pb-4 sm:pb-6 pt-2 max-w-3xl w-full mx-auto"}>
-      {pendingImage && (
-        <div className="mb-2 relative inline-block">
-          <img src={pendingImage} alt="" className="h-16" style={{ borderRadius: "var(--radius-lg)", boxShadow: "0 0 0 1px var(--color-border)" }} />
-          <button onClick={() => setPendingImage(null)}
-            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-black/70 flex items-center justify-center">
-            <X size={10} className="text-white" />
-          </button>
+      {(photos.length > 0 || envoiPhotos) && (
+        <div className="mb-2 flex flex-wrap gap-2 items-center">
+          {photos.map((src, i) => (
+            <div key={src} className="relative">
+              <img src={src} alt="" className="h-16 w-16 object-cover" style={{ borderRadius: "var(--radius-lg)", boxShadow: "0 0 0 1px var(--color-border)" }} />
+              <span className="absolute bottom-1 left-1 text-[10px] font-bold text-white bg-black/60 rounded-md px-1.5">{i + 1}</span>
+              <button onClick={() => setPhotos(photos.filter(p => p !== src))} aria-label={tr("Retirer la photo")}
+                className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-black/70 flex items-center justify-center">
+                <X size={11} className="text-white" />
+              </button>
+            </div>
+          ))}
+          {envoiPhotos && <Loader2 size={18} className="animate-spin" style={{ color: "var(--color-text-subdued)" }} aria-label={tr("Envoi des photos…")} />}
         </div>
       )}
       <div className="flex items-end gap-2" style={{ background: "var(--color-surface)", borderRadius: "var(--radius-3xl)", boxShadow: "var(--shadow-ask)", padding: "12px 12px 10px" }}>
         <button onClick={() => fileRef.current?.click()}
-          className="axd-icon-btn" title={tr("Joindre une image")} aria-label={tr("Joindre une image")}>
+          className="axd-icon-btn" title={tr("Joindre des photos")} aria-label={tr("Joindre des photos")}>
           <Paperclip size={16} />
         </button>
-        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
+        <input ref={fileRef} type="file" accept={ACCEPT_STELLA} multiple className="hidden" onChange={onFile} />
         <textarea
           ref={inputRef}
           value={input}
@@ -845,7 +879,7 @@ function ChatInput({
             <Square size={11} className="text-white" fill="white" />
           </button>
         ) : (
-          <button onClick={onSend} disabled={!input.trim() && !pendingImage}
+          <button onClick={onSend} disabled={envoiPhotos || (!input.trim() && !photos.length)}
             className="axd-btn axd-btn--primary axd-btn--sm" style={{ width: 30, padding: 0 }} aria-label={tr("Envoyer")}>
             <Send size={13} />
           </button>

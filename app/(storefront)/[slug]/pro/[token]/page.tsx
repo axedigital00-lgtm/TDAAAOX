@@ -19,7 +19,7 @@ export default async function PortailProPage({ params }: { params: Promise<{ slu
   const catalogue = await catalogueVendable(e.tenantId);
   // Paliers calculés ici : le navigateur n'a jamais à connaître le prix de base ni le stock exact.
   const articles = catalogue.map((a) => ({
-    produitId: a.produitId, nom: a.nom, variante: a.variante, sku: a.sku, imageUrl: a.imageUrl, disponible: a.stock > 0,
+    produitId: a.produitId, nom: a.nom, variante: a.variante, sku: a.sku, imageUrl: a.imageUrl, disponible: !a.suivreStock || a.stock > 0,
     prix: prixEntreprise(prixPourQuantite(a.prixBase, a.gros, 1), e.remisePct),
     paliers: grilleAffichage(a.prixBase, a.gros).map((p) => ({ min: p.min, prix: prixEntreprise(p.prix, e.remisePct) })),
     min: a.gros?.min ?? 1, max: a.gros?.max ?? null, multiple: a.gros?.multiple ?? 1,
