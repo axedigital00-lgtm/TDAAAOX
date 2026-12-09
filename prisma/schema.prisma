@@ -4940,7 +4940,7 @@ model ContratTransporteur {
 
 model PaiementPawapay {
   id                 String    @id // depositId UUID envoyé à pawaPay
-  type               String    @default("abonnement") // abonnement | commande | coins
+  type               String    @default("abonnement") // abonnement | commande | coins | domaine
   tenantId           String
   userId             String? // compte qui paie (abonnement, coins) ; aucun pour un client de la vitrine
   plan               String? // abonnement : palier ; coins : pack
@@ -5325,4 +5325,23 @@ model EtatService {
   periode     String? // jour ou mois du palier
   rappelJours Int? // dernier rappel envoyé, en heures avant (168, 72, 1, 0)
   updatedAt   DateTime  @updatedAt
+}
+
+/// Nom de domaine acheté par un marchand (lib/registraire.ts, lib/domaines-achat.ts).
+/// statut : paiement | enregistrement | actif | echec (payé mais refusé par le registraire : remboursement manuel) | abandonne
+model DomaineAchete {
+  id         String    @id @default(cuid())
+  tenantId   String
+  domaine    String
+  statut     String    @default("paiement")
+  prixUsd    Float
+  prixXaf    Int
+  paiementId String?   @unique
+  expireLe   DateTime?
+  erreur     String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([tenantId])
+  @@index([domaine])
 }

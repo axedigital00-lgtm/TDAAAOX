@@ -9,6 +9,7 @@ import { Badge } from "@/components/dashboard/design-system/components/Badge";
 import { Button } from "@/components/dashboard/design-system/components/Button";
 import { useT } from "@/components/I18nProvider";
 import { urlBoutique } from "@/lib/utils";
+import { AchatDomaine } from "./AchatDomaine";
 
 type Enregistrement = { type: string; nom: string; valeur: string; raison: string };
 type Etat = { actif: boolean; verifie: boolean; dnsOk: boolean; enregistrements: Enregistrement[]; message?: string };
@@ -83,6 +84,8 @@ export default function DomainePage() {
               : <>{t("L'administrateur doit renseigner")} <code>VERCEL_API_TOKEN</code> {t("et")} <code>VERCEL_PROJECT_ID</code>.</>}
           </Banner>
         ) : !d.domaine ? (
+          <>
+          <AchatDomaine onAchete={() => charger()} />
           <Card title={t("Connecter un domaine")}>
             <form onSubmit={enregistrer} style={{ display: "grid", gap: "var(--space-300)" }}>
               <Field label={t("Votre domaine")} help={t("Conseil : un sous-domaine (boutique.…, shop.…) est le plus simple. Vous devez déjà posséder ce domaine chez un registraire (OVH, Namecheap, GoDaddy…).")}>
@@ -92,6 +95,7 @@ export default function DomainePage() {
               <div><Button variant="primary" type="submit" loading={envoi} disabled={!saisie.trim()}>{t("Connecter ce domaine")}</Button></div>
             </form>
           </Card>
+          </>
         ) : (
           <>
             <Card title={t("Domaine personnalisé")} actions={<Badge tone={etat?.actif ? "success" : "attention"}>{etat?.actif ? t("Actif") : t("En attente du DNS")}</Badge>}>
