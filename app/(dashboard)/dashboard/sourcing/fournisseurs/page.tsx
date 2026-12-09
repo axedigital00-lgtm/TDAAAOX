@@ -6,7 +6,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bot, FileText, Plus, Search } from "lucide-react";
+import { Bot, FileText, Plus, Search, TrendingUp } from "lucide-react";
 import { useT } from "@/components/I18nProvider";
 import { Bouton, Carte, Champ, Chargement, CLASSE_CHAMP, Entete, Erreur, Estimation, EtatVide, Page, useApi } from "@/components/dashboard/sourcing/ui";
 import {
@@ -60,6 +60,7 @@ function Fournisseurs() {
         actions={<>
           <Bouton variante="secondaire" href="/dashboard/sourcing"><Bot size={14} />{t("Retour à l'assistant")}</Bouton>
           <Bouton variante="secondaire" href="/dashboard/sourcing/fournisseurs/devis"><FileText size={14} />{t("Demandes de devis")}</Bouton>
+          <Bouton variante="secondaire" href="/dashboard/sourcing/fournisseurs/changements"><TrendingUp size={14} />{t("Changements de prix")}</Bouton>
           <Bouton onClick={() => setAjout(!ajout)}><Plus size={14} />{t("Ajouter un fournisseur")}</Bouton>
         </>} />
 

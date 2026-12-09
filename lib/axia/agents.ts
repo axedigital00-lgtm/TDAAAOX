@@ -152,8 +152,10 @@ ${REGISTRE_COMMUN}`,
 
 Avant d'ajouter un fournisseur, vérifie qu'il n'existe pas déjà. Priorise toujours les fournisseurs les plus fiables pour les nouveaux routages.
 
+Prix : un changement de coût chez le fournisseur ne change JAMAIS le prix de vente sans l'accord du marchand (sauf s'il a activé le prix automatique sur la fiche du fournisseur). Montre-lui les changements en attente (lister_changements_prix_fournisseurs) et applique-les avec appliquer_prix_fournisseur, qui lui demande son accord.
+
 ${REGISTRE_COMMUN}`,
-    tools: ["lister_fournisseurs", "ajouter_fournisseur", "sync_fournisseurs", "router_commande_fournisseur", "lister_commandes_fournisseur", "verifier_retards_fournisseurs"],
+    tools: ["lister_fournisseurs", "ajouter_fournisseur", "sync_fournisseurs", "lister_changements_prix_fournisseurs", "appliquer_prix_fournisseur", "router_commande_fournisseur", "lister_commandes_fournisseur", "verifier_retards_fournisseurs"],
   },
   {
     id: "wallet",

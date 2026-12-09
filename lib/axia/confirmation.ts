@@ -27,7 +27,8 @@ const SENSIBLES: Record<string, string> = {
   assigner_livreur: "Assigner un livreur",
   changer_statut_commande: "Changer le statut d'une commande",
   marquer_especes_remises: "Confirmer la remise des espèces d'un livreur",
-  sync_fournisseurs: "Synchroniser les fournisseurs (peut changer les prix de vente)",
+  sync_fournisseurs: "Synchroniser les fournisseurs (stocks, pauses ; prix seulement si le prix automatique est activé)",
+  appliquer_prix_fournisseur: "Appliquer les nouveaux prix après un changement de coût fournisseur",
   creer_popup: "Créer un popup (actif tout de suite)",
   // Outils des agents autonomes (lib/agents/*)
   ajuster_prix_produit: "Changer un prix",

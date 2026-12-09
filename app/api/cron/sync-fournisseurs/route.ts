@@ -1,6 +1,8 @@
-// Sync automatique des prix/stocks fournisseurs dropshipping — tâche planifiée,
-// protégée par CRON_SECRET (elle touche toutes les boutiques). Stella appelle
-// directement synchroniserFournisseurs() pour la boutique du marchand.
+// Synchro des prix/stocks fournisseurs dropshipping (CJdropshipping, flux CSV) — lancée
+// toutes les 5 minutes par le worker Cloudflare (vercel.json → cloudflare/worker.mjs, si
+// AXSO_CRONS_ENABLED=1), protégée par CRON_SECRET (elle touche toutes les boutiques).
+// Chaque passage traite un petit lot ; la suite est reprise au passage suivant.
+// Stella et la fiche fournisseur appellent directement synchroniserFournisseurs().
 import { NextResponse } from "next/server";
 import { synchroniserFournisseurs } from "@/lib/sync-fournisseurs";
 

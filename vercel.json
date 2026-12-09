@@ -13,6 +13,7 @@
     { "path": "/api/cron/rapports-command-center", "schedule": "0 6 * * *" },
     { "path": "/api/cron/agents", "schedule": "0 6 * * *" },
     { "path": "/api/cron/automatisations", "schedule": "*/5 * * * *" },
-    { "path": "/api/cron/publications", "schedule": "*/5 * * * *" }
+    { "path": "/api/cron/publications", "schedule": "*/5 * * * *" },
+    { "path": "/api/cron/sync-fournisseurs", "schedule": "*/5 * * * *" }
   ]
 }

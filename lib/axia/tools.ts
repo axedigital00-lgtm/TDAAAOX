@@ -3,7 +3,7 @@ import { lienBoutique } from "@/lib/origine-site";
 import { calculerOptionsLivraison, paysDepuisTexte, decrireRegle } from "@/lib/livraison";
 import { lireReglagesLivraison, trouverZone } from "@/lib/livraison-reglages";
 import { prisma } from "@/lib/prisma";
-import { synchroniserFournisseurs } from "@/lib/sync-fournisseurs";
+import { appliquerChangements, listerChangements, synchroniserFournisseurs } from "@/lib/sync-fournisseurs";
 import { creerRetour, mettreAJourRetour } from "@/lib/remboursement";
 import { AVEC_EMAIL_REEL, envoyerEmail } from "@/lib/email";
 import type { AgentTool, ToolExecutor } from "@/lib/agent-runner";
@@ -1131,8 +1131,27 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
   {
     name: "sync_fournisseurs",
     tier: "palier2",
-    description: "Lance la synchronisation des prix et stocks des produits dropshipping depuis les fournisseurs, et détecte les retards de livraison",
+    description: "Relit maintenant les coûts et stocks chez les fournisseurs connectés (CJdropshipping, flux CSV) : met à jour les stocks, met en pause les produits sous la marge minimum, et PROPOSE les nouveaux prix (ils ne changent que si le marchand a activé le prix automatique). Détecte aussi les retards de livraison.",
     parameters: { type: "object" as const, properties: {}, required: [] },
+  },
+  {
+    name: "lister_changements_prix_fournisseurs",
+    tier: "palier2",
+    description: "Liste les changements de coût fournisseur dont le nouveau prix de vente attend l'accord du marchand (ancien coût, nouveau coût, marge au prix actuel, prix proposé), avec leur id",
+    parameters: { type: "object" as const, properties: {}, required: [] },
+  },
+  {
+    name: "appliquer_prix_fournisseur",
+    tier: "palier2",
+    description: "Applique le nouveau prix proposé après un changement de coût fournisseur (accord du marchand demandé). Donne les ids de lister_changements_prix_fournisseurs, ou tous=true pour tout appliquer.",
+    parameters: {
+      type: "object" as const,
+      properties: {
+        changementIds: { type: "array", items: { type: "string" }, description: "Ids des changements à appliquer" },
+        tous: { type: "boolean", description: "true = appliquer tous les changements en attente" },
+      },
+      required: [],
+    },
   },
   {
     name: "verifier_retards_fournisseurs",
@@ -2148,7 +2167,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
       case "lister_fournisseurs": {
         const fournisseurs = await (prisma as any).fournisseur.findMany({ where: { tenantId }, orderBy: { nom: "asc" } }).catch(() => []);
         if (!fournisseurs.length) return { succes: true, resultat: "Aucun fournisseur configuré. Ajoute-en un depuis Dropshipping." };
-        const lines = fournisseurs.map((f: any) => `• ${f.nom} (${f.type}) | ${f.pays} | Délai: ${f.delaiLivraison != null ? `${f.delaiLivraison}j` : "non communiqué"} | Livraisons réussies: ${f.livraisonsTotal > 0 ? `${f.livraisonsOk}/${f.livraisonsTotal}` : "aucun historique"} | Marge auto: ${Math.round(f.margeAuto * 100)}%`).join("\n");
+        const lines = fournisseurs.map((f: any) => `• ${f.nom} (${f.type}) | ${f.pays} | Délai: ${f.delaiLivraison != null ? `${f.delaiLivraison}j` : "non communiqué"} | Livraisons réussies: ${f.livraisonsTotal > 0 ? `${f.livraisonsOk}/${f.livraisonsTotal}` : "aucun historique"} | Règle de prix: ${f.margeMode === "fixe" ? `+${f.margeFixe ?? 0} fixe` : `+${Math.round(f.margeAuto * 100)}%`} | Source prix: ${f.sourcePrix} | Prix auto: ${f.prixAuto ? "oui" : "non (accord du marchand)"} | Stock auto: ${f.stockAuto ? "oui" : "non"}${f.synchroErreur ? ` | Erreur synchro: ${f.synchroErreur}` : ""}`).join("\n");
         return { succes: true, resultat: `${fournisseurs.length} fournisseur(s):\n${lines}` };
       }
 
@@ -2298,9 +2317,24 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
       }
 
       case "sync_fournisseurs": {
-        const result = await synchroniserFournisseurs(tenantId).catch(() => null);
+        const result = await synchroniserFournisseurs(tenantId, { forcer: true }).catch(() => null);
         if (!result) return { succes: false, resultat: "Erreur lors de la synchronisation." };
-        return { succes: true, resultat: `Sync terminée — ${result.produitsAnalyses} produits analysés\n• Prix recalculés: ${result.majPrix}\n• Alertes stock bas: ${result.alertesStock}\n• Commandes fournisseur en retard: ${result.commandesEnRetard}` };
+        if (!result.fournisseursLus && !result.erreurs.length) return { succes: true, resultat: `Aucun fournisseur connecté (CJdropshipping ou flux CSV) à relire. Commandes fournisseur en retard : ${result.commandesEnRetard}.` };
+        return { succes: true, resultat: `Synchro terminée — ${result.fournisseursLus} fournisseur(s), ${result.produitsAnalyses} produit(s) relus\n• Prix appliqués automatiquement (prix auto activé) : ${result.prixAppliques}\n• Nouveaux prix en attente d'accord : ${result.prixEnAttente}\n• Produits mis en pause (marge ou rupture) : ${result.pauses}\n• Commandes fournisseur en retard : ${result.commandesEnRetard}${result.erreurs.length ? `\n• Erreurs : ${result.erreurs.slice(0, 3).join(" ; ")}` : ""}${result.resteAFaire ? "\n(La suite sera relue au prochain passage automatique.)" : ""}` };
+      }
+
+      case "lister_changements_prix_fournisseurs": {
+        const { enAttente } = await listerChangements(tenantId);
+        if (!enAttente.length) return { succes: true, resultat: "Aucun nouveau prix fournisseur en attente." };
+        const lines = enAttente.slice(0, 30).map((c) => `• [${c.id}] ${c.produit.nom} (${c.fournisseur.nom}) : coût ${c.ancienCout ?? "?"} → ${c.nouveauCout}, marge au prix actuel ${Math.round(c.marge * 100)}% (prix actuel ${c.prixActuel}), prix proposé ${c.prixPropose}${c.produit.pauseFournisseur ? ` — en pause (${c.produit.pauseFournisseur})` : ""}`).join("\n");
+        return { succes: true, resultat: `${enAttente.length} changement(s) en attente :\n${lines}` };
+      }
+
+      case "appliquer_prix_fournisseur": {
+        const ids = args.tous ? "tous" : Array.isArray(args.changementIds) ? args.changementIds.map(String) : [];
+        if (ids !== "tous" && !ids.length) return { succes: false, resultat: "Précise les changements (ids) ou tous=true." };
+        const r = await appliquerChangements(tenantId, ids);
+        return { succes: true, resultat: `${r.appliques} nouveau(x) prix appliqué(s)${r.remisEnVente ? `, ${r.remisEnVente} produit(s) remis en vente` : ""}.` };
       }
 
       case "verifier_retards_fournisseurs": {

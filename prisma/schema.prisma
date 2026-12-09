@@ -149,6 +149,11 @@ model Produit {
   // Stock
   stockMin                   Int? // seuil de réapprovisionnement (alerte AXIA)
   stockReserve               Int      @default(0) // stock réservé par paniers actifs
+  // Synchro fournisseur (lib/sync-fournisseurs.ts)
+  refFournisseur             String? // référence chez le fournisseur : variante CJ (vid) ou SKU du flux ; vide = SKU du produit
+  stockFournisseur           Int? // dernier stock lu chez le fournisseur
+  pauseFournisseur           String? // rupture | marge : produit mis en pause PAR LA SYNCHRO (seule elle le réactive)
+  synchroFournisseurLe       DateTime? // dernière lecture chez le fournisseur (reprise d'un passage à l'autre)
   venteGros                  Json? // prix dégressifs + règles de quantité (lib/commerce/gros.ts)
   createdAt                  DateTime @default(now())
   updatedAt                  DateTime @updatedAt
@@ -181,6 +186,7 @@ model Produit {
   etapesParcours     EtapeParcours[]      @relation("FormationDuParcours")
   inclusEnBundle     ElementBundle[]      @relation("InclusDansBundle")
   offresFournisseurs ProduitFournisseur[] // Supplier Intelligence : offres comparées pour ce produit
+  changementsCout    ChangementCoutFournisseur[]
 
   // POS 2.0
   // Unité de vente : "piece" (défaut) ou "kg". Pour "kg" : `stock`, StockEntrepot.quantite
@@ -1376,7 +1382,54 @@ model Fournisseur {
 
   bonsCommande BonCommande[] // POS 2.0
 
+  // ── Synchro prix & stock (dropshipping, lib/sync-fournisseurs.ts) ──
+  // Règle de prix : majoration margeAuto (fraction du coût) ou montant fixe margeFixe.
+  margeMode       String    @default("pourcentage") // pourcentage | fixe
+  margeFixe       Float?
+  paliersPrix     Json? // [{ jusqua, mode, valeur }] selon le coût ; vide = règle de base
+  arrondiPrix     String? // terminaison du prix, ex. "900" ; vide = entier supérieur
+  prixBarrePct    Float? // prix barré = prix × (1 + x) ; vide = pas de prix barré automatique
+  prixAuto        Boolean   @default(false) // false = le prix de vente ne change JAMAIS sans accord du marchand
+  stockAuto       Boolean   @default(true)
+  actionRupture   String    @default("stock0") // masquer | stock0 | prevenir
+  margeMin        Float     @default(0) // fraction du prix de vente ; en dessous, le produit est mis en pause
+  sourcePrix      String    @default("manuel") // manuel | cj | flux
+  fluxUrl         String?
+  deviseCout      String? // devise des coûts du flux / fichier ; vide = devise de la boutique (CJ : USD)
+  cjCle           String? // clé API CJdropshipping, chiffrée (lib/chiffrement.ts)
+  cjJetons        String? // jetons d'accès CJ (JSON), chiffrés
+  synchroLe       DateTime?
+  synchroErreur   String?
+  changementsCout ChangementCoutFournisseur[]
+
   @@index([tenantId, actif])
+}
+
+// Historique des changements de coût / stock lus chez un fournisseur. Statut
+// « en_attente » = nouveau prix proposé, appliqué seulement sur accord du marchand.
+model ChangementCoutFournisseur {
+  id                 String    @id @default(cuid())
+  tenantId           String
+  fournisseurId      String
+  produitId          String
+  source             String // cj | flux | fichier
+  ancienCout         Float?
+  nouveauCout        Float
+  ancienStock        Int?
+  nouveauStock       Int?
+  prixActuel         Float // prix de vente au moment du changement
+  prixPropose        Float
+  prixComparePropose Float?
+  marge              Float // marge (fraction du prix de vente) au prix actuel avec le nouveau coût
+  statut             String    @default("en_attente") // en_attente | applique | ignore | remplace | info
+  traiteLe           DateTime?
+  createdAt          DateTime  @default(now())
+
+  fournisseur Fournisseur @relation(fields: [fournisseurId], references: [id], onDelete: Cascade)
+  produit     Produit     @relation(fields: [produitId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, statut])
+  @@index([produitId])
 }
 
 // =====================

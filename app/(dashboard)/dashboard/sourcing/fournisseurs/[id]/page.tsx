@@ -17,8 +17,9 @@ import { OngletDocuments } from "@/components/dashboard/sourcing/fournisseurs/fi
 import { OngletAudits } from "@/components/dashboard/sourcing/fournisseurs/fiche/OngletAudits";
 import { OngletEchantillons } from "@/components/dashboard/sourcing/fournisseurs/fiche/OngletEchantillons";
 import { OngletEvaluations } from "@/components/dashboard/sourcing/fournisseurs/fiche/OngletEvaluations";
+import { OngletSynchro } from "@/components/dashboard/sourcing/fournisseurs/fiche/OngletSynchro";
 
-type CleOnglet = "apercu" | "offres" | "documents" | "audits" | "echantillons" | "evaluations";
+type CleOnglet = "apercu" | "synchro" | "offres" | "documents" | "audits" | "echantillons" | "evaluations";
 
 function Apercu({ fiche, recharger }: PropsOnglet) {
   const t = useT();
@@ -135,6 +136,7 @@ export default function PageFicheFournisseur() {
 
       <Onglets<CleOnglet> actif={onglet} onChange={setOnglet} onglets={[
         { cle: "apercu", libelle: "Aperçu" },
+        { cle: "synchro", libelle: "Prix & stock auto" },
         { cle: "offres", libelle: "Offres & prix", nombre: dossier.offres.length },
         { cle: "documents", libelle: "Documents & certifications", nombre: dossier.documents.length },
         { cle: "audits", libelle: "Audits & inspections", nombre: dossier.audits.length },
@@ -143,6 +145,7 @@ export default function PageFicheFournisseur() {
       ]} />
 
       {onglet === "apercu" && <Apercu {...props} />}
+      {onglet === "synchro" && <OngletSynchro {...props} />}
       {onglet === "offres" && <OngletOffres {...props} />}
       {onglet === "documents" && <OngletDocuments {...props} />}
       {onglet === "audits" && <OngletAudits {...props} />}
