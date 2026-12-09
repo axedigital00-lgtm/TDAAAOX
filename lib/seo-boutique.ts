@@ -72,6 +72,31 @@ export function donneesProduit(t: TenantAdresse & { nomBoutique: string; devise:
   return [produit, ariane];
 }
 
+type TenantMeta = TenantAdresse & { nomBoutique: string; statut?: string; metaDescription?: string | null; description?: string | null; categorie?: string | null; adresse?: string | null; pays?: string | null };
+
+/** Nom du pays en français depuis son code (« CM » → « Cameroun »), sinon tel quel. */
+function nomPays(pays: string) {
+  try { return /^[A-Z]{2}$/.test(pays) ? new Intl.DisplayNames(["fr"], { type: "region" }).of(pays) ?? pays : pays; } catch { return pays; }
+}
+
+/** Meta description de la boutique ; jamais vide : repli sur nom + secteur + ville/pays. */
+export function descriptionBoutique(t: TenantMeta): string {
+  const propre = texteSeo(t.metaDescription || t.description);
+  if (propre) return propre;
+  // Adresse courte = ville (« Douala ») ; une adresse complète n'a rien à faire dans une description.
+  const lieu = [t.adresse && t.adresse.length <= 40 ? t.adresse.trim() : "", t.pays ? nomPays(t.pays) : ""].filter(Boolean).join(", ");
+  return texteSeo(`${t.nomBoutique}${t.categorie ? ` : ${t.categorie.toLowerCase()}` : ""}${lieu ? ` à ${lieu}` : ""}. Commandez en ligne, paiement à la livraison ou par Mobile Money.`);
+}
+
+/** Métadonnées d'une page de boutique : titre, description (repli), adresse canonique, noindex hors ligne. */
+export function metaPageBoutique(t: TenantMeta, chemin: string, titre: string, description?: string | null) {
+  return {
+    title: titre, description: texteSeo(description) || descriptionBoutique(t),
+    alternates: { canonical: adresse(t, chemin) },
+    ...(t.statut !== "active" && { robots: { index: false, follow: false } }),
+  };
+}
+
 /** Données structurées de l'accueil : la boutique (OnlineStore) et le site (WebSite). */
 export function donneesBoutique(t: TenantAdresse & { nomBoutique: string; description?: string | null; logoUrl?: string | null; telephone?: string | null; whatsappNumero?: string | null; adresse?: string | null; pays?: string | null }) {
   const url = adresse(t);
@@ -82,33 +107,73 @@ export function donneesBoutique(t: TenantAdresse & { nomBoutique: string; descri
       ...((t.telephone || t.whatsappNumero) && { telephone: t.telephone || t.whatsappNumero }),
       ...((t.adresse || t.pays) && { address: { "@type": "PostalAddress", ...(t.adresse && { streetAddress: t.adresse }), ...(t.pays && { addressCountry: t.pays }) } }),
     },
-    { "@context": "https://schema.org", "@type": "WebSite", name: t.nomBoutique, url },
+    // Recherche du catalogue (/produits?q=…) : champ de recherche possible dans les résultats Google.
+    { "@context": "https://schema.org", "@type": "WebSite", name: t.nomBoutique, url,
+      potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${adresse(t, "/produits")}?q={search_term_string}` }, "query-input": "required name=search_term_string" } },
   ];
 }
 
-/** Pages publiques d'une boutique pour son plan du site (produits actifs, collections, pages publiées). */
-export async function pagesBoutique(slug: string) {
+/** Produits par plan du site : au-delà, /sitemap.xml devient un index de /sitemap.xml?page=N. */
+export const PRODUITS_PAR_PLAN = 5000;
+
+type UrlPlan = { loc: string; lastmod?: Date; priorite?: number; images?: string[]; titre?: string };
+
+/** Pages perso publiées et indexables (ni brouillon, ni « accessible par lien », ni noindex). */
+export function pagesPersoIndexables(themeConfig: unknown): string[] {
+  const pages = ((themeConfig ?? {}) as { pagesPerso?: Record<string, { statut?: string; visibilite?: string; seo?: { noindex?: boolean } }> }).pagesPerso ?? {};
+  return Object.entries(pages).filter(([, p]) => p.statut === "publiee" && p.visibilite !== "lien" && !p.seo?.noindex).map(([cle]) => cle);
+}
+
+/** Adresses du plan du site, sans base : pages fixes (page 1 seulement) puis produits de la page. */
+export function urlsBoutique(
+  t: TenantAdresse & { updatedAt: Date; themeConfig?: unknown },
+  d: { produits: { id: string; slug?: string | null; updatedAt: Date; images: string[]; nom: string }[]; collections: { slug: string; createdAt: Date }[]; premierePage: boolean },
+): UrlPlan[] {
+  // Accueil et catalogue changent avec le dernier produit modifié.
+  const recent = d.produits.reduce((m, p) => (p.updatedAt > m ? p.updatedAt : m), t.updatedAt);
+  const fixes: UrlPlan[] = !d.premierePage ? [] : [
+    { loc: adresse(t), lastmod: recent, priorite: 1 },
+    { loc: adresse(t, "/produits"), lastmod: recent, priorite: 0.7 },
+    ...d.collections.map((c) => ({ loc: adresse(t, `/collections/${c.slug}`), lastmod: c.createdAt, priorite: 0.6 })),
+    ...pagesPersoIndexables(t.themeConfig).map((cle) => ({ loc: adresse(t, `/p/${cle}`), lastmod: t.updatedAt, priorite: 0.5 })),
+    // À propos et Contact s'affichent toujours (repli sur la section « Notre histoire » et les coordonnées).
+    { loc: adresse(t, "/a-propos"), lastmod: t.updatedAt, priorite: 0.4 },
+    { loc: adresse(t, "/contact"), lastmod: t.updatedAt, priorite: 0.3 },
+  ];
+  return [
+    ...fixes,
+    ...d.produits.map((p) => ({ loc: adresse(t, cheminProduit(p)), lastmod: p.updatedAt, priorite: 0.8, images: p.images.slice(0, 5).map(imageAbsolue).filter((i): i is string => !!i), titre: p.nom })),
+  ];
+}
+
+/** Pages publiques d'une boutique en ligne pour son plan du site (page N : 5 000 produits). Null si pas en ligne. */
+export async function pagesBoutique(slug: string, page = 1, avecProduits = true) {
   const t = await prisma.tenant.findUnique({ where: { slug }, select: { id: true, slug: true, statut: true, customDomain: true, domaineActifAt: true, sousDomaineAt: true, updatedAt: true, themeConfig: true } });
   if (!t || t.statut !== "active") return null;
-  const [produits, collections] = await Promise.all([
-    prisma.produit.findMany({ where: { tenantId: t.id, actif: true }, select: { id: true, slug: true, updatedAt: true, images: true, nom: true }, orderBy: { updatedAt: "desc" }, take: 5000 }),
-    prisma.collection.findMany({ where: { tenantId: t.id, actif: true }, select: { slug: true, createdAt: true }, take: 1000 }),
+  const actifs = { tenantId: t.id, actif: true };
+  const [produits, nbProduits, collections] = await Promise.all([
+    avecProduits ? prisma.produit.findMany({ where: actifs, select: { id: true, slug: true, updatedAt: true, images: true, nom: true }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], skip: (page - 1) * PRODUITS_PAR_PLAN, take: PRODUITS_PAR_PLAN }) : [],
+    prisma.produit.count({ where: actifs }),
+    page === 1 ? prisma.collection.findMany({ where: actifs, select: { slug: true, createdAt: true }, take: 1000 }) : [],
   ]);
-  const perso = Object.entries(((t.themeConfig ?? {}) as { pagesPerso?: Record<string, { statut?: string; visibilite?: string; seo?: { noindex?: boolean } }> }).pagesPerso ?? {})
-    .filter(([, p]) => p.statut === "publiee" && p.visibilite !== "lien" && !p.seo?.noindex).map(([cle]) => cle);
-  return {
-    tenant: t,
-    urls: [
-      { loc: adresse(t), lastmod: t.updatedAt, priorite: 1 },
-      ...produits.map((p) => ({ loc: adresse(t, cheminProduit(p)), lastmod: p.updatedAt, priorite: 0.8, image: imageAbsolue(p.images[0]), titre: p.nom })),
-      ...collections.map((c) => ({ loc: adresse(t, `/collections/${c.slug}`), lastmod: c.createdAt, priorite: 0.6 })),
-      { loc: adresse(t, "/produits"), lastmod: t.updatedAt, priorite: 0.7 },
-      ...perso.map((cle) => ({ loc: adresse(t, `/p/${cle}`), lastmod: t.updatedAt, priorite: 0.5 })),
-      { loc: adresse(t, "/a-propos"), lastmod: t.updatedAt, priorite: 0.4 },
-      { loc: adresse(t, "/contact"), lastmod: t.updatedAt, priorite: 0.3 },
-    ],
-  };
+  return { tenant: t, nbPlans: Math.max(1, Math.ceil(nbProduits / PRODUITS_PAR_PLAN)), urls: urlsBoutique(t, { produits, collections, premierePage: page === 1 }) };
 }
+
+const xml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+
+/** Plan du site XML (avec images produit). */
+export const xmlUrlset = (urls: UrlPlan[]) =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.map((u) => [
+    "<url>", `<loc>${xml(u.loc)}</loc>`, u.lastmod ? `<lastmod>${u.lastmod.toISOString()}</lastmod>` : "", u.priorite ? `<priority>${u.priorite.toFixed(1)}</priority>` : "",
+    ...(u.images ?? []).map((i) => `<image:image><image:loc>${xml(i)}</image:loc>${u.titre ? `<image:title>${xml(u.titre)}</image:title>` : ""}</image:image>`),
+    "</url>",
+  ].join("")).join("\n")}\n</urlset>\n`;
+
+/** Index de plans du site XML. */
+export const xmlIndex = (plans: { loc: string; lastmod?: Date }[]) =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${plans.map((p) => `<sitemap><loc>${xml(p.loc)}</loc>${p.lastmod ? `<lastmod>${p.lastmod.toISOString()}</lastmod>` : ""}</sitemap>`).join("\n")}\n</sitemapindex>\n`;
+
+export const reponseXml = (corps: string) => new Response(corps, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
 
 /** Pages privées d'une boutique, jamais référencées. */
 export const PAGES_PRIVEES = ["/panier", "/checkout", "/paiement", "/mon-compte", "/commande-confirmee", "/confirmation", "/facture", "/tracking", "/wishlist", "/devis", "/livreur", "/formation", "/certificat"];

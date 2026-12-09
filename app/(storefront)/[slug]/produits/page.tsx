@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { boutiqueVisible } from "@/lib/tenant";
 import { notFound } from "next/navigation";
+import { metaPageBoutique } from "@/lib/seo-boutique";
 import { Prix } from "@/components/storefront/DeviseVitrine";
 import { prixClient } from "@/lib/pricing";
 import { resolveConfigVitrine } from "@/lib/vitrine-design";
@@ -17,6 +18,13 @@ import { CoordonneesPied } from "@/components/storefront/CoordonneesPied";
 interface Props {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ q?: string; min?: string; max?: string; tri?: string; collection?: string }>;
+}
+
+// Catalogue : une seule adresse canonique, quels que soient les filtres (recherche, prix, tri).
+export async function generateMetadata({ params }: Props) {
+  const tenant = await prisma.tenant.findUnique({ where: { slug: (await params).slug }, select: { slug: true, nomBoutique: true, statut: true, customDomain: true, domaineActifAt: true, sousDomaineAt: true, metaDescription: true, description: true, categorie: true, adresse: true, pays: true } });
+  if (!tenant) return { title: "Boutique introuvable", robots: { index: false } };
+  return metaPageBoutique(tenant, "/produits", `Catalogue — ${tenant.nomBoutique}`);
 }
 
 export default async function ProduitsPage({ params, searchParams }: Props) {

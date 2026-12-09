@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { boutiqueVisible } from "@/lib/tenant";
 import { notFound } from "next/navigation";
+import { metaPageBoutique } from "@/lib/seo-boutique";
 import { Prix } from "@/components/storefront/DeviseVitrine";
 import { prixClient } from "@/lib/pricing";
 import { resolveConfigVitrine } from "@/lib/vitrine-design";
@@ -16,6 +17,14 @@ import { CoordonneesPied } from "@/components/storefront/CoordonneesPied";
 
 interface Props {
   params: Promise<{ slug: string; collectionSlug: string }>;
+}
+
+export async function generateMetadata({ params }: Props) {
+  const { slug, collectionSlug } = await params;
+  const tenant = await prisma.tenant.findUnique({ where: { slug }, select: { slug: true, nomBoutique: true, statut: true, customDomain: true, domaineActifAt: true, sousDomaineAt: true, metaDescription: true, description: true, categorie: true, adresse: true, pays: true, collections: { where: { slug: collectionSlug, actif: true }, select: { nom: true, description: true }, take: 1 } } });
+  const collection = tenant?.collections[0];
+  if (!tenant || !collection) return { title: "Collection introuvable", robots: { index: false } };
+  return metaPageBoutique(tenant, `/collections/${collectionSlug}`, `${collection.nom} — ${tenant.nomBoutique}`, collection.description);
 }
 
 export default async function CollectionPage({ params }: Props) {

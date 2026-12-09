@@ -30,6 +30,10 @@ export async function proxy(request: NextRequest) {
     if (new URL(request.url).protocol === "http:" && (hostname === DOMAINE_APP || hostname.endsWith(`.${DOMAINE_APP}`))) return NextResponse.redirect(`https://${hostname}${pathname}${request.nextUrl.search}`, 308);
   }
 
+  // Fichier de clé IndexNow (lib/indexnow.ts), servi tel quel sur chaque hôte : www, sous-domaines, domaines perso.
+  const cleIndexNow = process.env.INDEXNOW_KEY?.trim();
+  if (cleIndexNow && pathname === `/${cleIndexNow}.txt`) return new NextResponse(cleIndexNow, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=86400" } });
+
   // API : jamais préfixées du slug (appelées en /api/... depuis une vitrine sur
   // sous-domaine ou domaine custom). Un membre d'équipe connecté n'atteint que
   // les modules que sa grille lui ouvre (lib/permissions-api.ts).

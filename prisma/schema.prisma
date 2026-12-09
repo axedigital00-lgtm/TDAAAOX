@@ -60,6 +60,8 @@ model Tenant {
   snapPixelId           String? // Snapchat Pixel ID, injecté sur la vitrine
   gtmId                 String? // Google Tag Manager container ID (GTM-XXXXXXX), injecté sur la vitrine
   trackingScripts       String?   @db.Text // Scripts de suivi personnalisés du marchand, injectés tels quels sur sa propre vitrine
+  annuaire              Boolean   @default(true) // boutique listée dans l'annuaire public www.axsoafrica.com/boutiques (le marchand peut en sortir)
+  indexNowAt            DateTime? // dernier envoi IndexNow réussi des pages de la boutique (lib/indexnow.ts)
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 

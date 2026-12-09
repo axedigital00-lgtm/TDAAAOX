@@ -49,6 +49,8 @@ export async function PATCH(request: Request) {
     for (const key of autorises) {
       if (body[key] !== undefined) champs[key] = body[key];
     }
+    // Présence dans l'annuaire public www.axsoafrica.com/boutiques.
+    if (typeof body.annuaire === "boolean") champs.annuaire = body.annuaire;
     // Domaine personnalisé : uniquement via /api/domaine (validation, unicité, ajout au projet Vercel).
     // Pixels : plusieurs par plateforme (Meta, TikTok, Snapchat), un seul conteneur GTM ; chaque ID vérifié.
     for (const cle of Object.keys(FORMAT_PIXEL) as ClePixel[]) {

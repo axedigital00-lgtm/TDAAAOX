@@ -219,6 +219,14 @@ export default function BoutiquePage() {
     finally { setSaving(false); }
   }
 
+  // Annuaire public www.axsoafrica.com/boutiques : enregistré tout de suite.
+  async function basculerAnnuaire(annuaire: boolean) {
+    setTenant((t: any) => ({ ...t, annuaire }));
+    const res = await fetch("/api/tenants", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ annuaire }) }).catch(() => null);
+    if (res?.ok) toast.success(tr(annuaire ? "Boutique ajoutée à l'annuaire" : "Boutique retirée de l'annuaire"));
+    else { setTenant((t: any) => ({ ...t, annuaire: !annuaire })); toast.error(tr("Erreur lors de la sauvegarde")); }
+  }
+
   async function toggleStatut() {
     const next = statutLocal === "active" ? "pause" : "active";
     setSavingStatut(true);
@@ -522,6 +530,26 @@ export default function BoutiquePage() {
                 <p className="text-green-700 text-[11.5px] leading-tight">{tr(urlProd) || "votre-boutique.axsoafrica.com"}</p>
                 <p className="text-[#666666] text-[12px] leading-relaxed">{tr(form.metaDescription) || form.description?.slice(0, 160) || tr("Ajoutez une description pour améliorer votre visibilité sur Google.")}</p>
               </div>
+              {/* État du référencement : plan du site et dernier signalement aux moteurs (IndexNow). */}
+              {tenant && (
+                <div className="border border-[#E8E8E8] rounded-2xl p-4 space-y-2">
+                  <p className="text-[13px] font-semibold text-[#111111] leading-tight flex items-center gap-1.5">
+                    {enLigne ? <CheckCircle2 size={14} className="text-green-600" /> : <Pause size={14} className="text-[#AAAAAA]" />}
+                    {tr(enLigne ? "Votre boutique est soumise aux moteurs de recherche" : "Votre boutique sera soumise aux moteurs de recherche dès sa mise en ligne")}
+                  </p>
+                  {enLigne && hote && (
+                    <a href={urlBoutique(tenant, "/sitemap.xml", `${window.location.protocol}//${hote}`)} target="_blank" rel="noopener noreferrer"
+                      className="text-[12px] text-[#666666] underline inline-flex items-center gap-1">{tr("Plan du site")}<ExternalLink size={11} /></a>
+                  )}
+                  {enLigne && tenant.indexNowAt && (
+                    <p className="text-[11.5px] text-[#AAAAAA] leading-tight">{tr("Dernier envoi aux moteurs :")}{" "}{new Date(tenant.indexNowAt).toLocaleString(tr.loc, { dateStyle: "medium", timeStyle: "short" })}</p>
+                  )}
+                  <label className="flex items-center gap-2 text-[12px] text-[#666666] cursor-pointer pt-1">
+                    <input type="checkbox" checked={tenant.annuaire !== false} onChange={e => basculerAnnuaire(e.target.checked)} />
+                    {tr("Afficher ma boutique dans l'annuaire des boutiques AXSO")}
+                  </label>
+                </div>
+              )}
             </div>
           )}
 

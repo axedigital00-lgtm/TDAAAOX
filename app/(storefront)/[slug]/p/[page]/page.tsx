@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 // de l'accueil. Une page « brouillon » reste invisible du public, même publiée en ligne ;
 // l'aperçu du Builder (cookie signé) la montre, avec le brouillon de la boutique.
 import { notFound } from "next/navigation";
+import { metaPageBoutique } from "@/lib/seo-boutique";
 import { prisma } from "@/lib/prisma";
 import { boutiqueVisible } from "@/lib/tenant";
 import { resolveConfigVitrine } from "@/lib/vitrine-design";
@@ -21,7 +22,7 @@ interface Props {
 
 /** La page demandée, telle que ce visiteur a le droit de la voir (null sinon). */
 async function pageVisible(slug: string, cle: string) {
-  const tenant = await prisma.tenant.findUnique({ where: { slug }, select: { id: true, statut: true, nomBoutique: true, themeId: true, themeConfig: true } });
+  const tenant = await prisma.tenant.findUnique({ where: { slug }, select: { id: true, statut: true, nomBoutique: true, themeId: true, themeConfig: true, slug: true, customDomain: true, domaineActifAt: true, sousDomaineAt: true, metaDescription: true, description: true, categorie: true, adresse: true, pays: true } });
   if (!tenant) return null;
   // Le brouillon si ce navigateur a un aperçu valide pour cette boutique, sinon la version en ligne.
   const apercu = (await brouillonEnApercu(tenant.id)) ?? undefined;
@@ -37,10 +38,9 @@ export async function generateMetadata({ params }: Props) {
   if (!v) return { title: "Page introuvable" };
   const { page: p, tenant } = v;
   return {
-    title: p.seo?.titre || `${p.nom} — ${tenant.nomBoutique}`,
-    description: p.seo?.description || undefined,
+    ...metaPageBoutique(tenant, `/p/${page}`, p.seo?.titre || `${p.nom} — ${tenant.nomBoutique}`, p.seo?.description),
     openGraph: { images: p.seo?.image ? [{ url: p.seo.image }] : [] },
-    ...(p.visibilite === "lien" || p.statut !== "publiee" || p.seo?.noindex ? { robots: { index: false, follow: false } } : {}),
+    ...(p.visibilite === "lien" || p.statut !== "publiee" || p.seo?.noindex || tenant.statut !== "active" ? { robots: { index: false, follow: false } } : {}),
   };
 }
 

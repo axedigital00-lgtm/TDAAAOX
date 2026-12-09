@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
 import { boutiqueVisible } from "@/lib/tenant";
 import { notFound } from "next/navigation";
+import { metaPageBoutique } from "@/lib/seo-boutique";
 import Link from "next/link";
 import { resolveConfigVitrine } from "@/lib/vitrine-design";
 import { StorefrontNavbar } from "@/components/storefront/StorefrontNavbar";
@@ -16,9 +17,9 @@ interface Props {
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const tenant = await prisma.tenant.findUnique({ where: { slug }, select: { nomBoutique: true } });
+  const tenant = await prisma.tenant.findUnique({ where: { slug }, select: { slug: true, nomBoutique: true, statut: true, customDomain: true, domaineActifAt: true, sousDomaineAt: true, metaDescription: true, description: true, categorie: true, adresse: true, pays: true } });
   if (!tenant) return { title: "Boutique introuvable" };
-  return { title: `À propos — ${tenant.nomBoutique}` };
+  return metaPageBoutique(tenant, "/a-propos", `À propos — ${tenant.nomBoutique}`);
 }
 
 // Même patron de page que app/(storefront)/[slug]/page.tsx (résolution du

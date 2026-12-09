@@ -36,6 +36,8 @@ export async function GET() {
       parametresLivraison: true,
       parametresPaiement: true,
       customDomain: true,
+      annuaire: true,
+      indexNowAt: true,
       statut: true,
       planType: true,
       commissionRate: true,

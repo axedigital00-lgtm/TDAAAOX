@@ -200,6 +200,7 @@ export const SLUGS_RESERVES = new Set([
   "scanner", // interface du téléphone-scanner de la caisse (app/scanner)
   "depot", // dépôt de fichiers d'un import IA (app/depot)
   "agence", // espace des agences de livraison (app/agence)
+  "boutiques", // annuaire public des boutiques (app/boutiques)
 ]);
 
 /** Un slug doit être une étiquette DNS valide (3 à 63 caractères) et ne pas être réservé. */
