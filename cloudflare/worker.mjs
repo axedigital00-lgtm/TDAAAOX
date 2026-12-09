@@ -6,7 +6,7 @@ import schedules from "../vercel.json";
 // tenir l'heure annoncée (lancements, paiements…) ; le reste une fois par jour.
 const TACHES_AUTOMATISATIONS = {
   "*/5 * * * *": ["lancements", "logistique", "paiements", "versements", "achatsCoins", "abandonsReleasit", "visuels", "sheets", "services"],
-  "0 7 * * *": ["automatisations", "relances", "livraisons", "imports", "rappelsLive", "studio", "sousDomaines", "rappelsEssai", "rappelsAbonnement", "rappelsSeances", "adhesions"],
+  "0 7 * * *": ["automatisations", "relances", "livraisons", "imports", "rappelsLive", "studio", "sousDomaines", "rappelsEssai", "rappelsAbonnement", "rappelsSeances", "adhesions", "rappelsDomaines"],
 };
 
 export default {

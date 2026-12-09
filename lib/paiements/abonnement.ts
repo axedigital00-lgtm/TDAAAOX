@@ -53,8 +53,9 @@ export async function appliquerDepot(id: string, d: EtatDepot, maintenant = new 
     await appliquerDepotCommande(p, d, maintenant);
     return prisma.paiementPawapay.findUnique({ where: { id } });
   }
-  if (p.type === "domaine") {
-    await (await import("@/lib/domaines-achat")).appliquerDepotDomaine(id, d, maintenant);
+  if (p.type === "domaine" || p.type === "domaine_renouvellement") {
+    const m = await import("@/lib/domaines-achat");
+    await (p.type === "domaine" ? m.appliquerDepotDomaine : m.appliquerDepotRenouvellement)(id, d, maintenant);
     return prisma.paiementPawapay.findUnique({ where: { id } });
   }
   const { userId, plan, jours } = p;

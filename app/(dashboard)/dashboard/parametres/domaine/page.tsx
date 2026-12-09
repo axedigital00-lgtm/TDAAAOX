@@ -84,8 +84,6 @@ export default function DomainePage() {
               : <>{t("L'administrateur doit renseigner")} <code>VERCEL_API_TOKEN</code> {t("et")} <code>VERCEL_PROJECT_ID</code>.</>}
           </Banner>
         ) : !d.domaine ? (
-          <>
-          <AchatDomaine onAchete={() => charger()} />
           <Card title={t("Connecter un domaine")}>
             <form onSubmit={enregistrer} style={{ display: "grid", gap: "var(--space-300)" }}>
               <Field label={t("Votre domaine")} help={t("Conseil : un sous-domaine (boutique.…, shop.…) est le plus simple. Vous devez déjà posséder ce domaine chez un registraire (OVH, Namecheap, GoDaddy…).")}>
@@ -95,7 +93,6 @@ export default function DomainePage() {
               <div><Button variant="primary" type="submit" loading={envoi} disabled={!saisie.trim()}>{t("Connecter ce domaine")}</Button></div>
             </form>
           </Card>
-          </>
         ) : (
           <>
             <Card title={t("Domaine personnalisé")} actions={<Badge tone={etat?.actif ? "success" : "attention"}>{etat?.actif ? t("Actif") : t("En attente du DNS")}</Badge>}>
@@ -135,6 +132,7 @@ export default function DomainePage() {
             )}
           </>
         )}
+        {d?.configure && <AchatDomaine onAchete={() => charger()} />}
       </div>
     </Page>
   );

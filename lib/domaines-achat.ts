@@ -8,7 +8,8 @@ import { clientPawapay, type ClientPawapay, type EtatDepot } from "@/lib/paiemen
 import { convertir } from "@/lib/paiements/commande-numerique";
 import { preparerDepot, lancerDepot } from "@/lib/paiements/depot-direct";
 import { tauxDuJour } from "@/lib/taux-change";
-import { ErreurRegistraire, enregistrerDomaine, pointerVersAxso, verifierDisponibilite } from "@/lib/registraire";
+import { ErreurRegistraire, enregistrerDomaine, pointerVersAxso, renouvelerDomaine, verifierDisponibilite } from "@/lib/registraire";
+import { notifierMarchand } from "@/lib/notifications-marchand";
 import { ajouterDomaineVercel, normaliserDomaine, oublierDomaine } from "@/lib/domaines";
 import { envoyerEmail } from "@/lib/email";
 
@@ -89,4 +90,71 @@ async function enregistrerAchat(paiementId: string) {
   } catch (e) {
     await prisma.domaineAchete.update({ where: { id: achat.id }, data: { erreur: `Branchement : ${e instanceof Error ? e.message.slice(0, 250) : "échec"}` } });
   }
+}
+
+// ── Renouvellement ──────────────────────────────────────────────────────────
+// Le Mobile Money ne permet pas de prélever : le marchand paie chaque année depuis Paramètres › Domaine.
+// Le dépôt est de type « domaine_renouvellement », plan = id de l'achat.
+
+/** Lance le paiement du renouvellement d'un an (prix relu chez le registraire). */
+export async function demarrerRenouvellement(p: { tenantId: string; userId: string; achatId: string; telephone: string; origine: string }, client: ClientPawapay | null = clientPawapay()) {
+  const achat = await prisma.domaineAchete.findFirst({ where: { id: p.achatId, tenantId: p.tenantId, statut: "actif" } });
+  if (!achat) throw new ErreurRegistraire("Domaine introuvable", 404);
+  if (!client) throw new ErreurRegistraire("Paiement en ligne bientôt disponible", 503);
+  const taux = await tauxDuJour();
+  const [offre] = await verifierDisponibilite([achat.domaine], taux).catch(() => []);
+  const prixUsd = offre?.renouvellementUsd || achat.prixUsd;
+  const prixXaf = offre?.renouvellementXaf || achat.prixXaf;
+  const depot = await preparerDepot(client, p.telephone);
+  const montant = convertir(prixXaf, "XAF", depot.devise, taux);
+  const id = randomUUID();
+  await prisma.paiementPawapay.create({ data: { id, type: "domaine_renouvellement", tenantId: p.tenantId, userId: p.userId, plan: achat.id, jours: Math.round(prixUsd * 100), montant, devise: depot.devise, pays: depot.pays } });
+  try {
+    await lancerDepot(client, { depositId: id, telephone: depot.telephone, operateur: depot.operateur, montant, devise: depot.devise, message: `AXSO domaine`, retour: `${p.origine}/dashboard/parametres/domaine?achat=${id}` });
+  } catch (e) {
+    await prisma.paiementPawapay.update({ where: { id }, data: { statut: "echoue", motifEchec: e instanceof Error ? e.message.slice(0, 200) : "Paiement refusé" } });
+    throw e;
+  }
+  return { id, montant, devise: depot.devise };
+}
+
+/** Dépôt de renouvellement confirmé → renouvellement chez le registraire (prix en cents USD gardé dans `jours`). */
+export async function appliquerDepotRenouvellement(id: string, d: EtatDepot, maintenant = new Date()) {
+  const p = await prisma.paiementPawapay.findUnique({ where: { id } });
+  if (!p || p.type !== "domaine_renouvellement" || !p.plan || p.statut === "paye" || p.statut === "a_verifier") return;
+  if (d.etat === "echoue" || (d.etat === "introuvable" && maintenant.getTime() - p.createdAt.getTime() >= 15 * 60_000)) {
+    await prisma.paiementPawapay.updateMany({ where: { id, statut: "cree" }, data: { statut: "echoue", motifEchec: d.motif ?? "Paiement abandonné" } });
+    return;
+  }
+  if (d.etat !== "paye") return;
+  if (d.montant !== p.montant || d.devise !== p.devise) {
+    await prisma.paiementPawapay.updateMany({ where: { id, statut: { in: ["cree", "echoue"] } }, data: { statut: "a_verifier", motifEchec: `Reçu ${d.montant} ${d.devise}`, referenceOperateur: d.reference } });
+    return;
+  }
+  const { count } = await prisma.paiementPawapay.updateMany({ where: { id, statut: { in: ["cree", "echoue"] } }, data: { statut: "paye", payeLe: maintenant, referenceOperateur: d.reference, motifEchec: null } });
+  if (!count) return;
+  const achat = await prisma.domaineAchete.findUnique({ where: { id: p.plan } });
+  if (!achat) return;
+  try {
+    const { expireLe } = await renouvelerDomaine(achat.domaine, (p.jours ?? 0) / 100);
+    await prisma.domaineAchete.update({ where: { id: achat.id }, data: { expireLe: expireLe ?? achat.expireLe, erreur: null } });
+  } catch (e) {
+    const erreur = e instanceof Error ? e.message.slice(0, 300) : "Refus du registraire";
+    await prisma.domaineAchete.update({ where: { id: achat.id }, data: { erreur: `Renouvellement : ${erreur}` } });
+    await envoyerEmail({ from: "Axso <noreply@axsoafrica.com>", to: ALERTE, subject: `Renouvellement payé mais refusé : ${achat.domaine}`, html: `<p>Le renouvellement de <b>${achat.domaine}</b> a été payé (paiement ${id}) mais le registraire l'a refusé : ${erreur}.</p><p>À renouveler à la main ou à rembourser.</p>` }).catch(() => {});
+  }
+}
+
+/** Passe quotidienne : rappel au marchand 30, 7 et 1 jour(s) avant l'expiration. */
+export async function passeRappelsDomaines(maintenant = new Date()) {
+  const jour = 86_400_000;
+  const achats = await prisma.domaineAchete.findMany({ where: { statut: "actif", expireLe: { gte: maintenant, lte: new Date(maintenant.getTime() + 31 * jour) } }, select: { tenantId: true, domaine: true, expireLe: true } });
+  let envoyes = 0;
+  for (const a of achats) {
+    const reste = Math.ceil((a.expireLe!.getTime() - maintenant.getTime()) / jour);
+    if (![30, 7, 1].includes(reste)) continue;
+    await notifierMarchand({ tenantId: a.tenantId, type: "domaine", titre: `Votre domaine ${a.domaine} expire dans ${reste} jour${reste > 1 ? "s" : ""}`, message: "Renouvelez-le pour que votre boutique reste en ligne à cette adresse.", lien: "/dashboard/parametres/domaine" }).catch(() => null);
+    envoyes++;
+  }
+  return { rappels: envoyes };
 }
