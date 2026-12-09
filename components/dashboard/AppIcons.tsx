@@ -23,7 +23,7 @@ export function IconAxia({ size = 32 }: IconProps) {
         flexShrink: 0,
       }}
     >
-      <img src="/axia-icon.png" alt={t("Stella")} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      <img src="/brand/axia-mark.png" alt={t("Stella")} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
     </div>
   );
 }

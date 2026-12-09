@@ -6,6 +6,11 @@ import "@fontsource/poppins/latin-500.css";
 import "@fontsource/poppins/latin-600.css";
 import "@fontsource/poppins/latin-700.css";
 import "@fontsource/poppins/latin-800.css";
+// Playfair Display (titres des vitrines, font-serif) : servi en local comme Poppins, sans requête Google bloquante.
+import "@fontsource/playfair-display/latin-400.css";
+import "@fontsource/playfair-display/latin-600.css";
+import "@fontsource/playfair-display/latin-700.css";
+import "@fontsource/playfair-display/latin-800.css";
 import { Toaster } from "@/components/ui/sonner";
 import { LangueSelecteur } from "@/components/ui/LangueSelecteur";
 import { I18nProvider } from "@/components/I18nProvider";
@@ -52,14 +57,6 @@ export default async function RootLayout({
     // data-scroll-behavior : globals.css met scroll-behavior:smooth sur <html> ; Next le désactive
     // pendant les changements de page (sinon avertissement à chaque chargement).
     <html lang={langue} data-scroll-behavior="smooth">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body className="min-h-full antialiased">
         <I18nProvider langue={langue} dico={await dico("commun")}>
           {children}

@@ -13,10 +13,13 @@ import { ETAPES_PRODUIT, MODES_APPRO, type ContexteCalcul, type Evaluation } fro
 import type { CarteAssistant, Proposition } from "@/lib/sourcing/assistant";
 import { Bouton, Carte, Champ, ChampNombre, Chargement, CLASSE_CHAMP, Entete, Erreur, Estimation, Onglets, Page, Pastille, envoyer, useApi } from "@/components/dashboard/sourcing/ui";
 import { Calculateur, type FicheCalcul } from "@/components/dashboard/sourcing/Calculateur";
-import { TableauDeBordProfit } from "@/components/dashboard/sourcing/TableauDeBordProfit";
 import { BlocCommandes } from "@/components/dashboard/sourcing/blocs/Commandes";
 import { BlocExpeditions } from "@/components/dashboard/sourcing/blocs/Expeditions";
 import { BlocStocks } from "@/components/dashboard/sourcing/blocs/Stocks";
+import dynamic from "next/dynamic";
+
+// Recharts n'est téléchargé qu'à l'ouverture de l'onglet Bénéfice.
+const TableauDeBordProfit = dynamic(() => import("@/components/dashboard/sourcing/TableauDeBordProfit").then((m) => m.TableauDeBordProfit), { ssr: false });
 
 type Message = { role: "user" | "assistant"; content: string; cartes?: CarteAssistant[]; propositions?: (Proposition & { etat?: "envoi" | "fait" | "erreur"; message?: string })[] };
 type Bloc = "commandes" | "expeditions" | "stocks" | "benefice" | "calcul";

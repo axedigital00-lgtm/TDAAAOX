@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+import "@fontsource-variable/inter/wght.css";
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { Check, Package, Printer } from "lucide-react";
@@ -43,9 +44,8 @@ export default async function FacturePage({ params }: { params: Promise<{ slug: 
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap');
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Inter', sans-serif; background: #F8F7F4; color: #1A1A1A; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        body { font-family: 'Inter Variable', Inter, sans-serif; background: #F8F7F4; color: #1A1A1A; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .page { max-width: 820px; margin: 40px auto; background: white; border-radius: 24px; overflow: hidden; box-shadow: 0 20px 80px rgba(0,0,0,0.10); }
         .fx-px { padding-left: 48px; padding-right: 48px; }
         @media (max-width: 640px) {

@@ -623,7 +623,7 @@ body > .axs-store > div > :is(footer, :has(footer)) {
 }
 
 /* Logo Stella (fond transparent, coiffure bleu nuit) : toujours entier et sur fond clair, lisible partout. */
-img[src="/axia-icon.png"], img[src^="/_next/image"][src*="axia-icon.png"] { background: transparent; object-fit: contain !important; }
+img[src="/brand/axia-mark.png"] { background: transparent; object-fit: contain !important; }
 
 /* Toast d'erreur (Sonner) : rouge sobre, texte blanc. */
 [data-sonner-toast].ax-toast-erreur { background: #8e1f0b !important; color: #fff !important; }

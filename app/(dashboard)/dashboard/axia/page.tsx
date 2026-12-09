@@ -122,7 +122,7 @@ export default function AxiaPage() {
       {/* Header */}
       <div className="flex-shrink-0 flex flex-wrap items-center gap-3 px-6 py-4 bg-white border-b border-gray-100">
         <div className="w-10 h-10 rounded-2xl overflow-hidden flex-shrink-0">
-          <img src="/axia-icon.png" alt={t("Stella")} className="w-full h-full object-cover" />
+          <img src="/brand/axia-mark.png" alt={t("Stella")} className="w-full h-full object-cover" />
         </div>
         <div>
           <h1 className="text-base font-bold text-gray-900">{t("Stella — Assistante IA")}</h1>
@@ -146,7 +146,7 @@ export default function AxiaPage() {
           <div key={i} className={`flex gap-3 ${m.role === "user" ? "flex-row-reverse" : ""}`}>
             <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 overflow-hidden ${m.role === "assistant" ? "" : "bg-[#F5A623]"}`}>
               {m.role === "assistant"
-                ? <img src="/axia-icon.png" alt={t("Stella")} className="w-full h-full object-cover" />
+                ? <img src="/brand/axia-mark.png" alt={t("Stella")} className="w-full h-full object-cover" />
                 : <User size={13} className="text-white" />}
             </div>
             <div className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
