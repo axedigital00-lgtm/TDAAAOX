@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { DOSSIERS } from "../lib/dossiers-fonctionnalites";
 import { solutions, exemples } from "../lib/catalogue-fonctionnalites";
 import { ARTICLES, GUIDES } from "../lib/contenu-site";
-import { routesIllustrees, visuelEspace } from "../lib/visuels-espaces";
 
 type P = { bg: string; panneau: string; trait: string; doux: string; a: string; surA: string };
 const NOIR: P = { bg: "#0B0B0A", panneau: "#1C1B18", trait: "#F7F3EA", doux: "#55514A", a: "#EDA900", surA: "#111111" };
@@ -80,7 +79,6 @@ if (process.argv[1]?.includes("generer-illustrations")) {
   solutions.forEach((s) => { noms.add(`annuaire-${s.slug}`); noms.add(`apercu-${s.slug}`); exemples[s.slug].options.forEach((o) => ajouter(o.image)); });
   ARTICLES.forEach((a) => { ajouter(a.image); noms.add(`index-${a.slug}`); });
   GUIDES.forEach((g) => noms.add(`guide-${g.slug}`));
-  routesIllustrees.forEach((x) => ajouter(visuelEspace(x)));
   const parcourir = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? parcourir(join(d, e.name)) : /\.(tsx?|css)$/.test(e.name) ? [join(d, e.name)] : []);
   for (const fichier of ["app", "components", "lib"].flatMap((d) => parcourir(join(racine, d)))) for (const m of readFileSync(fichier, "utf8").matchAll(/\/illustrations\/([a-z0-9-]+)\.svg/gi)) noms.add(m[1]);
   for (const m of readFileSync(join(racine, "components/marketing/home/HomeAxso.tsx"), "utf8").matchAll(/scene:\s*"([a-z0-9-]+)"/g)) noms.add(`bento-${m[1]}`);
