@@ -1,5 +1,5 @@
 // Cron — publie automatiquement les posts planifiés arrivés à échéance
-// Appeler toutes les 5-15 minutes via Vercel Cron ou Render
+// Lancé toutes les 5 minutes par le worker Cloudflare (vercel.json → cloudflare/worker.mjs).
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { executerOutilMcp } from "@/lib/mcp/executor";

@@ -1,5 +1,4 @@
-// Cron horaire — déclenche l'orchestration autonome pour tous les tenants actifs
-// À appeler via un cron job externe (Vercel Cron, Render Cron, ou cURL toutes les heures)
+// Cron quotidien (6 h, vercel.json → cloudflare/worker.mjs) — orchestration autonome des boutiques actives
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { orchestrerAutonomie, majProgressObjectif } from "@/lib/orchestrator";
