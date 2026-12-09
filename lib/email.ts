@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import type { Prisma } from "@prisma/client";
 import { noterAppel } from "./services-suivi/compteur";
 import { estQuota } from "./services-suivi/regles";
+import { echapperHtml } from "./utils";
 
 // Client joignable par email. Exclus : pas d'email (commande par téléphone) et les
 // adresses générées qui n'existent pas — anciennes « <téléphone>@axso.com », leads Meta,
@@ -34,6 +35,12 @@ async function envoyer(resend: Resend, message: Parameters<Resend["emails"]["sen
   await noterAppel("resend", { ok: !error, quota: !!error && estQuota(null, `${error.name} ${error.message}`) });
   if (error) console.error("[email] envoi refusé par Resend :", error.message); // pas le sujet : il peut contenir un code
   return !error;
+}
+
+/** Envoi générique (Stella, agents IA, rapports) : false si Resend n'est pas configuré ou refuse. */
+export async function envoyerEmail(message: Parameters<Resend["emails"]["send"]>[0]): Promise<boolean> {
+  const resend = getResendClient();
+  return resend ? envoyer(resend, message) : false;
 }
 
 // Code de double authentification (connexion)
@@ -467,15 +474,14 @@ export async function envoyerCampagneEmail(params: {
 export async function envoyerRappelEssai(p: { email: string; boutique: string; titre: string; message: string }): Promise<boolean> {
   const resend = getResendClient();
   if (!resend || !emailReel(p.email)) return false;
-  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   return envoyer(resend, {
     from: "Axso <noreply@axsoafrica.com>",
     to: p.email,
     subject: `${p.titre} — ${p.boutique}`,
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto;">
-        <h2>${esc(p.titre)}</h2>
-        <p>${esc(p.message)}</p>
+        <h2>${echapperHtml(p.titre)}</h2>
+        <p>${echapperHtml(p.message)}</p>
         <p style="text-align:center;margin:24px 0"><a href="https://axsoafrica.com/dashboard/abonnement" style="background:#F5A623;color:#111;padding:12px 22px;border-radius:10px;font-weight:bold;text-decoration:none">Voir les plans</a></p>
         <p style="color:#666;font-size:13px">Tu ne paies rien si tu ne choisis pas de plan : ta boutique continue simplement en Essentiel (gratuit).</p>
       </div>

@@ -9,6 +9,7 @@ import type { T } from "@/lib/i18n";
 import { NOM_RAPPORT, type RapportPlanifie, type Reglages } from "./reglages";
 import type { Section } from "./rbac";
 import { nomPays, NOM_PLAN, SOURCES_ACQ, NOM_TYPE_IA, type TypeIA } from "./types";
+import { echapperHtml as esc } from "@/lib/utils";
 
 export type TypeRapport = RapportPlanifie["type"];
 export type Frequence = RapportPlanifie["frequence"];
@@ -178,7 +179,6 @@ export function texteCellule(v: string | number | null | undefined, f?: ColonneR
   return typeof v === "number" && f && f !== "texte" ? formats(t).formatValeur(v, f) : String(v);
 }
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Rapport en HTML d'e-mail (styles en ligne, sans image ni script). `base` = URL du site pour les liens. */
 export function rapportEnHtml(rp: Rapport, base: string): string {

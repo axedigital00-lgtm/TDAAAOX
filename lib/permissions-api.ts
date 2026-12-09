@@ -102,7 +102,6 @@ const MODULES_API: [string, ModuleKey | null][] = [
   ["/api/veille", "marketing"],
   ["/api/medias", "marketing"],
   // IA du tableau de bord (les agents autonomes exigent en plus un accès complet, refusAgentIA)
-  ["/api/ai/agent-marketing", "marketing"],
   ["/api/ai/chat", "marketing"],
   ["/api/ai/video", "marketing"],
   ["/api/ai/voix-off", "marketing"],

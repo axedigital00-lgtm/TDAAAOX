@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatMontant } from "@/lib/utils";
+import { formatMontant, sansAccents } from "@/lib/utils";
 import type { ModuleKey, Niveau } from "@/lib/permissions";
 import type { Palier } from "@/lib/plans";
 import { useT } from "@/components/I18nProvider";
@@ -26,7 +26,6 @@ type Resultats = {
 };
 type Ligne = { cle: string; groupe: string; titre: string; detail?: string; href: string; icon: IconName; image?: string | null };
 
-const sansAccents = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const STATUTS: Record<string, string> = { en_attente: "En attente", confirmee: "Confirmée", en_preparation: "En préparation", expediee: "Expédiée", livree: "Livrée", annulee: "Annulée", tentative_echouee: "Tentative échouée" };
 const ACTIONS: { titre: string; href: string; icon: IconName; moduleKey?: ModuleKey }[] = [
   { titre: "Ajouter un produit", href: "/dashboard/produits/nouveau", icon: "plus", moduleKey: "produits" },

@@ -10,8 +10,8 @@ import type { T } from "@/lib/i18n";
 import { nomPays, NOM_PLAN, PRIX_PLAN, PAYS } from "./types";
 import { qs, avecQs } from "./contexte";
 import { peutVoir, sectionDe, type Section } from "./rbac";
+import { sansAccents as norm } from "@/lib/utils";
 
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const a = (q: string, ...mots: string[]) => mots.some((m) => q.includes(m));
 
 type Rep = Omit<ReponseCopilote, "question">;

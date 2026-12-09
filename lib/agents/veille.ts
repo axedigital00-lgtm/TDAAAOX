@@ -1,15 +1,7 @@
 // Agent Veille — intelligence marché africain, tendances, pricing concurrentiel
-import { NextRequest, NextResponse } from "next/server";
-import { refusAgentIA } from "@/lib/permissions-server";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { runAgent, type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
-import { writeMemory, readAllMemory, logDecision } from "@/lib/agent-memory";
-import { z } from "zod";
-
-const schema = z.object({
-  messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })).optional(),
-});
+import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
+import { writeMemory, logDecision } from "@/lib/agent-memory";
 
 const SYSTEM_PROMPT = `Tu es l'Agent Veille d'Axso — ton intelligence du marché africain permet au vendeur de toujours avoir une longueur d'avance.
 
@@ -257,30 +249,3 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
 
 // Exporté pour l'exécution autonome (lib/agent-consumer.ts)
 export { SYSTEM_PROMPT, OUTILS, executeOutil };
-
-export async function POST(req: NextRequest) {
-  const session = await auth();
-  const tenantId = (session?.user as any)?.tenantId;
-  if (!tenantId) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  const refus = await refusAgentIA(session);
-  if (refus) return NextResponse.json({ error: refus.error, message: refus.error }, { status: refus.status });
-  const body = schema.parse(await req.json());
-  const memoire = await readAllMemory(tenantId, "agent-veille");
-
-  const messages = body.messages ?? [
-    { role: "user" as const, content: "Analyse le marché africain et identifie les meilleures opportunités pour cette boutique." },
-  ];
-
-  const result = await runAgent(
-    SYSTEM_PROMPT + (Object.keys(memoire).length > 0
-      ? `\n\nTA MÉMOIRE MARCHÉ :\n${Object.entries(memoire).map(([k, v]) => `- ${k}: ${v}`).join("\n")}`
-      : ""),
-    messages,
-    OUTILS,
-    tenantId,
-    executeOutil(tenantId),
-    7
-  );
-
-  return NextResponse.json(result);
-}

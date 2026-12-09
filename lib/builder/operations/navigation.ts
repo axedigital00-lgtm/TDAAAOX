@@ -13,6 +13,7 @@ import { findNode, zoneDe } from "@/lib/block-tree";
 import { appliquerActionDesign } from "@/lib/design-accueil";
 import { ErreurBuilder, type DonneesBoutique, type OperationBuilder } from "../types";
 import { adresseImageSure, remplacerImage } from "../images";
+import { echapperHtml as esc } from "@/lib/utils";
 
 export interface LienMenu { libelle: string; lien: string }
 export interface ColonnePied { titre: string; liens: LienMenu[] }
@@ -20,7 +21,6 @@ export interface NavigationSocle { principal?: LienMenu[]; pied?: ColonnePied[] 
 
 const invalide = (m: string) => new ErreurBuilder("INVALID_INPUT", m);
 const introuvable = (m: string) => new ErreurBuilder("NOT_FOUND", m);
-const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // ─── Liens autorisés ─────────────────────────────────────────────────────────
 const INTERNE = /^(produits(\/[\w-]{1,64})?|collections\/[a-z0-9-]{1,80}|p\/[a-z0-9-]{1,60}|a-propos|contact|mon-compte|wishlist|panier)?$/;

@@ -12,6 +12,7 @@
 import { parse, type HTMLElement as El } from "node-html-parser";
 import type { BlockNode, ThemeConfig } from "./theme-config";
 import { MANIFESTE_LIBRAIRIE } from "./axso-design-manifest";
+import { echapperHtml as echapper } from "@/lib/utils";
 
 // ponytail: lib/politiques.ts n'existe pas sur cette branche ; réimporter ce type quand elle sera fusionnée.
 type TypePolitique = "livraison" | "retours" | "confidentialite" | "cgv";
@@ -19,7 +20,6 @@ type TypePolitique = "livraison" | "retours" | "confidentialite" | "cgv";
 // Nom d'origine des designs (« HALLE », « CIRCUIT »…), comparé sans accents, casse ni ponctuation.
 const cleNom = (s: string) => s.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toUpperCase();
 const NOMS_DESIGNS = new Set(MANIFESTE_LIBRAIRIE.map((e) => cleNom(e.nom)));
-const echapper = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /**
  * Logo et « © 2026 HALLE » qui portent encore le nom du design → nom de la boutique, précédé

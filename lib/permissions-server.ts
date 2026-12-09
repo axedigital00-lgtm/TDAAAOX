@@ -69,7 +69,7 @@ export async function accesComplet(session: any): Promise<boolean> {
 }
 
 /**
- * Agents IA qui agissent sans confirmation (/api/ai/agent-*, copilote) : ils
+ * Agents IA qui agissent sans confirmation (lib/agents/*, consommés par lib/agent-consumer.ts) : ils
  * touchent plusieurs modules à la fois, donc réservés à un accès complet sur la
  * boutique (même règle que deleguer_vers_agent de Stella, lib/axia/droits.ts).
  * `palierPro` : agents autonomes promis à partir du Palier Pro.

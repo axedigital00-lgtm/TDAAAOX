@@ -13,6 +13,7 @@ import {
 import {
   MARQUE_SOURCE, PLAFOND_DEFAUT, controlerReferences, coutTexte, delaiReprise, estimer, jetons, periodeCourante, transition, verifierBudget,
 } from "./regles";
+import { slugify } from "@/lib/utils";
 
 export class ErreurStudio extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -343,7 +344,7 @@ async function executerVente(tenantId: string, studioId: string, texte: Fonction
 
 // ─── Publication en formation réelle ────────────────────────────────────────
 
-const slugifier = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "formation";
+const slugifier = (t: string) => slugify(t).slice(0, 60) || "formation";
 
 /**
  * Crée (ou met à jour) le produit « formation » de la boutique : chapitres, leçons, quiz corrigés côté

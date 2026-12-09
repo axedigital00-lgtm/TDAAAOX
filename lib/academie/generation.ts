@@ -4,6 +4,7 @@ import { z } from "zod";
 import { questionSchema, type Question } from "@/lib/formation/regles";
 import { CONSIGNE_VERITE, GABARITS, MAX_SOURCES, MARQUE_SOURCE } from "./regles";
 import type { FonctionTexte } from "./fournisseurs";
+import { echapperHtml as esc } from "@/lib/utils";
 
 export const briefSchema = z.object({
   theme: z.string().trim().min(3).max(200),
@@ -186,7 +187,6 @@ FAQ : seulement accès, format, rythme, prérequis — n'invente aucune politiqu
 
 // ─── Rendu HTML d'une leçon publiée ──────────────────────────────────────────
 
-const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const paras = (t: string) => t.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
 const ul = (xs: string[]) => (xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
 

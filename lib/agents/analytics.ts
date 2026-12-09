@@ -1,17 +1,6 @@
 // Agent Analytics — stats, tendances, rapport business complet
-import { NextResponse } from "next/server";
-import { refusAgentIA } from "@/lib/permissions-server";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { runAgent, type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
-import { z } from "zod";
-
-const schema = z.object({
-  messages: z.array(z.object({
-    role: z.enum(["user", "assistant"]),
-    content: z.string(),
-  })),
-});
+import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
 
 const PROMPT = `Tu es l'Agent Analytics d'Axso, data analyst expert en e-commerce africain.
 Tu transformes les données brutes en insights actionnables pour aider les marchands à croître.
@@ -318,22 +307,3 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
 
 // Exporté pour l'exécution autonome (lib/agent-consumer.ts)
 export { PROMPT, OUTILS, executeOutil };
-
-export async function POST(request: Request) {
-  try {
-    const session = await auth();
-    if (!session) return NextResponse.json({ message: "Non autorisé" }, { status: 401 });
-    const tenantId = (session.user as any)?.tenantId;
-    if (!tenantId) return NextResponse.json({ message: "Boutique introuvable" }, { status: 404 });
-    const refus = await refusAgentIA(session);
-    if (refus) return NextResponse.json({ error: refus.error, message: refus.error }, { status: refus.status });
-
-    const { messages } = schema.parse(await request.json());
-    const result = await runAgent(PROMPT, messages, OUTILS, tenantId, executeOutil);
-    return NextResponse.json(result);
-  } catch (err) {
-    if (err instanceof z.ZodError) return NextResponse.json({ message: "Format invalide" }, { status: 400 });
-    console.error("[AGENT/ANALYTICS]", err);
-    return NextResponse.json({ message: "Erreur agent analytics" }, { status: 500 });
-  }
-}

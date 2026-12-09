@@ -55,6 +55,12 @@ export function genererNumeroFacture(sequence: number): string {
 }
 
 // Slugifier un texte français
+/** Échappe un texte pour du HTML (contenu et attributs entre guillemets). */
+export const echapperHtml = (t: string) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Minuscules sans accents (recherches tolérantes). */
+export const sansAccents = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 export function slugify(text: string): string {
   return text
     .normalize("NFD")

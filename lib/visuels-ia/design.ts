@@ -6,6 +6,7 @@
 // Serveur uniquement (node-html-parser). Testé sur tous les designs dans tests/visuels-ia.test.ts.
 import { parse, type HTMLElement } from "node-html-parser";
 import { NB_GALERIE, PRODUITS_MAX, type Fiche } from "./regles";
+import { echapperHtml as echapper } from "@/lib/utils";
 
 export interface ContexteDesign { tenantId: string; couleurs: { fond?: string; accent?: string; texte?: string; surface?: string }; univers?: string[] }
 
@@ -112,7 +113,6 @@ function contient(parent: HTMLElement, enfant: HTMLElement) {
   for (let p = enfant.parentNode as HTMLElement | null; p; p = p.parentNode as HTMLElement | null) if (p === parent) return true;
   return false;
 }
-const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // ─── Textes ──────────────────────────────────────────────────────────────────
 

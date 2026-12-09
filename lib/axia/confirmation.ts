@@ -29,7 +29,7 @@ const SENSIBLES: Record<string, string> = {
   marquer_especes_remises: "Confirmer la remise des espèces d'un livreur",
   sync_fournisseurs: "Synchroniser les fournisseurs (peut changer les prix de vente)",
   creer_popup: "Créer un popup (actif tout de suite)",
-  // Outils des agents autonomes (app/api/ai/agent-*)
+  // Outils des agents autonomes (lib/agents/*)
   ajuster_prix_produit: "Changer un prix",
   creer_offre_flash: "Créer une offre flash",
   creer_code_vip: "Créer un code VIP",

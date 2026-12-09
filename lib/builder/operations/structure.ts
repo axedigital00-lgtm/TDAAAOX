@@ -8,7 +8,7 @@ import { findNode, genBlockId, insertNode, moveNode, removeNode, duplicateNode, 
 import { BLOCK_CATALOG, createDefaultNode, getCatalogEntry } from "@/lib/block-catalog";
 import { appliquerActionDesign, decrireAccueil, type ActionDesign } from "@/lib/design-accueil";
 import { appliquerActionFiche, SECTIONS_FICHE, type ActionFiche } from "@/lib/fiche-produit";
-import { slugify } from "@/lib/utils";
+import { slugify, sansAccents } from "@/lib/utils";
 import { REGLES, TRIS } from "../liaisons";
 import { DANGEREUX } from "../validation";
 import { ErreurBuilder, type DonneesBoutique, type OperationBuilder } from "../types";
@@ -373,7 +373,6 @@ export const PLANS: Record<string, { label: string; construire: (o: OptionsPlan,
   },
 };
 
-const sansAccents = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Choix d'un plan selon une intention en langage courant (« page pour présenter notre collection Ramadan »). */
 export function planPourIntention(intention: string, collections: { slug: string; nom: string }[]): { gabarit: string; collection?: { slug: string; nom: string } } {

@@ -1,22 +1,9 @@
 // Agent Livraison — routing livreurs, statuts commandes, exceptions
-import { NextResponse } from "next/server";
-import { refusAgentIA } from "@/lib/permissions-server";
 import { quotaCommandesAtteint } from "@/lib/abonnement";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { runAgent, type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
+import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
 import { changerStatutCommande, assignerLivreurCommande } from "@/lib/cycle-livraison";
 import { STATUTS_COURSE_ACTIVE } from "@/lib/commandes";
-import { estSensible, demanderConfirmation } from "@/lib/axia/confirmation";
-import { requireNiveau } from "@/lib/permissions-server";
-import { z } from "zod";
-
-const schema = z.object({
-  messages: z.array(z.object({
-    role: z.enum(["user", "assistant"]),
-    content: z.string(),
-  })),
-});
 
 const PROMPT = `Tu es l'Agent Livraison d'Axso, expert en logistique e-commerce pour l'Afrique.
 Tu optimises le routing des livreurs, gères les statuts et résous les exceptions de livraison.
@@ -189,27 +176,3 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
 
 // Exporté pour l'exécution autonome (lib/agent-consumer.ts)
 export { PROMPT, OUTILS, executeOutil };
-
-export async function POST(request: Request) {
-  try {
-    const session = await auth();
-    if (!session) return NextResponse.json({ message: "Non autorisé" }, { status: 401 });
-    const tenantId = (session.user as any)?.tenantId;
-    if (!tenantId) return NextResponse.json({ message: "Boutique introuvable" }, { status: 404 });
-    const refus = await refusAgentIA(session);
-    if (refus) return NextResponse.json({ error: refus.error, message: refus.error }, { status: refus.status });
-
-    // Mêmes droits qu'à la main, et actions sensibles soumises à l'accord du marchand
-    const refusNiveau = await requireNiveau(session, "commandes", "lecture");
-    if (refusNiveau) return NextResponse.json({ message: refusNiveau.error }, { status: refusNiveau.status });
-    const { messages } = schema.parse(await request.json());
-    const executer: ToolExecutor = (nom, args, tid) =>
-      estSensible(nom) ? demanderConfirmation(tid, nom, args, "agent-livraison", true) : executeOutil(nom, args, tid);
-    const result = await runAgent(PROMPT, messages, OUTILS, tenantId, executer);
-    return NextResponse.json(result);
-  } catch (err) {
-    if (err instanceof z.ZodError) return NextResponse.json({ message: "Format invalide" }, { status: 400 });
-    console.error("[AGENT/LIVRAISON]", err);
-    return NextResponse.json({ message: "Erreur agent livraison" }, { status: 500 });
-  }
-}

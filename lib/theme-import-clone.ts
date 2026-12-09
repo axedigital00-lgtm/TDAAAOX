@@ -25,6 +25,7 @@
 // dans le chrome cloné, jamais par une reconstruction du HTML/JS d'origine :
 // trop risqué sur un flux qui touche à de l'argent réel.
 import { parse, type HTMLElement as ParsedElement } from "node-html-parser";
+import { echapperHtml } from "@/lib/utils";
 
 export interface ProduitPourClone {
   id: string;
@@ -232,9 +233,6 @@ export function extraireChrome(params: {
 // carte produit (visuelle, bespoke par design, générée par une fonction JS
 // jamais exécutée) demande une extraction ponctuelle par IA, une fois par
 // fichier (lib/gemini.ts::extraireGabaritsLibrairie), jamais par boutique.
-function echapperHtml(s: string): string {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
 
 export function remplacerTokensCarte(gabarit: string, p: ProduitPourClone, slug: string): string {
   return gabarit

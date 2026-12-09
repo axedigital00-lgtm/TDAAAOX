@@ -8,6 +8,7 @@ import { elementsPrincipaux } from "./elements-arbre";
 import { PAGES, type PageEditee } from "./pages/pages";
 import { useT } from "@/components/I18nProvider";
 import { SECTIONS_FICHE } from "@/lib/fiche-produit";
+import { sansAccents as normaliser } from "@/lib/utils";
 
 // Sections de la fiche produit, avec les mots qu'un marchand y cherche.
 const MOTS_FICHE: Record<string, string> = {
@@ -30,7 +31,6 @@ export type ResultatRecherche =
 
 interface Item { cle: string; label: string; sous?: string; r: ResultatRecherche }
 
-const normaliser = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const sansBalises = (html: unknown) => (typeof html === "string" ? html.replace(/<[^>]*>/g, " ") : "");
 const textesConfig = (n: BlockNode) => {
   const c = n.config ?? {};

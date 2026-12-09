@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
+import { sansAccents } from "@/lib/utils";
 
 // Filtres du catalogue des designs AXSO. Les pastilles sont reconstruites
 // côté serveur avec les vraies catégories de la boutique
@@ -9,7 +10,6 @@ import { useSearchParams } from "next/navigation";
 // aucun HTML du design n'est modifié avant l'hydratation, seulement au clic.
 const CARTES = "[data-axs-embed-html] #plpGrid > [data-cat]";
 
-const sansAccents = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 function filtrer(garder: (carte: HTMLElement) => boolean) {
   let visibles = 0;

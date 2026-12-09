@@ -5,8 +5,7 @@ import { lireReglagesLivraison, trouverZone } from "@/lib/livraison-reglages";
 import { prisma } from "@/lib/prisma";
 import { synchroniserFournisseurs } from "@/lib/sync-fournisseurs";
 import { creerRetour, mettreAJourRetour } from "@/lib/remboursement";
-import { AVEC_EMAIL_REEL } from "@/lib/email";
-import { Resend } from "resend";
+import { AVEC_EMAIL_REEL, envoyerEmail } from "@/lib/email";
 import type { AgentTool, ToolExecutor } from "@/lib/agent-runner";
 import { getAxiaAgentById, AXIA_AGENTS } from "./agents";
 import { notifierMarchand } from "@/lib/notifications-marchand";
@@ -1792,12 +1791,10 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
           prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true } }),
         ]);
         if (!clients.length) return { succes: false, resultat: "Aucun client enregistré" };
-        const resend = new Resend(resendKey);
         let envoyes = 0;
         for (const c of clients) {
           try {
-            await resend.emails.send({ from: `${tenant?.nomBoutique} <noreply@axsoafrica.com>`, to: c.email!, subject: args.sujet, html: args.html.replace(/\{\{nom\}\}/g, c.nom) });
-            envoyes++;
+            if (await envoyerEmail({ from: `${tenant?.nomBoutique} <noreply@axsoafrica.com>`, to: c.email!, subject: args.sujet, html: args.html.replace(/\{\{nom\}\}/g, c.nom) })) envoyes++;
           } catch { /* continue */ }
         }
         return { succes: true, resultat: `✅ Campagne envoyée : ${envoyes}/${clients.length} emails` };
@@ -1872,10 +1869,9 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         const clients = await prisma.client.findMany({ where: { ...where, ...AVEC_EMAIL_REEL }, select: { email: true, nom: true }, take: 50 });
         if (!clients.length) return { succes: false, resultat: "Aucun client dans ce segment" };
         const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true } });
-        const resend = new Resend(resendKey);
         let envoyes = 0;
         for (const c of clients) {
-          try { await resend.emails.send({ from: `${tenant?.nomBoutique} <noreply@axsoafrica.com>`, to: c.email!, subject: args.sujet, html: args.html.replace(/\{\{nom\}\}/g, c.nom) }); envoyes++; } catch { /* continue */ }
+          try { if (await envoyerEmail({ from: `${tenant?.nomBoutique} <noreply@axsoafrica.com>`, to: c.email!, subject: args.sujet, html: args.html.replace(/\{\{nom\}\}/g, c.nom) })) envoyes++; } catch { /* continue */ }
         }
         return { succes: true, resultat: `✅ ${envoyes}/${clients.length} emails envoyés (segment: ${args.destinataires})` };
       }

@@ -1,17 +1,8 @@
 // Agent Growth — acquisition clients, parrainage, croissance organique africaine
-import { NextRequest, NextResponse } from "next/server";
-import { refusAgentIA } from "@/lib/permissions-server";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { emailReel } from "@/lib/email";
-import { Resend } from "resend";
-import { runAgent, type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
-import { writeMemory, readAllMemory, logDecision } from "@/lib/agent-memory";
-import { z } from "zod";
-
-const schema = z.object({
-  messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })).optional(),
-});
+import { emailReel, envoyerEmail } from "@/lib/email";
+import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
+import { writeMemory, logDecision } from "@/lib/agent-memory";
 
 const SYSTEM_PROMPT = `Tu es l'Agent Growth d'Axso — ton obsession : faire croître le nombre de clients et les revenus de la boutique.
 
@@ -227,7 +218,6 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
     }
 
     if (name === "campagne_acquisition_email") {
-      const resend = new Resend(process.env.RESEND_API_KEY);
       const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
 
       if (!tenant || !process.env.RESEND_API_KEY) {
@@ -242,7 +232,7 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
       let envoyes = 0;
       for (const client of clients) {
         if (!emailReel(client.email)) continue;
-        await resend.emails.send({
+        if (await envoyerEmail({
           from: `${tenant.nomBoutique} <noreply@axsoafrica.com>`,
           to: client.email,
           subject: args.sujet,
@@ -253,8 +243,7 @@ ${args.code_promo ? `<p><strong>Votre code exclusif : ${args.code_promo}</strong
 <p>Découvrez notre catalogue : <a href="${process.env.NEXT_PUBLIC_APP_URL ?? "https://axsoafrica.com"}/${tenant.slug}">${tenant.nomBoutique}</a></p>
 <p>Paiement Mobile Money disponible 📱</p>
 </div>`,
-        });
-        envoyes++;
+        })) envoyes++;
       }
 
       return { succes: true, resultat: `Campagne acquisition envoyée à ${envoyes} prospect(s)` };
@@ -297,31 +286,3 @@ ${args.code_promo ? `<p><strong>Votre code exclusif : ${args.code_promo}</strong
 
 // Exporté pour l'exécution autonome (lib/agent-consumer.ts)
 export { SYSTEM_PROMPT, OUTILS, executeOutil };
-
-export async function POST(req: NextRequest) {
-  const session = await auth();
-  const tenantId = (session?.user as any)?.tenantId;
-  if (!tenantId) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  const refus = await refusAgentIA(session);
-  if (refus) return NextResponse.json({ error: refus.error, message: refus.error }, { status: refus.status });
-  const body = schema.parse(await req.json());
-  const memoire = await readAllMemory(tenantId, "agent-growth");
-
-  const messages = body.messages ?? [
-    { role: "user" as const, content: "Analyse la croissance et propose les meilleures actions pour acquérir de nouveaux clients maintenant." },
-  ];
-
-  const devise = (await prisma.tenant.findUnique({ where: { id: tenantId }, select: { devise: true } }))?.devise ?? "XAF";
-  const result = await runAgent(
-    SYSTEM_PROMPT + `\n\nDEVISE DE LA BOUTIQUE : ${devise} — exprime TOUS les montants dans cette devise (les exemples ci-dessus sont en XAF).` + (Object.keys(memoire).length > 0
-      ? `\n\nTA MÉMOIRE :\n${Object.entries(memoire).map(([k, v]) => `- ${k}: ${v}`).join("\n")}`
-      : ""),
-    messages,
-    OUTILS,
-    tenantId,
-    executeOutil(tenantId),
-    7
-  );
-
-  return NextResponse.json(result);
-}

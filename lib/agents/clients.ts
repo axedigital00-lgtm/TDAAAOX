@@ -1,19 +1,7 @@
 // Agent Clients — segmentation, analyse comportementale, relance personnalisée
-import { NextResponse } from "next/server";
-import { refusAgentIA } from "@/lib/permissions-server";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { AVEC_EMAIL_REEL } from "@/lib/email";
-import { Resend } from "resend";
-import { runAgent, type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
-import { z } from "zod";
-
-const schema = z.object({
-  messages: z.array(z.object({
-    role: z.enum(["user", "assistant"]),
-    content: z.string(),
-  })),
-});
+import { AVEC_EMAIL_REEL, envoyerEmail } from "@/lib/email";
+import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
 
 const PROMPT = `Tu es l'Agent Clients d'Axso, spécialiste CRM et fidélisation pour l'e-commerce africain.
 Tu analyses la base clients pour identifier des opportunités de croissance et automatiser la relation client.
@@ -184,18 +172,16 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
         if (!clients.length) return { succes: false, resultat: "Aucun client dans ce segment" };
 
         const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true } });
-        const resend = new Resend(resendKey);
         let envoyes = 0;
 
         for (const client of clients) {
           try {
-            await resend.emails.send({
+            if (await envoyerEmail({
               from: `${tenant?.nomBoutique} <noreply@axsoafrica.com>`,
               to: client.email!,
               subject: args.sujet,
               html: args.html.replace(/\{\{nom\}\}/g, client.nom),
-            });
-            envoyes++;
+            })) envoyes++;
           } catch { /* continue */ }
         }
         return { succes: true, resultat: `✅ ${envoyes}/${clients.length} emails envoyés au segment "${args.destinataires}"` };
@@ -226,22 +212,3 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
 
 // Exporté pour l'exécution autonome (lib/agent-consumer.ts)
 export { PROMPT, OUTILS, executeOutil };
-
-export async function POST(request: Request) {
-  try {
-    const session = await auth();
-    if (!session) return NextResponse.json({ message: "Non autorisé" }, { status: 401 });
-    const tenantId = (session.user as any)?.tenantId;
-    if (!tenantId) return NextResponse.json({ message: "Boutique introuvable" }, { status: 404 });
-    const refus = await refusAgentIA(session);
-    if (refus) return NextResponse.json({ error: refus.error, message: refus.error }, { status: refus.status });
-
-    const { messages } = schema.parse(await request.json());
-    const result = await runAgent(PROMPT, messages, OUTILS, tenantId, executeOutil);
-    return NextResponse.json(result);
-  } catch (err) {
-    if (err instanceof z.ZodError) return NextResponse.json({ message: "Format invalide" }, { status: 400 });
-    console.error("[AGENT/CLIENTS]", err);
-    return NextResponse.json({ message: "Erreur agent clients" }, { status: 500 });
-  }
-}

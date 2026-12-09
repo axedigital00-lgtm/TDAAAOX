@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useDevise } from "@/components/dashboard/DeviseProvider";
 import { useT } from "@/components/I18nProvider";
 import { PolitiquePrix } from "@/components/dashboard/PolitiquePrix";
+import { slugify as autoSlug } from "@/lib/utils";
 type Etape = 1 | 2 | 3;
 
 interface Infos {
@@ -35,12 +36,6 @@ const LANGUES = [
   { id: "wo", label: "Wolof" },
   { id: "ar", label: "Arabe" },
 ];
-
-function autoSlug(nom: string) {
-  return nom.toLowerCase()
-    .normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-}
 
 export default function CreerFormationPage() {
   const t = useT();

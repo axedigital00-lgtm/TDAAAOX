@@ -1,28 +1,27 @@
 // Consommateur de tâches — le maillon qui manquait entre l'orchestrateur
 // (publierTache) et les agents (executeOutil) : jusqu'ici les tâches
 // publiées restaient en statut "pending" pour toujours, aucun code ne les
-// lisait. Ce module les exécute réellement, en mémoire, sans repasser par
-// une requête HTTP authentifiée (les agent-* routes exigent une session
-// utilisateur, incompatible avec une exécution cron).
+// lisait. Ce module les exécute réellement, en mémoire (prompts et outils
+// des agents : lib/agents/<nom>.ts).
 import { consommerTaches, marquerComplete, marquerEchec, type AgentId } from "./agent-bus";
 import { runAgent, type AgentTool, type ToolExecutor } from "./agent-runner";
 import { estSensible, demanderConfirmation } from "./axia/confirmation";
 
-import { SYSTEM_PROMPT as PROMPT_REVENUE, OUTILS as OUTILS_REVENUE, executeOutil as executeOutilRevenue } from "@/app/api/ai/agent-revenue/route";
-import { SYSTEM_PROMPT as PROMPT_VEILLE, OUTILS as OUTILS_VEILLE, executeOutil as executeOutilVeille } from "@/app/api/ai/agent-veille/route";
-import { SYSTEM_PROMPT as PROMPT_GROWTH, OUTILS as OUTILS_GROWTH, executeOutil as executeOutilGrowth } from "@/app/api/ai/agent-growth/route";
-import { SYSTEM_PROMPT as PROMPT_STOCK, OUTILS as OUTILS_STOCK, executeOutil as executeOutilStock } from "@/app/api/ai/agent-stock/route";
-import { SYSTEM_PROMPT as PROMPT_FIDELITE, OUTILS as OUTILS_FIDELITE, executeOutil as executeOutilFidelite } from "@/app/api/ai/agent-fidelite/route";
-import { PROMPT as PROMPT_MARKETING, OUTILS as OUTILS_MARKETING, executeOutil as executeOutilMarketing } from "@/app/api/ai/agent-marketing/route";
-import { PROMPT as PROMPT_ANALYTICS, OUTILS as OUTILS_ANALYTICS, executeOutil as executeOutilAnalytics } from "@/app/api/ai/agent-analytics/route";
-import { PROMPT as PROMPT_CLIENTS, OUTILS as OUTILS_CLIENTS, executeOutil as executeOutilClients } from "@/app/api/ai/agent-clients/route";
-import { PROMPT as PROMPT_PRODUITS, OUTILS as OUTILS_PRODUITS, executeOutil as executeOutilProduits } from "@/app/api/ai/agent-produits/route";
-import { PROMPT as PROMPT_LIVRAISON, OUTILS as OUTILS_LIVRAISON, executeOutil as executeOutilLivraison } from "@/app/api/ai/agent-livraison/route";
+import { SYSTEM_PROMPT as PROMPT_REVENUE, OUTILS as OUTILS_REVENUE, executeOutil as executeOutilRevenue } from "@/lib/agents/revenue";
+import { SYSTEM_PROMPT as PROMPT_VEILLE, OUTILS as OUTILS_VEILLE, executeOutil as executeOutilVeille } from "@/lib/agents/veille";
+import { SYSTEM_PROMPT as PROMPT_GROWTH, OUTILS as OUTILS_GROWTH, executeOutil as executeOutilGrowth } from "@/lib/agents/growth";
+import { SYSTEM_PROMPT as PROMPT_STOCK, OUTILS as OUTILS_STOCK, executeOutil as executeOutilStock } from "@/lib/agents/stock";
+import { SYSTEM_PROMPT as PROMPT_FIDELITE, OUTILS as OUTILS_FIDELITE, executeOutil as executeOutilFidelite } from "@/lib/agents/fidelite";
+import { PROMPT as PROMPT_MARKETING, OUTILS as OUTILS_MARKETING, executeOutil as executeOutilMarketing } from "@/lib/agents/marketing";
+import { PROMPT as PROMPT_ANALYTICS, OUTILS as OUTILS_ANALYTICS, executeOutil as executeOutilAnalytics } from "@/lib/agents/analytics";
+import { PROMPT as PROMPT_CLIENTS, OUTILS as OUTILS_CLIENTS, executeOutil as executeOutilClients } from "@/lib/agents/clients";
+import { PROMPT as PROMPT_PRODUITS, OUTILS as OUTILS_PRODUITS, executeOutil as executeOutilProduits } from "@/lib/agents/produits";
+import { PROMPT as PROMPT_LIVRAISON, OUTILS as OUTILS_LIVRAISON, executeOutil as executeOutilLivraison } from "@/lib/agents/livraison";
 
 interface AgentConfig {
   prompt: string;
   outils: AgentTool[];
-  // Normalise les deux formes rencontrées dans les routes agent-* : certaines
+  // Normalise les deux formes rencontrées dans les agents : certaines
   // exposent un executeOutil déjà lié au tenant (fonction fabrique), d'autres
   // un executeOutil direct à 3 arguments — voir agent-bus.ts::AgentId.
   buildExecutor: (tenantId: string) => ToolExecutor;

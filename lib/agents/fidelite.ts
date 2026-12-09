@@ -1,17 +1,8 @@
 // Agent Fidélité — programmes VIP, rétention, LTV maximum
-import { NextRequest, NextResponse } from "next/server";
-import { refusAgentIA } from "@/lib/permissions-server";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { emailReel } from "@/lib/email";
-import { Resend } from "resend";
-import { runAgent, type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
-import { writeMemory, readAllMemory, logDecision } from "@/lib/agent-memory";
-import { z } from "zod";
-
-const schema = z.object({
-  messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })).optional(),
-});
+import { emailReel, envoyerEmail } from "@/lib/email";
+import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
+import { writeMemory, logDecision } from "@/lib/agent-memory";
 
 const SYSTEM_PROMPT = `Tu es l'Agent Fidélité d'Axso — tu transformes chaque client en ambassadeur et multiplies leur valeur vie (LTV).
 
@@ -116,7 +107,6 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
       const il_y_a_60j = new Date(Date.now() - 60 * 24 * 3600 * 1000);
       const il_y_a_90j = new Date(Date.now() - 90 * 24 * 3600 * 1000);
 
-
       const vip = clients.filter((c) => c.totalDepense >= 50000);
       const reguliers = clients.filter((c) => c.totalCommandes >= 2 && c.totalDepense < 50000 && c.createdAt >= il_y_a_60j);
       const occasionnels = clients.filter((c) => c.totalCommandes === 1 && c.createdAt >= il_y_a_90j && c.createdAt < il_y_a_30j);
@@ -152,13 +142,12 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
       });
 
       if (args.message_personnalise !== false && tenant) {
-        const resend = new Resend(process.env.RESEND_API_KEY);
         let envoyes = 0;
 
         if (process.env.RESEND_API_KEY) {
           for (const client of clientsVIP) {
             if (!emailReel(client.email)) continue;
-            await resend.emails.send({
+            if (await envoyerEmail({
               from: `${tenant.nomBoutique} <noreply@axsoafrica.com>`,
               to: client.email,
               subject: `${client.nom}, vous êtes notre client(e) d'exception 👑`,
@@ -172,8 +161,7 @@ ${args.remise_exclusive ? `<div style="background:#f0f7ff;padding:15px;border-ra
 </div>` : ""}
 <p>Merci de votre confiance. Vous méritez le meilleur 🌟</p>
 </div>`,
-            });
-            envoyes++;
+            })) envoyes++;
           }
         }
 
@@ -225,10 +213,9 @@ ${args.remise_exclusive ? `<div style="background:#f0f7ff;padding:15px;border-ra
 
       let envoyes = 0;
       if (tenant && process.env.RESEND_API_KEY) {
-        const resend = new Resend(process.env.RESEND_API_KEY);
         for (const client of clients) {
           if (!emailReel(client.email)) continue;
-          await resend.emails.send({
+          if (await envoyerEmail({
             from: `${tenant.nomBoutique} <noreply@axsoafrica.com>`,
             to: client.email,
             subject: client.nom ? `${client.nom}, vous nous avez manqué 💙` : "Vous nous manquez 💙",
@@ -236,8 +223,7 @@ ${args.remise_exclusive ? `<div style="background:#f0f7ff;padding:15px;border-ra
 <p>Cela fait un moment qu'on ne vous a pas vu chez ${tenant.nomBoutique} — et on pense à vous.</p>
 <p>Pour fêter votre retour : <strong>${args.offre_remise}% de réduction</strong> avec le code <strong>${code}</strong></p>
 <p>Valable 7 jours — ne passez pas à côté ! 🎁</p>`,
-          });
-          envoyes++;
+          })) envoyes++;
         }
       }
 
@@ -313,30 +299,3 @@ ${args.remise_exclusive ? `<div style="background:#f0f7ff;padding:15px;border-ra
 
 // Exporté pour l'exécution autonome (lib/agent-consumer.ts)
 export { SYSTEM_PROMPT, OUTILS, executeOutil };
-
-export async function POST(req: NextRequest) {
-  const session = await auth();
-  const tenantId = (session?.user as any)?.tenantId;
-  if (!tenantId) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  const refus = await refusAgentIA(session);
-  if (refus) return NextResponse.json({ error: refus.error, message: refus.error }, { status: refus.status });
-  const body = schema.parse(await req.json());
-  const memoire = await readAllMemory(tenantId, "agent-fidelite");
-
-  const messages = body.messages ?? [
-    { role: "user" as const, content: "Analyse ma base clients et lance les meilleures actions de fidélisation maintenant." },
-  ];
-
-  const result = await runAgent(
-    SYSTEM_PROMPT + (Object.keys(memoire).length > 0
-      ? `\n\nTA MÉMOIRE :\n${Object.entries(memoire).map(([k, v]) => `- ${k}: ${v}`).join("\n")}`
-      : ""),
-    messages,
-    OUTILS,
-    tenantId,
-    executeOutil(tenantId),
-    7
-  );
-
-  return NextResponse.json(result);
-}

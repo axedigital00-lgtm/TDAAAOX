@@ -5,13 +5,14 @@
 // Pur (sans import serveur) : testé dans tests/axia-intention-rapide.test.ts.
 import { PAGES_DASHBOARD } from "./pages";
 import { PAGES as PAGES_CONSTRUCTEUR, type PageEditee } from "@/app/(dashboard)/dashboard/builder/pages/pages";
+import { sansAccents } from "@/lib/utils";
 
 export type Intention =
   | { type: "dashboard"; cle: string; chemin: string; nom: string }
   | { type: "boutique_publique" }
   | { type: "constructeur"; page: PageEditee; nom: string };
 
-const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+const norm = (t: string) => sansAccents(t)
   .replace(/[’`]/g, "'").replace(/[.!…]+$/g, "").replace(/\s+/g, " ").trim();
 
 // Synonymes en plus du nom et de la clé de chaque page (lib/axia/pages.ts).

@@ -14,6 +14,7 @@ import { changementsSensiblesMarque, listerGabarits, TOKENS, champReel, TYPES_GE
 import type { CtxOutil, OutilIA, ResultatIA } from "../../types";
 import { ko, modifier, ok, traduire } from "./commun";
 import { configs } from "./decouverte";
+import { echapperHtml as echapper } from "@/lib/utils";
 
 const objet = (properties: Record<string, any> = {}, required: string[] = []) => ({ type: "object" as const, properties, required });
 const lecture = { module: "boutique" as const, niveau: "lecture" as const };
@@ -184,7 +185,6 @@ export async function executer(nom: string, args: Record<string, any>, ctx: CtxO
   } catch (err) { return traduire(err); }
 }
 
-const echapper = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
 
 /** Le modèle ne fait que PROPOSER : la proposition est validée par l'opération (catalogue, valeurs, marque) puis par le moteur. */
 async function proposer(objectif: string, boutique: Record<string, unknown>) {

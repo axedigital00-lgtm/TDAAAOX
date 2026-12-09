@@ -1,18 +1,8 @@
 // Agent Revenue — optimise les prix, relance les paniers, booste les ventes
-import { NextRequest, NextResponse } from "next/server";
-import { refusAgentIA } from "@/lib/permissions-server";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { emailReel } from "@/lib/email";
-import { Resend } from "resend";
-import { runAgent, type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
-import { readAllMemory, writeMemory, logDecision } from "@/lib/agent-memory";
-import { z } from "zod";
-
-const schema = z.object({
-  messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() })).optional(),
-  mode: z.enum(["chat", "autonome"]).default("chat"),
-});
+import { emailReel, envoyerEmail } from "@/lib/email";
+import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
+import { writeMemory, logDecision } from "@/lib/agent-memory";
 
 const SYSTEM_PROMPT = `Tu es l'Agent Revenue d'Axso — ton seul objectif : maximiser le chiffre d'affaires du vendeur.
 
@@ -220,7 +210,6 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
     }
 
     if (name === "relancer_clients_abandons") {
-      const resend = new Resend(process.env.RESEND_API_KEY);
       const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
       if (!tenant || !process.env.RESEND_API_KEY) {
         return { succes: true, resultat: "Mode démo — relance simulée (RESEND_API_KEY non configurée)" };
@@ -239,7 +228,7 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
       let envoyes = 0;
       for (const client of clients) {
         if (!emailReel(client.email)) continue;
-        await resend.emails.send({
+        if (await envoyerEmail({
           from: `${tenant.nomBoutique} <noreply@axsoafrica.com>`,
           to: client.email,
           subject: client.nom ? `${client.nom}, on pense à toi 🌟` : "Une offre spéciale pour toi 🌟",
@@ -247,8 +236,7 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
 <p>Nous avons remarqué que vous n'avez pas encore finalisé votre commande chez <strong>${tenant.nomBoutique}</strong>.</p>
 ${args.code_promo ? `<p>Profitez de <strong>${args.code_promo}</strong> pour obtenir une réduction exclusive !</p>` : ""}
 <p>Notre équipe est disponible sur WhatsApp : <a href="https://wa.me/${tenant.whatsapp}">${tenant.whatsapp}</a></p>`,
-        });
-        envoyes++;
+        })) envoyes++;
       }
 
       await logDecision(tenantId, "agent-revenue", "relance_email",
@@ -321,32 +309,3 @@ ${args.code_promo ? `<p>Profitez de <strong>${args.code_promo}</strong> pour obt
 // Exporté pour l'exécution autonome (lib/agent-consumer.ts) — consomme les
 // tâches publiées par l'orchestrateur sans repasser par une requête HTTP.
 export { SYSTEM_PROMPT, OUTILS, executeOutil };
-
-export async function POST(req: NextRequest) {
-  const session = await auth();
-  const tenantId = (session?.user as any)?.tenantId;
-  if (!tenantId) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
-  const refus = await refusAgentIA(session);
-  if (refus) return NextResponse.json({ error: refus.error, message: refus.error }, { status: refus.status });
-  const body = schema.parse(await req.json());
-
-  const memoire = await readAllMemory(tenantId, "agent-revenue");
-  const contexteMemoire = Object.keys(memoire).length > 0
-    ? `\n\nTA MÉMOIRE :\n${Object.entries(memoire).map(([k, v]) => `- ${k}: ${v}`).join("\n")}`
-    : "";
-
-  const messages = body.messages ?? [
-    { role: "user" as const, content: "Analyse la boutique et prends les meilleures décisions pour maximiser les revenus maintenant." },
-  ];
-
-  const result = await runAgent(
-    SYSTEM_PROMPT + contexteMemoire,
-    messages,
-    OUTILS,
-    tenantId,
-    executeOutil(tenantId),
-    8
-  );
-
-  return NextResponse.json(result);
-}

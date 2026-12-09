@@ -21,6 +21,7 @@ import { FONTS } from "@/lib/theme-fonts";
 import { MANIFESTE_LIBRAIRIE } from "@/lib/axso-design-manifest";
 import { CONFIRMER_CHANGEMENT, parametresApercu } from "@/components/dashboard/ApercuDesign";
 import { useT } from "@/components/I18nProvider";
+import { sansAccents } from "@/lib/utils";
 
 // ─── Section library types ────────────────────────────────────────────────────
 const CUSTOM_SECTION_TYPES = [
@@ -56,7 +57,6 @@ const SOUS_BLOC_TYPES = [
 
 // ─── Section Library ──────────────────────────────────────────────────────────
 // Recherche dans les bibliothèques de sections (nom + description, sans accents).
-const sansAccents = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const correspond = (q: string, ...textes: (string | undefined)[]) => !q.trim() || sansAccents(textes.join(" ")).includes(sansAccents(q.trim()));
 
 function ChampRecherche({ value, onChange }: { value: string; onChange: (v: string) => void }) {

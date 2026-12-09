@@ -14,7 +14,7 @@ import { ordonnerParZone, zoneDe, type Zone } from "./block-tree";
 import { resolveThemeConfigAsync } from "./theme-config-server";
 import { prisma } from "./prisma";
 import { prixClient } from "./pricing";
-import { formatMontant, slugify } from "./utils";
+import { formatMontant, slugify, echapperHtml as esc } from "./utils";
 import { MANIFESTE_LIBRAIRIE } from "./axso-design-manifest";
 import { fichierDepuisSlugTheme } from "./axso-design-library";
 import { remplacerTokensCarte } from "./theme-import-clone";
@@ -88,7 +88,6 @@ const RE_GRILLE = /id="(homeGrid|plpGrid)"/;
 
 type Catalogue = { cartes: string[]; nb: number; categories: { slug: string; label: string }[] };
 
-const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // Filtres du catalogue : les designs livrent des catégories inventées
 // (« Vêtements, Accessoires, Maison ») dont le script a été retiré à l'import.

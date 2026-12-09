@@ -8,6 +8,7 @@ import ClesLicenceManager from "@/components/dashboard/ClesLicenceManager";
 import { useDevise } from "@/components/dashboard/DeviseProvider";
 import { useT } from "@/components/I18nProvider";
 import { PolitiquePrix } from "@/components/dashboard/PolitiquePrix";
+import { slugify as autoSlug } from "@/lib/utils";
 type Etape = 1 | 2 | 3 | 4;
 
 interface Infos {
@@ -60,10 +61,6 @@ export default function CreerLicencePage() {
     maxActivations: "1",
     dureeJours: "",
   });
-
-  const autoSlug = (nom: string) => nom.toLowerCase()
-    .normalize("NFD").replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
   const setNom = (nom: string) => {
     setInfos((p) => ({ ...p, nom, slug: p.slug || autoSlug(nom) }));

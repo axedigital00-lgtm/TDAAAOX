@@ -93,8 +93,7 @@ Page (serveur ou "use client")  ──fetch──▶  app/api/**/route.ts  ─�
 
 - Les règles métier partagées ont un « point de passage unique » dans `lib/` : `lib/cycle-livraison.ts`,
   `lib/remboursement.ts`, `lib/stock.ts`, `lib/wallet.ts`, `lib/commandes.ts` (constantes de statut).
-- La couche n'est pas étanche : de nombreuses routes appellent Prisma directement, et dix routes
-  `app/api/ai/agent-*/route.ts` exportent leur logique, importée ensuite par `lib/agent-consumer.ts`.
+- La couche n'est pas étanche : de nombreuses routes appellent Prisma directement.
 - 67 fichiers `page.tsx` sur 163 sont des composants client (`"use client"`).
 
 ### 2.4 Conventions
@@ -118,7 +117,7 @@ Page (serveur ou "use client")  ──fetch──▶  app/api/**/route.ts  ─�
 | Module | Pages | API | Services (`lib/`) |
 |---|---|---|---|
 | Boutique, thèmes, constructeur | `dashboard/boutique`, `dashboard/themes`, `dashboard/builder` (`panels.tsx` : 1696 lignes) | `api/tenant`, `api/tenants`, `api/themes` (+ `importer`, `provisionner`), `api/preview-theme`, `api/domaine` | `theme-config.ts`, `block-catalog.ts`, `block-tree.ts`, `vitrine-design.ts`, `axso-design-library.ts`, `axso-design-manifest.ts`, `theme-import-clone.ts`, `generate-store-config.ts` ; gabarits HTML dans `Templates/` (16 fichiers) |
-| Vitrine | `app/(storefront)/[slug]/*` | `api/storefront`, `api/recherche`, `api/stock/reserver`, `api/avis`, `api/pixel` | `fiche-produit.ts`, `pricing.ts`, `devise-visiteur.ts`, `pixels.ts` |
+| Vitrine | `app/(storefront)/[slug]/*` | `api/storefront`, `api/recherche`, `api/avis`, `api/pixel` | `fiche-produit.ts`, `pricing.ts`, `devise-visiteur.ts`, `pixels.ts` |
 | Catalogue | `dashboard/produits` (+ `nouveau`, `creer`, `[id]`, `categories`) | `api/produits`, `api/categories`, `api/variantesPrix`, `api/magic-import` | `categories-produits.ts`, `images-carrees.ts` |
 | Produits digitaux, formations, licences, bundles | `dashboard/produits/digital`, `[slug]/formation/[token]` | `api/produits/digitaux`, `api/formations`, `api/licences`, `api/telechargements`, `api/livraison-digitale` | `affiliation.ts::traiterPaiementDigital`, `bundle-delivery.ts`, `commandes.ts::accesDigitalOuvert` |
 | Commandes | `dashboard/commandes`, `dashboard/retours` | `api/commandes` (10 routes), `api/retours`, `api/tracking`, `api/suivi` | `commandes.ts`, `remboursement.ts` |
@@ -270,7 +269,7 @@ documentés en commentaire). Migrations dans `prisma/migrations/` (19, dont `con
 Relevé par recherche des routes sans `auth()`, garde admin, caisse ou sourcing (54 fichiers) :
 
 - **Vitrine** : `storefront/[slug]/{contact,newsletter,recherche}`, `storefront/wishlist`, `boutique/[slug]/zones`,
-  `livraison/calculer`, `codes-promo/verifier`, `stock/reserver`, `avis`, `tva`, `pixel`, `preview-theme`.
+  `livraison/calculer`, `codes-promo/verifier`, `avis`, `tva`, `pixel`, `preview-theme`.
 - **Commande** : `commandes/whatsapp-creer`.
 - **Accès par jeton** : `tracking/[token]`, `suivi`, `telechargements/[token]`, `formations/progression`,
   `licences/activer`, `affilie/[token]`, `equipe/accepter`, `pos/scanner/appairage/echange`.
@@ -337,8 +336,8 @@ s'appuie sur `lib/agent-runner.ts` et `lib/agents/definitions.ts` ; elle délèg
 
 ### 7.3 Agents autonomes
 
-- Dix routes `app/api/ai/agent-{revenue,veille,growth,stock,fidelite,marketing,analytics,clients,produits,livraison}/route.ts`,
-  chacune avec son invite, ses outils et son `executeOutil`.
+- Dix agents `lib/agents/{revenue,veille,growth,stock,fidelite,marketing,analytics,clients,produits,livraison}.ts`,
+  chacun avec son invite, ses outils et son `executeOutil` (sans route HTTP).
 - Bus : `lib/agent-bus.ts` (table `AgentTask`) ; mémoire et journal : `lib/agent-memory.ts` (`AgentMemory`, `AgentDecision`).
 - Orchestration : `lib/orchestrator.ts` (`orchestrerAutonomie`, objectifs `AgentGoal`), exécution des tâches par
   `lib/agent-consumer.ts`, qui applique `estSensible` / `demanderConfirmation`. Déclenchement : `app/api/cron/agents/route.ts`.
@@ -354,7 +353,6 @@ Le nom est interne : ce sont des appels sortants vers des services tiers, pas un
   `google_ads` ni `tiktok` ; `app/api/cron/publications/route.ts` laisse les posts TikTok en attente.
 - Liaison des comptes : `app/api/mcp/oauth/{google,meta}/*` avec paramètre `state` aléatoire en cookie
   (`lib/mcp/oauth-etat.ts`) ; `app/api/connecteurs/*` pour WhatsApp et Genuka.
-- `app/api/mcp/execute/route.ts` : point d'entrée générique, annoté « aucun appelant connu (à supprimer) ».
 
 ### 7.5 AXIA admin
 
@@ -503,11 +501,10 @@ Uniquement ce qui a été vu dans le code. Classés par gravité estimée.
 |---|---|---|
 | 19 | **Fichiers très gros** : 1932 lignes (`lib/axia/tools.ts`), 1696 (`builder/panels.tsx`), 1648 (`app/api/ai/universal/route.ts`), 1619 (`ProductPageClient.tsx`), 1239 (`inscription/page.tsx`), 1059 (`CheckoutForm.tsx`) | — |
 | 20 | **Deux moteurs d'agent et deux jeux d'outils** : `lib/axia/engine.ts` + `lib/axia/tools.ts` d'un côté, `lib/agent-runner.ts` + `app/api/ai/universal/route.ts` de l'autre ; deux listes d'agents (`lib/axia/agents.ts`, `lib/agents/definitions.ts`) | — |
-| 21 | **`lib/` importe des routes** : `lib/agent-consumer.ts` importe dix `app/api/ai/agent-*/route.ts` | `lib/agent-consumer.ts` |
 | 22 | **Validation inégale** : 115 routes lisent le corps JSON sans zod détecté dans le fichier (validation manuelle possible, non vérifiée route par route) | `app/api/**` |
 | 23 | **Typage contourné** : 526 `as any` dans `app`, `lib`, `components`, dont 272 `session.user as any` (la session n'est pas typée) | — |
 | 24 | Aucun `enum` Prisma : statuts en chaînes libres, cohérence portée par le code (`lib/commandes.ts`) ; valeurs héritées de `planType` encore gérées | `prisma/schema.prisma`, `lib/plans.ts` |
-| 25 | Code mort déclaré : `app/api/mcp/execute/route.ts` (« à supprimer ») ; connecteurs `google_ads` et `tiktok` au registre sans implémentation | `lib/mcp/registry.ts` |
+| 25 | Code mort déclaré : connecteurs `google_ads` et `tiktok` au registre sans implémentation | `lib/mcp/registry.ts` |
 | 26 | Couverture de tests faible : 48 tests pour 300 routes ; rien sur les commandes, l'authentification, les permissions ni le cloisonnement des boutiques | `tests/` |
 | 27 | Dossier `AXIA/` à la racine : projet Vite séparé avec ses propres `node_modules` (208 Mo). Rôle non vérifié | `AXIA/` |
 | 28 | Format d'erreur non uniforme entre routes (`error` ou `message`) | `lib/rate-limit.ts`, routes |

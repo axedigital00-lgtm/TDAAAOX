@@ -7,6 +7,7 @@ import { AVEC_EMAIL_REEL, envoyerCampagneEmail } from "@/lib/email";
 import { integrationActive } from "@/lib/integrations";
 import { envoyerGmail, rafraichirTokenGoogle } from "@/lib/mcp/connectors/gmail";
 import { lienDesinscription } from "@/lib/relances";
+import { echapperHtml as echapper } from "@/lib/utils";
 
 export const maxDuration = 60;
 
@@ -136,7 +137,6 @@ export async function POST(req: NextRequest) {
   });
 }
 
-const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 function construireHtml(corps: string, nom: string | null, boutique: string, desinscription: string) {
   // « Abonné newsletter » : inscrit sans nom (app/api/storefront/[slug]/newsletter).

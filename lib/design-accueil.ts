@@ -11,6 +11,7 @@ import { convertirDesignEnSections, type Analyseur, type ElementDesign } from "@
 import { moveNode, removeNode, duplicateNode, toggleNodeActif, zoneDe, findNode } from "@/lib/block-tree";
 import { estEntete } from "@/lib/agent-actions";
 import { majStyleElement, type ElementStyle, type EtatStyle, type ElementStyles } from "@/lib/element-styles";
+import { echapperHtml as echapper } from "@/lib/utils";
 
 const ATTR_EL = "data-axs-el";
 const genElId = () => `el_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -95,7 +96,6 @@ export type ActionDesign =
   | { action: "masquer_section" | "afficher_section" | "supprimer_section" | "dupliquer_section"; section: string }
   | { action: "deplacer_section"; section: string; index: number };
 
-const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const urlSure = (u: string) => /^(https?:\/\/|\/|#|mailto:|tel:|[a-z0-9-]+(\/|$))/i.test(u.trim()) && !/^\s*javascript:/i.test(u);
 const ETATS: EtatStyle[] = ["base", "hover", "tablet", "mobile"];
 const CHAMPS_STYLE = new Set(["police", "taille", "graisse", "interligne", "espacementLettres", "casse", "alignement", "couleur", "fond", "degrade", "imageFond", "bordureEpaisseur", "bordureCouleur", "rayon", "ombre", "ombreCouleur", "paddingHaut", "paddingDroite", "paddingBas", "paddingGauche", "margeHaut", "margeDroite", "margeBas", "margeGauche", "largeur", "largeurMax", "hauteur", "masque"]);

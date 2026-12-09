@@ -12,11 +12,11 @@ import { sectionDe, type Section } from "@/lib/command-center/rbac";
 import { avecQs } from "@/lib/command-center/contexte";
 import type { Source } from "@/lib/command-center/types";
 import { useT } from "@/components/I18nProvider";
+import { sansAccents as sansAccent } from "@/lib/utils";
 
 type Resultat = { id: string; type: string; titre: string; sous?: string; href?: string; question?: string; fr?: string };
 const ICONE: Record<string, typeof Search> = { Page: LayoutDashboard, Métrique: BarChart3, Rapport: FileText, Pays: Globe2, Fonctionnalité: Boxes, Marchand: Store, Commande: Receipt, Action: Hash, Question: Sparkles };
 
-const sansAccent = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const QUESTION = /^(why|pourquoi|quel|quels|quelle|quelles|comment|combien|show|which|what|how|give|donne|montre|explique|qu)/i;
 
 export function CommandBar({ sections, contexte, source }: { sections: Section[]; contexte: string; source: Source }) {

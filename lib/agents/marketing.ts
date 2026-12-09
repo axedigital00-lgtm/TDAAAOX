@@ -1,20 +1,8 @@
 // Agent Marketing — campagnes email, posts sociaux, codes promo + connecteurs MCP
-import { NextResponse } from "next/server";
-import { refusPalier } from "@/lib/permissions-server";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { AVEC_EMAIL_REEL } from "@/lib/email";
-import { Resend } from "resend";
-import { runAgent, type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
+import { AVEC_EMAIL_REEL, envoyerEmail } from "@/lib/email";
+import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
 import { executerOutilMcp } from "@/lib/mcp/executor";
-import { z } from "zod";
-
-const schema = z.object({
-  messages: z.array(z.object({
-    role: z.enum(["user", "assistant"]),
-    content: z.string(),
-  })),
-});
 
 const PROMPT = `Tu es l'Agent Marketing d'Axso — NOVA, experte en marketing digital pour l'e-commerce africain.
 
@@ -225,17 +213,15 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
         ]);
         if (!clients.length) return { succes: false, resultat: "Aucun client enregistré" };
 
-        const resend = new Resend(resendKey);
         let envoyes = 0;
         for (const client of clients) {
           try {
-            await resend.emails.send({
+            if (await envoyerEmail({
               from: `${tenant?.nomBoutique} <noreply@axsoafrica.com>`,
               to: client.email!,
               subject: args.sujet,
               html: args.html.replace(/\{\{nom\}\}/g, client.nom),
-            });
-            envoyes++;
+            })) envoyes++;
           } catch { /* continue */ }
         }
         return { succes: true, resultat: `✅ Campagne envoyée : ${envoyes}/${clients.length} emails` };
@@ -298,22 +284,3 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
 
 // Exporté pour l'exécution autonome (lib/agent-consumer.ts)
 export { PROMPT, OUTILS, executeOutil };
-
-export async function POST(request: Request) {
-  try {
-    const session = await auth();
-    if (!session) return NextResponse.json({ message: "Non autorisé" }, { status: 401 });
-    const tenantId = (session.user as any)?.tenantId;
-    if (!tenantId) return NextResponse.json({ message: "Boutique introuvable" }, { status: 404 });
-    const refus = await refusPalier(tenantId, "palier1", "L'accès aux agents IA");
-    if (refus) return NextResponse.json({ error: refus.error, message: refus.error }, { status: refus.status });
-
-    const { messages } = schema.parse(await request.json());
-    const result = await runAgent(PROMPT, messages, OUTILS, tenantId, executeOutil);
-    return NextResponse.json(result);
-  } catch (err) {
-    if (err instanceof z.ZodError) return NextResponse.json({ message: "Format invalide" }, { status: 400 });
-    console.error("[AGENT/MARKETING]", err);
-    return NextResponse.json({ message: "Erreur agent marketing" }, { status: 500 });
-  }
-}

@@ -11,6 +11,7 @@ import { comparer } from "./diff";
 import { risqueChangements } from "./risque";
 import { validerConfig } from "./validation";
 import { ErreurBuilder, type DonneesBoutique, type EtapeOperation, type OperationBuilder } from "./types";
+import { sansAccents } from "@/lib/utils";
 
 // ─── Schéma ──────────────────────────────────────────────────────────────────
 /** Zones nommées ; aussi « section:<id> » (une section précise) et « page:<slug> » (une page libre). */
@@ -68,7 +69,6 @@ export function validerIntention(brut: any, objectif: string): Intention | null 
 }
 
 // ─── Analyseur de mots-clés (repli sans modèle, commandes courtes) ───────────
-const sansAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 const COULEURS: Record<string, string> = {
   noir: "#000000", blanc: "#ffffff", rouge: "#e11d48", bleu: "#2563eb", vert: "#16a34a", jaune: "#facc15", orange: "#f97316",
