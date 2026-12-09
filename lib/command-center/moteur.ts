@@ -1,7 +1,7 @@
 // Moteur de métriques : toutes les métriques sont DÉFINIES ici (nom, formule,
 // unité, sens) et calculées sur n'importe quelle fenêtre et n'importe quel segment
 // à partir du jeu de données normalisé. Aucune page ne recalcule une métrique à sa façon.
-import type { Dataset, Marchand, Commande, PaiementAbonnement, EvtIA, EvtFonction, Fonction, PlanId } from "./types";
+import type { Dataset, Marchand, Commande, PaiementAbonnement, EvtIA, EvtFonction, Fonction } from "./types";
 import { JOUR, type Fenetre, type Filtres } from "./contexte";
 
 export type EtapeActivation = keyof Marchand["etapes"];
@@ -227,4 +227,3 @@ export function ventiler(v: Vue, id: string, w: Fenetre, dim: "pays" | "plan" | 
 /** Vue restreinte à un ensemble de marchands. */
 export function sousVue(v: Vue, ids: Set<string>) { const s = new Vue(v.ds, {}, ids, v.gmv90); s.etapeActivation = v.etapeActivation; return s; }
 
-export const PLAN_ORDRE: PlanId[] = ["palier0", "palier1", "palier2"];

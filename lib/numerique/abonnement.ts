@@ -108,11 +108,6 @@ export async function passeAdhesions(maintenant = new Date()) {
 
 // ─── Parcours ───────────────────────────────────────────────────────────────
 
-/** Formations d'un parcours (à livrer comme un bundle). */
-export async function formationsDuParcours(produitId: string): Promise<string[]> {
-  const p = await prisma.parcoursProduit.findUnique({ where: { produitId }, select: { etapes: { orderBy: { ordre: "asc" }, select: { formationProduitId: true } } } });
-  return p?.etapes.map((e) => e.formationProduitId) ?? [];
-}
 
 /** État d'un parcours pour un apprenant : étapes, certifiées, ouvertes, terminé. */
 export async function etatParcours(parcoursProduitId: string, apprenant: string) {

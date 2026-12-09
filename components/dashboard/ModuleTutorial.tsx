@@ -42,7 +42,7 @@ function cleVue(key: string) { return `axso-tutoriel-vu:${key}`; }
 // a une animation CSS avec transform (.ax-page-enter, présent sur TOUTES les
 // pages du dashboard) devient le containing block d'un position:fixed et
 // pousse la fenêtre bien en dessous du pli visible sur une page longue —
-// même bug déjà corrigé une fois pour PCOnlyGate.
+// même bug déjà corrigé une fois ailleurs.
 // Auto-affichage réservé au tutoriel d'accueil combiné (autoOpen=true, un
 // seul par boutique) ; tous les autres restent silencieux et ne s'ouvrent
 // que via le bouton "?" (BoutonRevoirTutoriel) — voir les props ci-dessus.

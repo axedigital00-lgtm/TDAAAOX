@@ -99,7 +99,3 @@ const sandbox: FulfillmentProvider = {
 
 export const PRESTATAIRES_LIVRAISON: FulfillmentProvider[] = [livreursAxso, sandbox];
 
-/** Prestataires utilisables pour un pays (le sandbox n'est jamais proposé pour une vraie commande). */
-export function prestatairesLivraison(pays: string): FulfillmentProvider[] {
-  return PRESTATAIRES_LIVRAISON.filter((p) => p.statut === "actif" && (p.pays === "tous" || p.pays.includes(pays as CodePays)));
-}

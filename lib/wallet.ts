@@ -7,7 +7,7 @@ import { prisma } from "./prisma";
 import { versXAF } from "./devise-convert";
 import { tauxDuJour } from "./taux-change";
 import { Prisma } from "@prisma/client";
-import { etatSequestre, finSequestre, minimumRetrait, arrondiDevise } from "./wallet-regles";
+import { etatSequestre, minimumRetrait, arrondiDevise } from "./wallet-regles";
 import { pousserAdmins } from "./push";
 import { envoyerAlerteRetrait } from "./email";
 import { notifierMarchand } from "./notifications-marchand";
@@ -326,11 +326,6 @@ export async function rembourserRetraitEchoue(retraitId: string): Promise<boolea
 const ventesEnSequestre = (walletId: string) =>
   prisma.walletTransaction.findMany({ where: { walletId, type: "CREDIT", disponibleLe: { gt: new Date() } }, select: { montant: true, disponibleLe: true } });
 
-/** Solde, disponible et en séquestre d'une boutique (null sans wallet). */
-export async function soldeDisponible(tenantId: string) {
-  const w = await prisma.wallet.findUnique({ where: { tenantId }, select: { id: true, solde: true, devise: true } });
-  return w ? { devise: w.devise, solde: w.solde, ...etatSequestre(w.solde, await ventesEnSequestre(w.id)) } : null;
-}
 
 export async function getWalletResume(tenantId: string) {
   const wallet = await prisma.wallet.findUnique({

@@ -325,31 +325,3 @@ export function corrigerLiensDesign<T extends ThemeConfig>(cfg: T, options: Opti
   if (cfg.builderTree?.length) out.builderTree = corrigerArbre(cfg.builderTree, options);
   return out;
 }
-
-// ─── FAQ de la boutique (/{slug}/faq) ────────────────────────────────────────
-// Rien d'inventé : les questions de la section FAQ de l'accueil (sections visibles d'un design :
-// <details><summary>Question</summary>Réponse</details>, ou section FAQ du thème si activée).
-// Aucune question : pas de page FAQ ni de lien.
-export interface QuestionFaq { question: string; reponse: string }
-
-export function extraireFaq(html: string | undefined): QuestionFaq[] {
-  if (!html || !/<details\b/i.test(html)) return [];
-  return parse(html).querySelectorAll("details").map((d) => {
-    const summary = d.querySelector("summary");
-    const question = summary?.text.replace(/\s+/g, " ").trim() ?? "";
-    summary?.remove();
-    return { question, reponse: d.text.replace(/\s+/g, " ").trim() };
-  }).filter((q) => q.question && q.reponse);
-}
-
-function htmlVisible(nodes: BlockNode[]): string {
-  return nodes.filter((n) => n.actif !== false).map((n) => (n.type === "embed-html" ? n.config?.html || "" : "") + htmlVisible(n.children ?? [])).join("");
-}
-
-export function faqBoutique(cfg: ThemeConfig): QuestionFaq[] {
-  const arbre = htmlVisible(cfg.builderTree ?? []);
-  const design = extraireFaq(arbre || cfg.builderHtml);
-  if (design.length) return design;
-  const f = cfg.sections?.faq;
-  return f?.actif ? (f.items ?? []).filter((q) => q.question?.trim() && q.reponse?.trim()) : [];
-}

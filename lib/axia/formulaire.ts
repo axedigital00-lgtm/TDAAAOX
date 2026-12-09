@@ -47,7 +47,6 @@ export function formulaireDansActions(actions: string[] | undefined): Formulaire
   return null;
 }
 
-export const estFormulaire = (a: string) => a.startsWith(MARQUE);
 
 /** Réponses du marchand mises en message pour Stella (une ligne par question, groupées par produit). */
 export function reponsesEnMessage(f: FormulaireFiche, rep: Record<string, string | string[]>): string {

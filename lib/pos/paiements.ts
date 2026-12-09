@@ -166,19 +166,3 @@ export async function ajouterPaiement(tx: Tx, ctx: ContextePos, p: NouveauPaieme
   return paiement;
 }
 
-/** Où en est le règlement d'une vente (paiements confirmés et remboursements). */
-export async function soldeVente(tx: Tx, commandeId: string): Promise<{ total: number; paye: number; credit: number; du: number; nonCouvert: number }> {
-  const [commande, paiements] = await Promise.all([
-    tx.commande.findUniqueOrThrow({ where: { id: commandeId }, select: { montantTotal: true } }),
-    tx.paiementVente.findMany({ where: { commandeId, statut: { in: ["confirme", "rembourse"] } }, select: { mode: true, montant: true } }),
-  ]);
-  const somme = (credit: boolean) => paiements.filter((p) => (p.mode === "credit") === credit).reduce((s, p) => s + p.montant, 0);
-  const paye = arrondir(somme(false), 2), credit = arrondir(somme(true), 2);
-  return {
-    total: commande.montantTotal, paye, credit,
-    /** Ce que le client doit encore (crédit compris). */
-    du: arrondir(commande.montantTotal - paye, 2),
-    /** Ce qu'aucun paiement ne couvre, pas même le crédit. */
-    nonCouvert: arrondir(commande.montantTotal - paye - credit, 2),
-  };
-}

@@ -34,23 +34,6 @@ export const PLATEFORMES = {
 
 export type Plateforme = keyof typeof PLATEFORMES;
 
-/** Retrouve la plateforme à partir d'un identifiant libre (« google_ads », « Meta Ads », « tiktok »…). */
-export function plateformeDepuis(id: string | null | undefined): Plateforme | null {
-  if (!id) return null;
-  const k = id.toLowerCase().replace(/[\s_]+/g, "-");
-  if (k in PLATEFORMES) return k as Plateforme;
-  if (k.startsWith("google-ads") || k === "googleads") return "google-ads";
-  if (k.startsWith("google-analytics") || k === "ga4") return "google-analytics";
-  if (k.startsWith("google")) return "google";
-  if (k.startsWith("meta") || k.includes("pixel-meta")) return "meta";
-  if (k.startsWith("facebook")) return "facebook";
-  if (k.startsWith("instagram")) return "instagram";
-  if (k.startsWith("tiktok")) return "tiktok";
-  if (k.startsWith("whatsapp")) return "whatsapp";
-  if (k.startsWith("snap")) return "snapchat";
-  if (k === "twitter") return "x";
-  return null;
-}
 
 /** Logo officiel d'une plateforme. `titre` : affiche le nom à côté. */
 export function LogoPlateforme({ p, taille = 20, titre, style, className }: { p: Plateforme; taille?: number; titre?: boolean; style?: CSSProperties; className?: string }) {

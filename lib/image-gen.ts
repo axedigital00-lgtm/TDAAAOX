@@ -51,11 +51,6 @@ export async function generateProductImage(opts: ImageGenOptions): Promise<strin
   }
 }
 
-/** Version historique attendue par les appelants existants — retourne "" plutôt que null en cas d'échec (pas d'image cassée dans l'UI). */
-export async function generateProductImageUrl(prompt: string, tenantId?: string): Promise<string> {
-  const url = await generateProductImage({ prompt, tenantId });
-  return url ?? "";
-}
 
 // Construit le prompt d'image d'un produit
 export function buildProductImagePrompt(nom: string, categorie: string, style = "product_white"): string {

@@ -304,7 +304,7 @@ export async function disponibilite(tenantId: string, produitId: string, variant
   const physique = !entrepotId ? total
     : estPrincipal ? total - lignes.filter((l) => l.entrepotId !== entrepotId).reduce((s, l) => s + l.quantite, 0)
     : somme((l) => l.quantite);
-  // Une réservation de variante sort déjà du stock de la variante (app/api/stock/reserver) : rien à retrancher une seconde fois.
+  // Une réservation de variante sort déjà du stock de la variante : rien à retrancher une seconde fois.
   const reserve = vId || (entrepotId && !estPrincipal) ? 0 : produit.stockReserve;
   const bloque = somme((l) => l.bloque);
   const endommage = somme((l) => l.endommage);

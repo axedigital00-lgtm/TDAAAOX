@@ -197,12 +197,6 @@ export const ficheFormationSchema = z.object({
   certifProjetsRequis: z.boolean().optional(),
 });
 
-export const sessionFormationSchema = z.object({
-  nom: z.string().trim().min(1).max(120),
-  debut: z.coerce.date(),
-  fin: z.coerce.date().nullable().optional(),
-  places: z.number().int().min(1).max(100000).nullable().optional(),
-}).refine((s) => !s.fin || s.fin > s.debut, "La fin doit suivre le début");
 
 /** Fin d'accès d'une formation achetée : null = à vie ; sinon durée choisie, bornée par la fin de cohorte. */
 export function finAccesFormation(p: { accesDureeJours: number | null; finSession?: Date | null }, depart = new Date()): Date | null {

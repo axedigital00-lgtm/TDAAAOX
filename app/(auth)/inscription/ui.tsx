@@ -7,9 +7,7 @@ import { useT } from "@/components/I18nProvider";
 import { palierJauge } from "@/lib/inscription";
 
 export const NOIR = "#111111";
-export const AMBRE = "#F5A623";
-export const AMBRE_FONCE = "#D4911A";
-// Courbe et décalages de l'entrée du hero (entree() de HeroSection).
+// Courbe et décalages de l'entrée des blocs.
 export const COURBE = "cubic-bezier(0.23,1,0.32,1)";
 
 export const CSS = `

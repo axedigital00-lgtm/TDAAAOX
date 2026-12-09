@@ -6,8 +6,6 @@ export const TYPES_EVENEMENT = ["webinaire", "masterclass", "atelier", "qr", "cl
 export const LIBELLE_TYPE: Record<string, string> = {
   webinaire: "Webinaire", masterclass: "Masterclass", atelier: "Atelier", qr: "Session Q&R", classe: "Classe récurrente", session: "Séance de bootcamp",
 };
-/** Produits livrés par une place (lib/livraison-numerique.ts). */
-export const TYPES_PRODUIT_LIVE = new Set(["evenement", "bootcamp"]);
 export const FUSEAU_DEFAUT = "Africa/Douala";
 /** Le lien reste ouvert après la fin prévue (débordement, retardataires). */
 export const GRACE_APRES_MIN = 30;

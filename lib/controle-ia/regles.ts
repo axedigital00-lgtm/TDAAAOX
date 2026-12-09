@@ -99,12 +99,6 @@ export function domaineOutil(o: { name: string; module: ModuleKey | null; niveau
   return Object.entries(DOMAINES).find(([, d]) => d.module === o.module && !d.parent)?.[0] ?? null;
 }
 
-/** Vrai si les scopes ouvrent ce domaine à ce niveau (écrire implique lire ; le domaine parent couvre ses sous-domaines). */
-export function scopeCouvre(scopes: string[], domaine: string, niveau: "lecture" | "ecriture"): boolean {
-  const parent = DOMAINES[domaine]?.parent;
-  const ok = (d: string) => scopes.includes(`axso:${d}:write`) || (niveau === "lecture" && scopes.includes(`axso:${d}:read`));
-  return ok(domaine) || (!!parent && ok(parent));
-}
 
 /** Fournisseur d'IA reconnu d'après le nom déclaré et l'adresse de retour (affichage et statistiques). */
 export function fournisseurDuClient(nom: string, redirectUri: string): "claude" | "chatgpt" | "gemini" | "autre" {

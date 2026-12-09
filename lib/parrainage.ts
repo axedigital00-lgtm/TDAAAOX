@@ -63,10 +63,6 @@ export async function crediterParrainSurAbonnement(p: { tenantId: string; plan: 
   }
 }
 
-/** Paiement annulé ou remboursé : la commission non versée disparaît. */
-export async function annulerCommissionParrainage(reference: string) {
-  return prisma.commissionParrainage.updateMany({ where: { reference, statut: "pending", retraitId: null }, data: { statut: "annulee" } });
-}
 
 export async function commissionsParrainageDuCompte(userId: string) {
   const liste = await prisma.commissionParrainage.findMany({ where: { parrainUserId: userId }, orderBy: { createdAt: "desc" }, take: 500 });

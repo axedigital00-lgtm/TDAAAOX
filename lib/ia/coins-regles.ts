@@ -1,8 +1,6 @@
 // Règles des coins IA : prix, marge, coins inclus et tarifs des modèles. Fonctions pures.
 export const COIN_FCFA = 200;
 export const MARGE = 4;
-/** Coût IA réel maximal qu'un coin peut couvrir en gardant la marge. */
-export const COUT_MAX_PAR_COIN_FCFA = COIN_FCFA / MARGE;
 
 export const COINS_BIENVENUE = 5;
 export const COINS_MENSUELS: Record<string, number> = { palier0: 0, palier1: 15, palier2: 60 };

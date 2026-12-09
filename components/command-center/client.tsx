@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Download, FileSpreadsheet, Printer, Search, UserPlus, BellRing, EyeOff, Users, Check, X, Loader2, RotateCw } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, FileSpreadsheet, Printer, Search, UserPlus, BellRing, EyeOff, Users, Check, X, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { formats, T_FR } from "@/lib/command-center/format";
 import { useT } from "@/components/I18nProvider";
@@ -220,8 +220,3 @@ export function ActionsInsight({ insightId, titre, lienMarchands, ids, source, p
   );
 }
 
-export function BoutonReessayer() {
-  const t = useT();
-  const router = useRouter();
-  return <button className="cc-btn cc-btn-sm" onClick={() => router.refresh()}><RotateCw size={12} />{t("Réessayer")}</button>;
-}

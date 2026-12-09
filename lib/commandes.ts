@@ -39,11 +39,6 @@ export function clientsInactifs(jours: number) {
   return { AND: [{ commandes: { some: {} } }, { commandes: { none: { createdAt: { gte: depuis } } } }] };
 }
 
-// Accès à un contenu digital acheté : commande payée (non remboursée) et lien
-// ni révoqué par le marchand ni arrivé au terme de la durée qu'il a choisie.
-export function accesDigitalOuvert(expireAt: Date | null, paiementStatut: string | null | undefined): boolean {
-  return paiementStatut === PAIEMENT.PAYE && (!expireAt || expireAt > new Date());
-}
 
 /** Fin d'accès : la durée choisie par le marchand sur le produit, sinon à vie (null). */
 export function finAcces(jours: number | null | undefined): Date | null {

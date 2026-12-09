@@ -60,9 +60,6 @@ function aConnecter(id: MoyenPaiement): PaymentProvider {
 
 export const PRESTATAIRES_PAIEMENT: PaymentProvider[] = [cod, aConnecter("mtn_momo"), aConnecter("orange_money"), aConnecter("wave")];
 
-export function prestatairePaiement(id: string): PaymentProvider | undefined {
-  return PRESTATAIRES_PAIEMENT.find((p) => p.id === id);
-}
 
 /**
  * Pour un pays : chaque moyen de paiement courant et l'adapter ACTIF qui

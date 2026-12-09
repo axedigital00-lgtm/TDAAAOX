@@ -58,4 +58,3 @@ export function exclusionsApresRefus(refuses: string[], candidats: Candidat[]) {
   return [...e];
 }
 
-export const assignationExpiree = (a: { statut: string; expireLe: Date }, maintenant: Date) => a.statut === "proposee" && a.expireLe <= maintenant;

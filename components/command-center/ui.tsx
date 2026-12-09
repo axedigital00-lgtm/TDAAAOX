@@ -68,7 +68,4 @@ export function Note({ children, ton = "info" }: { children: ReactNode; ton?: "i
   );
 }
 
-export function Squelette({ className }: { className?: string }) {
-  return <div className={cx("cc-skel", className)} aria-hidden />;
-}
 

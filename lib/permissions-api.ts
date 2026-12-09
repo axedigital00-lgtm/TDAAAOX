@@ -76,7 +76,6 @@ const MODULES_API: [string, ModuleKey | null][] = [
   ["/api/produits", "produits"],
   ["/api/variantesPrix", "produits"],
   ["/api/categories", "produits"],
-  ["/api/stock", "produits"],
   ["/api/entrepots", "produits"],
   ["/api/fournisseurs", "produits"],
   ["/api/formations", "produits"],

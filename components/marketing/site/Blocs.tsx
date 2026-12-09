@@ -149,29 +149,6 @@ export function CartesLiens({ items, colonnes = 3 }: { items: { titre: string; t
   );
 }
 
-/** Contenus annoncés mais pas encore publiés (blog, tutoriels, guides). */
-export function GrilleAVenir({ items, etiquette, image }: { items: { titre: string; tag?: string; detail?: string }[]; etiquette: string; image?: boolean }) {
-  return (
-    <div className="axm-grid axm-g3">
-      {items.map((it) => (
-        <div key={it.titre} className="axm-card" style={{ display: "flex", flexDirection: "column", gap: 10, minHeight: image ? undefined : 200, padding: image ? 0 : undefined }}>
-          {image && (
-            <div style={{ aspectRatio: "16 / 9", background: "var(--m-card-2)", display: "grid", placeItems: "center", position: "relative" }}>
-              <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden><circle cx="22" cy="22" r="21" fill="rgba(255,255,255,.12)" /><path d="M18 15l12 7-12 7z" fill="#fff" /></svg>
-              <span className="axm-theme__badge">{etiquette}</span>
-            </div>
-          )}
-          <div style={image ? { padding: "8px 24px 24px", display: "grid", gap: 8 } : { display: "contents" }}>
-            {it.tag && <p className="axm-muted" style={{ fontSize: 14, fontWeight: 600 }}>{it.tag}</p>}
-            <h3 className="axm-h4">{it.titre}</h3>
-            {it.detail && <p className="axm-muted" style={{ lineHeight: 1.55 }}>{it.detail}</p>}
-            {!image && <span className="axm-mock__tag" style={{ marginTop: "auto", width: "fit-content", background: "rgba(255,255,255,.1)", color: "var(--m-muted)" }}>{etiquette}</span>}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 const LEGAL = [
   { href: "/legal/cgu", label: "Conditions d’utilisation" },
