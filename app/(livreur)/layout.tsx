@@ -30,7 +30,7 @@ export default async function LivreurLayout({ children }: { children: React.Reac
 
   const livreur = await prisma.livreur.findFirst({
     where: { userId: (session.user as any)?.id },
-    include: { tenant: { select: { nomBoutique: true } } },
+    include: { tenant: { select: { nomBoutique: true } }, agence: { select: { nom: true } } },
   });
 
   if (!livreur) redirect("/connexion");
@@ -55,7 +55,7 @@ export default async function LivreurLayout({ children }: { children: React.Reac
             <div className="min-w-0">
               <p className="text-white font-semibold text-sm leading-none truncate">{t(livreur.nom.split(" ")[0])}</p>
               <p className="text-gray-500 text-xs truncate">
-                {t(livreur.tenant?.nomBoutique) || t("Livreur indépendant")}
+                {t(livreur.tenant?.nomBoutique) || livreur.agence?.nom || t("Livreur indépendant")}
               </p>
             </div>
           </div>
@@ -91,10 +91,12 @@ export default async function LivreurLayout({ children }: { children: React.Reac
           <div className="mb-5 rounded-2xl border border-[#EDA900]/25 bg-[#EDA900]/10 px-4 py-3 text-sm text-[#EDA900]">
             {livreur.valideAt
               ? t("Votre compte est suspendu. Contactez l'équipe Axso pour le réactiver.")
-              : t("Votre compte est en attente de validation par l'équipe Axso. Vous recevrez des livraisons dès qu'il sera validé.")}
+              : livreur.agence
+                ? t("Votre compte est en attente de validation par {0}. Vous recevrez ses courses dès qu'il sera validé.", livreur.agence.nom)
+                : t("Votre compte est en attente de validation par l'équipe Axso. Vous recevrez des livraisons dès qu'il sera validé.")}
           </div>
         )}
-        {!profilReseau && (
+        {!profilReseau && !livreur.agenceId && (
           <div className="axe-reseau">
             <p><b>{t("Rejoignez le réseau AXSO")}</b>{t("Complétez votre profil pour recevoir des courses de toutes les boutiques.")}</p>
             <Link href="/transporteur">{t("Compléter mon profil")}</Link>

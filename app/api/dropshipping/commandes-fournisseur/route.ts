@@ -129,6 +129,8 @@ export async function PATCH(req: Request) {
     const commande = await prisma.commande.findUnique({ where: { id: cf.commandeId }, select: { statut: true } });
     if (commande?.statut === statut || (statut === "expediee" && commande?.statut === "livree")) continue;
     const r = await changerStatutCommande({ commandeId: cf.commandeId, statut, acteur: { type: "marchand", tenantId, source: "interface" } });
+    // « Livrée » exige le code du client (lib/livraison-code.ts) : la commande reste en livraison, le marchand confirme avec le code.
+    if (!r.ok && r.code === "code_requis") return NextResponse.json({ commandeFournisseur: cf, avertissement: r.error });
     if (!r.ok && i === etapes.length - 1) return NextResponse.json({ error: r.error }, { status: r.status });
   }
 

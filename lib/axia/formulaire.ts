@@ -1,6 +1,6 @@
 // Mini-formulaire de Stella (outil poser_questions_fiche) : les questions qu'elle ne peut pas
 // deviner (prix, stock, tailles disponibles…) posées en une seule fois. Le résultat de l'outil
-// porte le formulaire sur sa première ligne ; la conversation (AxiaHomeClient, AxiaBulle) l'affiche
+// porte le formulaire sur sa première ligne ; la conversation (AxiaBulle) l'affiche
 // sous la réponse, et les réponses du marchand repartent à Stella comme un message.
 
 export type QuestionFiche = {

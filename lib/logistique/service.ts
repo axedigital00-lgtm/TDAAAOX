@@ -459,7 +459,8 @@ export async function repondreAssignation(userId: string, assignationId: string,
 
 const CHEMIN = ["en_attente", "confirmee", "en_preparation", "expediee"];
 /** Fait avancer la Commande par le cycle existant : stock, notifications et paiement restent gérés au même endroit. */
-async function synchroniserCommande(commandeId: string, tenantId: string, s: StatutCourse, echecRaison?: string | null) {
+// code : celui que le livreur a saisi (preuve OTP) — exigé par le cycle pour passer la commande à « livrée ».
+async function synchroniserCommande(commandeId: string, tenantId: string, s: StatutCourse, echecRaison?: string | null, code?: string | null) {
   const cible = statutCommandeDe(s);
   if (!cible) return;
   const cmd = await prisma.commande.findUnique({ where: { id: commandeId }, select: { statut: true } });
@@ -468,7 +469,7 @@ async function synchroniserCommande(commandeId: string, tenantId: string, s: Sta
   const etapes = cible === "livree" || cible === "tentative_echouee" ? [...CHEMIN, cible] : CHEMIN.slice(0, CHEMIN.indexOf(cible) + 1);
   const depart = cmd.statut === "tentative_echouee" ? CHEMIN.indexOf("en_preparation") : etapes.indexOf(cmd.statut);
   for (const statut of etapes.slice(Math.max(depart, 0) + (depart >= 0 ? 1 : 0))) {
-    const r = await changerStatutCommande({ commandeId, statut, acteur, echecRaison });
+    const r = await changerStatutCommande({ commandeId, statut, acteur, echecRaison, code: statut === "livree" ? code : undefined });
     if (!r.ok) throw new ErreurLogistique(r.error, r.status);
   }
 }
@@ -517,12 +518,16 @@ export async function livrerCourse(courseId: string, acteur: Acteur, p: { photo?
   if (c.preuvesRequises.includes("otp")) {
     if (cmd.codeEssais >= 5) throw new ErreurLogistique("Trop de codes incorrects : la boutique doit confirmer", 423);
     otpValide = !!cmd.codeLivraison && String(p.code ?? "").trim() === cmd.codeLivraison;
-    if (!otpValide && p.code != null) await prisma.commande.update({ where: { id: c.commandeId }, data: { codeEssais: { increment: 1 } } });
+    // Code faux : compté une fois ici, et on s'arrête — sinon changerStatutCommande le recomptait (2 essais pour 1 erreur).
+    if (!otpValide && p.code != null) {
+      await prisma.commande.update({ where: { id: c.commandeId }, data: { codeEssais: { increment: 1 } } });
+      throw new ErreurLogistique("Code de livraison incorrect", 422);
+    }
   }
   if (p.photo != null && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.photo)) throw new ErreurLogistique("Photo de preuve invalide");
   const preuve = { otpValide, signature: !!p.signature, photo: !!p.photoUrl || !!p.photo, confirmationClient: !!p.confirmationClient };
   if (!preuveSuffisante(c.preuvesRequises as PreuveRequise[], preuve)) throw new ErreurLogistique("Preuve de livraison incomplète ou code incorrect");
-  await synchroniserCommande(c.commandeId, c.tenantId, "livree");
+  await synchroniserCommande(c.commandeId, c.tenantId, "livree", null, p.code);
   const maintenant = new Date();
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.courseLivraison.updateMany({ where: { id: courseId, statut: c.statut }, data: { statut: "livree", livreeLe: maintenant, responsableIssue: "fournisseur" } });

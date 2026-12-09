@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { requireNiveau } from "@/lib/permissions-server";
-import { assignerLivreurCommande } from "@/lib/cycle-livraison";
+import { assignerLivreurCommande, confierCommandeAgence } from "@/lib/cycle-livraison";
 
 // Logique partagée avec Stella et les agents : lib/cycle-livraison.ts
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -13,7 +13,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (refus) return NextResponse.json({ error: refus.error }, { status: refus.status });
 
   const { id } = await params;
-  const { livreurId } = await req.json().catch(() => ({}));
+  const { livreurId, agenceId } = await req.json().catch(() => ({}));
+  // Course confiée à une agence de livraison : elle choisira le livreur parmi les siens.
+  if (typeof agenceId === "string" && agenceId) {
+    const r = await confierCommandeAgence({ commandeId: id, tenantId: (session.user as any)?.tenantId, agenceId });
+    if (!r.ok) return NextResponse.json({ error: r.error, code: r.code }, { status: r.status });
+    return NextResponse.json({ success: true, agenceNom: r.agenceNom });
+  }
   const r = await assignerLivreurCommande({ commandeId: id, tenantId: (session.user as any)?.tenantId, livreurId: livreurId || null, source: "interface" });
   if (!r.ok) return NextResponse.json({ error: r.error, code: r.code }, { status: r.status });
   return NextResponse.json({ success: true, livreurNom: r.livreurNom, whatsappLivreurUrl: r.whatsappLivreurUrl, whatsappClientUrl: r.whatsappClientUrl });

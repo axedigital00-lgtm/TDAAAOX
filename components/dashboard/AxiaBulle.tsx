@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X, Volume2, VolumeX, MessageCircle, Check, Loader2, Send, Paperclip } from "lucide-react";
+import { X, Volume2, VolumeX, Check, Loader2, Send, Paperclip } from "lucide-react";
 import { AxiaMark } from "@/components/dashboard/design-system/icons/Icon";
 import { useT } from "@/components/I18nProvider";
 import { useAbonnementOverlay } from "@/components/dashboard/AbonnementOverlayProvider";
@@ -142,6 +142,16 @@ export function AxiaBulle() {
     return () => window.removeEventListener("axia:assister", assister);
   }, [pro, openAbonnement]);
 
+  // Lien avec ?axia=… (boutons « Démarrer » des pages) : la bulle s'ouvre et pose la question, puis l'URL est nettoyée.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const question = url.searchParams.get("axia");
+    if (!question || question === "pro") return;
+    url.searchParams.delete("axia");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    window.dispatchEvent(new CustomEvent("axia:assister", { detail: { question } }));
+  }, [pathname]);
+
   useEffect(() => { finRef.current?.scrollIntoView({ block: "end" }); }, [messages, reflechit, panneau]);
   // Le cadre de l'admin (DashboardShell) réserve la place du panneau et réduit la barre latérale.
   useEffect(() => { window.dispatchEvent(new CustomEvent("axia:panneau", { detail: panneau })); }, [panneau]);
@@ -201,8 +211,7 @@ export function AxiaBulle() {
   }
 
   function demanderAxia(prompt: string) {
-    if (pathname === "/dashboard") window.dispatchEvent(new CustomEvent("axia:demander", { detail: prompt }));
-    else router.push(`/dashboard?axia=${encodeURIComponent(prompt)}`);
+    window.dispatchEvent(new CustomEvent("axia:assister", { detail: { question: prompt } }));
   }
 
   async function accepter(p: Proposition) {
@@ -327,11 +336,6 @@ export function AxiaBulle() {
                 <Paperclip size={15} />
               </button>
               <input ref={fichierRef} type="file" accept={ACCEPT_STELLA} multiple hidden onChange={joindre} />
-              {pathname !== "/dashboard" && (
-                <button type="button" className="axd-btn axd-btn--plain axd-btn--sm" onClick={() => { setPanneau(false); if (pro) router.push("/dashboard"); else openAbonnement("palier1", MESSAGE_PRO); }}>
-                  <MessageCircle size={13} /> {t("Ouvrir en plein écran")}
-                </button>
-              )}
               <button type="submit" disabled={reflechit || envoiPhotos || (!saisie.trim() && !photos.length)} className="axd-btn axd-btn--primary axd-btn--sm" style={{ marginLeft: "auto" }}>
                 <Send size={13} />{t("Envoyer")}
               </button>

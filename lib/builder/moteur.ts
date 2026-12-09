@@ -9,6 +9,8 @@ import type { ThemeConfig } from "@/lib/theme-config";
 import { comparer, resumer, type Changement } from "./diff";
 import { ErreurBuilder, type DonneesBoutique, type EtapeOperation, type OperationBuilder } from "./types";
 import { validerConfig } from "./validation";
+import { lireReglages } from "@/lib/commande-express/reglages";
+import { commandeExpressSurFiche } from "@/lib/fiche-produit";
 
 const GARDER_VERSIONS = 60;
 const TAILLE_MAX = 3_000_000; // caractères de JSON : au-delà, la config ne passe plus raisonnablement en base
@@ -19,13 +21,14 @@ const copie = <T,>(v: T): T => JSON.parse(JSON.stringify(v ?? {}));
 export interface Auteur { userId: string; connexionId?: string; client?: string; fournisseur?: string }
 
 export async function donneesBoutique(tenantId: string): Promise<DonneesBoutique> {
-  const [t, collections, produits] = await Promise.all([
+  const [t, collections, produits, express] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { slug: true, nomBoutique: true, devise: true, whatsapp: true, whatsappNumero: true } }),
     prisma.collection.findMany({ where: { tenantId, actif: true }, select: { slug: true, nom: true }, take: 100 }),
     prisma.produit.findMany({ where: { tenantId }, select: { id: true, nom: true }, orderBy: { ventes: "desc" }, take: 200 }),
+    lireReglages(tenantId),
   ]);
   if (!t) throw new ErreurBuilder("NOT_FOUND", "Boutique introuvable.");
-  return { slug: t.slug, nom: t.nomBoutique, devise: t.devise, whatsapp: t.whatsappNumero || t.whatsapp || "", collections, produits };
+  return { slug: t.slug, nom: t.nomBoutique, devise: t.devise, whatsapp: t.whatsappNumero || t.whatsapp || "", collections, produits, autreMoyenCommande: commandeExpressSurFiche(express) };
 }
 
 /** Brouillon en cours, ou copie de la version en ligne s'il n'y en a pas. */

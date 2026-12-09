@@ -147,6 +147,8 @@ export async function envoyerConfirmationCommande(params: {
   boutique: string;
   // Achat digital payé : lien vers la page d'accès (fichiers, formation, clés) — comme Chariow.
   lienAcces?: string;
+  // Commande physique : page de suivi de la livraison (lib/notifications-commande.ts).
+  lienSuivi?: string;
 }): Promise<boolean> {
   // true seulement si Resend a accepté l'envoi : jamais « e-mail envoyé » sans cette confirmation.
   const resend = getResendClient();
@@ -192,7 +194,8 @@ export async function envoyerConfirmationCommande(params: {
       <h3>Récapitulatif :</h3>
       <pre>${lignesProduits}</pre>
       <p><strong>Total : ${params.montantTotal} ${params.devise}</strong></p>
-      <p>Vous recevrez une notification dès que votre commande est expédiée.</p>
+      <p>Vous serez prévenu à chaque étape de la livraison.</p>
+      ${params.lienSuivi ? `<p><a href="${params.lienSuivi.replace(/"/g, "&quot;")}">Suivre ma commande</a></p>` : ""}
       <br/>
       <p>L'équipe ${params.boutique} via Axso</p>
     `,

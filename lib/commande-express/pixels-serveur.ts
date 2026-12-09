@@ -8,22 +8,53 @@ import { chiffrer, dechiffrer } from "@/lib/chiffrement";
 import { listePixels } from "@/lib/pixels";
 import { normaliserTelephone } from "@/lib/devise-convert";
 
-export type ReglagesPixels = { metaToken?: string; tiktokToken?: string; metaTestCode?: string; modePurchase?: "creation" | "confirmation" };
+// Chez Meta comme chez TikTok, chaque pixel (jeu de données) a son propre jeton d'accès : un jeton par pixel
+// (metaJetons / tiktokJetons, indexés par ID de pixel). L'ancien jeton unique (metaToken / tiktokToken) reste
+// lu et sert de jeton commun aux pixels sans jeton propre (un utilisateur système Meta couvre plusieurs pixels).
+export type Reseau = "meta" | "tiktok";
+export type ReglagesPixels = {
+  metaToken?: string; tiktokToken?: string; metaJetons?: Record<string, string>; tiktokJetons?: Record<string, string>;
+  metaTestCode?: string; modePurchase?: "creation" | "confirmation";
+};
+export type MajPixels = {
+  metaToken?: string; tiktokToken?: string; metaJetons?: Record<string, string>; tiktokJetons?: Record<string, string>;
+  metaTestCode?: string; modePurchase?: string;
+};
 
 const sha = (s: string) => createHash("sha256").update(s.trim().toLowerCase()).digest("hex");
+const clair = (v?: string) => (v ? dechiffrer(v) ?? undefined : undefined);
+const jetonsClairs = (m: unknown) => Object.fromEntries(Object.entries(m && typeof m === "object" ? m as Record<string, string> : {})
+  .map(([k, v]) => [k, clair(v)]).filter((x): x is [string, string] => !!x[1]));
 
 /** Réglages lus, jetons déchiffrés (jamais renvoyés au navigateur). */
 export function lirePixels(brut: unknown): ReglagesPixels {
   const r = (brut ?? {}) as ReglagesPixels;
-  return { ...r, metaToken: r.metaToken ? dechiffrer(r.metaToken) ?? undefined : undefined, tiktokToken: r.tiktokToken ? dechiffrer(r.tiktokToken) ?? undefined : undefined, modePurchase: r.modePurchase === "confirmation" ? "confirmation" : "creation" };
+  return {
+    ...r, metaToken: clair(r.metaToken), tiktokToken: clair(r.tiktokToken), metaJetons: jetonsClairs(r.metaJetons), tiktokJetons: jetonsClairs(r.tiktokJetons),
+    modePurchase: r.modePurchase === "confirmation" ? "confirmation" : "creation",
+  };
 }
 
-/** Enregistrement : un jeton vide garde l'ancien, « - » l'efface. */
-export function ecrirePixels(avant: unknown, maj: { metaToken?: string; tiktokToken?: string; metaTestCode?: string; modePurchase?: string }): Prisma.InputJsonValue {
+/** Jeton à utiliser pour un pixel : le sien, sinon le jeton commun. */
+export const jetonPixel = (p: ReglagesPixels, reseau: Reseau, pixel: string) =>
+  (reseau === "meta" ? p.metaJetons?.[pixel] ?? p.metaToken : p.tiktokJetons?.[pixel] ?? p.tiktokToken) || undefined;
+
+/** Au moins un jeton (commun ou par pixel) enregistré. */
+export const aDesJetons = (p: ReglagesPixels) =>
+  !!(p.metaToken || p.tiktokToken || Object.keys(p.metaJetons ?? {}).length || Object.keys(p.tiktokJetons ?? {}).length);
+
+/** Enregistrement : un jeton vide garde l'ancien, « - » l'efface (jeton commun comme jeton d'un pixel). */
+export function ecrirePixels(avant: unknown, maj: MajPixels): Prisma.InputJsonValue {
   const a = (avant ?? {}) as ReglagesPixels;
   const jeton = (nouveau: string | undefined, ancien: string | undefined) => nouveau === "-" ? undefined : nouveau?.trim() ? chiffrer(nouveau.trim()) : ancien;
+  const jetons = (nouveaux: Record<string, string> | undefined, anciens: Record<string, string> | undefined) => {
+    const m = { ...(anciens ?? {}) };
+    for (const [pixel, v] of Object.entries(nouveaux ?? {})) { const j = jeton(v, m[pixel]); if (j) m[pixel] = j; else delete m[pixel]; }
+    return Object.keys(m).length ? m : undefined;
+  };
   return JSON.parse(JSON.stringify({
     metaToken: jeton(maj.metaToken, a.metaToken), tiktokToken: jeton(maj.tiktokToken, a.tiktokToken),
+    metaJetons: jetons(maj.metaJetons, a.metaJetons), tiktokJetons: jetons(maj.tiktokJetons, a.tiktokJetons),
     metaTestCode: maj.metaTestCode === undefined ? a.metaTestCode : maj.metaTestCode.trim() || undefined,
     modePurchase: maj.modePurchase === "confirmation" ? "confirmation" : maj.modePurchase === "creation" ? "creation" : a.modePurchase ?? "creation",
   }));
@@ -77,29 +108,39 @@ async function poster(url: string, corps: unknown, entetes: Record<string, strin
   } catch (err) { return { ok: false, detail: (err as Error).message.slice(0, 200) }; }
 }
 
-/** Envoie l'achat aux plateformes configurées ; renvoie le résultat par plateforme (rien si non configuré). */
-export async function envoyerAchat(tenantId: string, e: Evenement) {
+export type ResultatPixel = { ok: boolean; detail?: string; at: string };
+
+/** Envoie l'achat à chaque pixel qui a un jeton (le sien ou le commun), en parallèle : même event_id partout
+ *  (déduplication), un échec n'empêche pas les autres. Résultat par pixel, clé « meta:ID » / « tiktok:ID ». */
+export async function envoyerAuxPixels(pixels: Record<Reseau, string[]>, p: ReglagesPixels, e: Evenement, seul?: { reseau: Reseau; pixel: string }) {
+  const at = new Date().toISOString();
+  const envois = (["meta", "tiktok"] as const).flatMap((reseau) => pixels[reseau]
+    .filter((pixel) => !seul || (seul.reseau === reseau && seul.pixel === pixel))
+    .flatMap((pixel) => {
+      const jeton = jetonPixel(p, reseau, pixel);
+      if (!jeton) return [];
+      const envoi = reseau === "meta"
+        ? poster(`https://graph.facebook.com/v21.0/${encodeURIComponent(pixel)}/events?access_token=${encodeURIComponent(jeton)}`, corpsMeta(e, p.metaTestCode))
+        : poster("https://business-api.tiktok.com/open_api/v1.3/event/track/", corpsTiktok(pixel, e), { "Access-Token": jeton });
+      return [envoi.then((r) => [`${reseau}:${pixel}`, { ...r, at }] as const)];
+    }));
+  return Object.fromEntries(await Promise.all(envois)) as Record<string, ResultatPixel>;
+}
+
+/** Envoie l'achat aux pixels de la boutique (tous, ou un seul pour le test) ; rien si aucun jeton. */
+export async function envoyerAchat(tenantId: string, e: Evenement, seul?: { reseau: Reseau; pixel: string }) {
   const [tenant, reglages] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { metaPixelId: true, tiktokPixelId: true } }),
     prisma.reglagesCommandeExpress.findUnique({ where: { tenantId }, select: { pixelsServeur: true } }),
   ]);
-  const p = lirePixels(reglages?.pixelsServeur);
-  const resultats: Record<string, { ok: boolean; detail?: string; at: string }> = {};
-  const at = new Date().toISOString();
-  if (p.metaToken) for (const pixel of listePixels(tenant?.metaPixelId).slice(0, 3)) {
-    resultats[`meta:${pixel}`] = { ...(await poster(`https://graph.facebook.com/v21.0/${encodeURIComponent(pixel)}/events?access_token=${encodeURIComponent(p.metaToken)}`, corpsMeta(e, p.metaTestCode))), at };
-  }
-  if (p.tiktokToken) for (const pixel of listePixels(tenant?.tiktokPixelId).slice(0, 3)) {
-    resultats[`tiktok:${pixel}`] = { ...(await poster("https://business-api.tiktok.com/open_api/v1.3/event/track/", corpsTiktok(pixel, e), { "Access-Token": p.tiktokToken })), at };
-  }
-  return resultats;
+  return envoyerAuxPixels({ meta: listePixels(tenant?.metaPixelId), tiktok: listePixels(tenant?.tiktokPixelId) }, lirePixels(reglages?.pixelsServeur), e, seul);
 }
 
 /** Achat d'une commande Releasit, à la création ou à la confirmation selon le réglage du marchand. */
 export async function envoyerAchatCommande(tenantId: string, ficheId: string, moment: "creation" | "confirmation", contexte: { ip?: string | null; userAgent?: string | null } = {}) {
   const r = await prisma.reglagesCommandeExpress.findUnique({ where: { tenantId }, select: { pixelsServeur: true } });
   const p = lirePixels(r?.pixelsServeur);
-  if ((!p.metaToken && !p.tiktokToken) || p.modePurchase !== moment) return null;
+  if (!aDesJetons(p) || p.modePurchase !== moment) return null;
   const fiche = await prisma.commandeExpress.findFirst({ where: { id: ficheId, tenantId }, select: { id: true, commandeId: true, source: true, pixels: true } });
   if (!fiche?.commandeId || (fiche.pixels as { envoye?: boolean } | null)?.envoye) return null;
   const c = await prisma.commande.findFirst({ where: { id: fiche.commandeId, tenantId }, select: { numero: true, montantTotal: true, devise: true, clientTelephone: true, clientNom: true, ville: true, pays: true, createdAt: true, lignes: { select: { produitId: true } } } });

@@ -17,6 +17,8 @@ const REGLES: Record<string, Regle> = {
   ajouter_fournisseur: E("produits"), creer_entrepot: E("produits"), sync_fournisseurs: E("produits"), router_commande_fournisseur: E("produits"),
   // Boutique
   lire_boutique: L("boutique"), lister_regles_livraison: L("boutique"), calculer_frais_livraison: L("boutique"), verifier_badges: L("boutique"),
+  // Moyens de paiement : comme Paramètres › Moyens de paiement (module paramètres).
+  lister_moyens_paiement: L("parametres"), configurer_moyens_paiement: E("parametres"),
   publier_boutique: E("boutique"), modifier_boutique: E("boutique"), configurer_livraison: E("boutique"), ajouter_regle_livraison: E("boutique"),
   personnaliser_page_boutique: E("boutique"), modifier_design_accueil: E("boutique"), modifier_theme: E("boutique"), modifier_page: E("boutique"), modifier_couleurs: E("boutique"), creer_popup: E("boutique"),
   // Commandes

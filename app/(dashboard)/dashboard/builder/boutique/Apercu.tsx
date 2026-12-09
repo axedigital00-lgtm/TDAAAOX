@@ -13,6 +13,7 @@ import { StorefrontTypography } from "@/components/storefront/StorefrontTypograp
 import { StyleCss } from "@/components/storefront/StyleCss";
 import { NavigationDesign } from "@/components/storefront/NavigationDesign";
 import { AnimationsDesign } from "@/components/storefront/AnimationsDesign";
+import { MenuMobileApercu } from "@/components/storefront/MenuRailsDesign";
 import { nomNoeud } from "./libelles";
 import { ATTR_EL, cibleSelectionnable, genElId, nomElement } from "./elements-dom";
 import { useSurvol, cssSelection } from "../SurvolApercu";
@@ -156,6 +157,7 @@ export function Apercu({ config, tree, slug, collections, device, selectedId, on
         }}
       >
         {cssDesign && <StyleCss css={cssDesign} />}
+        {config.builderCss && <MenuMobileApercu racine={racine} />}
         {selectedEl && <StyleCss css={cssSelection(selectedEl)} />}
         {/* Vidéo, carte… intégrées : l'iframe avalait le clic, rien n'était sélectionnable dessus. */}
         <StyleCss css="[data-embed-noeud] iframe{pointer-events:none}" />

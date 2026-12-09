@@ -5,6 +5,8 @@ import { formatDate, dateRelative } from "@/lib/utils";
 import { Truck, MapPin, CheckCircle, XCircle, Bike, Car, Package, Navigation, UserCheck, ExternalLink } from "lucide-react";
 import { getAdminSession, getAdminSessionPour, estAdminComplet } from "@/lib/admin-auth";
 import { changerActivationLivreur } from "@/lib/admin-actions";
+import { suspendreFournisseur } from "@/lib/logistique/service";
+import { STATUTS_COURSE_ACTIVE } from "@/lib/commandes";
 import { revalidatePath } from "next/cache";
 import { getT } from "@/lib/i18n/serveur";
 
@@ -19,6 +21,18 @@ async function basculerActif(formData: FormData) {
   await changerActivationLivreur(id, !livreur.actif); // partagé avec Stella admin
   revalidatePath("/admin/livreurs");
   revalidatePath("/admin");
+}
+
+// Suspendre ou rétablir une agence de livraison (journalisé, lib/logistique/service.ts).
+// Sa validation se fait sur ses documents, dans Admin › Logistique.
+async function basculerAgence(formData: FormData) {
+  "use server";
+  const admin = await getAdminSession();
+  if (!estAdminComplet(admin)) return;
+  const id = String(formData.get("id"));
+  const suspendre = formData.get("suspendre") === "1";
+  await suspendreFournisseur(admin!.userId, id, suspendre, suspendre ? "Suspendue par l'équipe AXSO" : null).catch(() => {});
+  revalidatePath("/admin/livreurs");
 }
 
 const VEHICULES: Record<string, { label: string; icon: any }> = {
@@ -48,12 +62,13 @@ export default async function AdminLivreursPage() {
   const peutModifier = estAdminComplet(session);
 
   const enCoursWhere = { livreurId: { not: null }, statut: { in: ["expediee", "tentative_echouee"] } };
-  const [livreurs, livrees, echecs, enCours, nbEnCours] = await Promise.all([
+  const [livreurs, livrees, echecs, enCours, nbEnCours, agences] = await Promise.all([
     prisma.livreur.findMany({
       orderBy: { createdAt: "desc" },
       include: {
         user: { select: { email: true } },
         tenant: { select: { nomBoutique: true, slug: true } },
+        agence: { select: { nom: true } },
         _count: { select: { commandes: true } },
       },
     }),
@@ -72,13 +87,20 @@ export default async function AdminLivreursPage() {
     }),
     // La liste est limitée à 100 lignes : le compteur, lui, compte tout.
     prisma.commande.count({ where: enCoursWhere }),
+    // Agences de livraison (sociétés du réseau logistique) : leurs livreurs et leurs courses en cours.
+    prisma.fournisseurLogistique.findMany({
+      where: { type: "societe" },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, nom: true, telephone: true, email: true, statutLegal: true, suspendu: true, motifSuspension: true, createdAt: true, _count: { select: { livreursAgence: true, commandesAgence: { where: { statut: { in: STATUTS_COURSE_ACTIVE } } } } } },
+    }),
   ]);
 
   const nbLivrees = new Map(livrees.map(g => [g.livreurId, g._count]));
   const nbEchecs = new Map(echecs.map(g => [g.livreurId, g._sum.echecCount ?? 0]));
 
-  const aValider = livreurs.filter(l => !l.actif && !l.valideAt);
-  const independants = livreurs.filter(l => !l.tenantId);
+  // Les livreurs d'agence sont validés par leur agence (espace /agence), pas par AXSO.
+  const aValider = livreurs.filter(l => !l.actif && !l.valideAt && !l.agenceId);
+  const independants = livreurs.filter(l => !l.tenantId && !l.agenceId);
   const disponibles = livreurs.filter(l => l.disponible && l.actif).length;
 
   const stats = [
@@ -145,6 +167,47 @@ export default async function AdminLivreursPage() {
           </div>
         </div>
       )}
+
+      {/* Agences de livraison */}
+      <div className="rounded-2xl overflow-hidden border" style={{ background: C.carte, borderColor: C.bordure }}>
+        <div className="px-6 py-4 border-b flex items-center gap-2 flex-wrap" style={{ borderColor: C.bordure }}>
+          <Truck size={15} style={{ color: C.accent }} />
+          <h2 className="font-semibold" style={{ color: C.text1 }}>{t("Agences de livraison")}</h2>
+          <span className="text-xs" style={{ color: C.text2 }}>{agences.length}</span>
+          <a href="/admin/logistique" className="ml-auto text-xs flex items-center gap-1" style={{ color: C.accent }}>{t("Vérifier les documents")} <ExternalLink size={11} /></a>
+        </div>
+        {agences.length === 0 ? (
+          <p className="px-6 py-8 text-sm text-center" style={{ color: C.text3 }}>{t("Aucune agence inscrite")}</p>
+        ) : (
+          <div className="divide-y" style={{ borderColor: C.bordure }}>
+            {agences.map(a => {
+              const [libelle, couleur] = a.suspendu ? ["Suspendue", C.error] : a.statutLegal === "verifie" ? ["Vérifiée", C.success] : a.statutLegal === "rejete" ? ["Rejetée", C.error] : ["En attente de vérification", C.warning];
+              return (
+                <div key={a.id} className="px-6 py-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <div className="min-w-[180px] flex-1">
+                    <p className="font-medium" style={{ color: C.text1 }}>{a.nom}</p>
+                    <p className="text-xs [overflow-wrap:anywhere]" style={{ color: C.text2 }}>{a.email ?? ""}{a.email ? " · " : ""}{a.telephone}{a.motifSuspension ? ` · ${a.motifSuspension}` : ""}</p>
+                  </div>
+                  <span className="text-xs font-semibold" style={{ color: couleur }}>{t(libelle)}</span>
+                  <span className="text-xs" style={{ color: C.text2 }}>{t("{0} livreur(s)", a._count.livreursAgence)} · {t("{0} course(s) en cours", a._count.commandesAgence)}</span>
+                  {peutModifier && (
+                    <form action={basculerAgence}>
+                      <input type="hidden" name="id" value={a.id} />
+                      <input type="hidden" name="suspendre" value={a.suspendu ? "0" : "1"} />
+                      <button type="submit" className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                        style={a.suspendu
+                          ? { background: "rgba(22,163,74,0.12)", color: C.success, border: "1px solid rgba(22,163,74,0.3)" }
+                          : { background: "rgba(220,38,38,0.1)", color: C.error, border: "1px solid rgba(220,38,38,0.25)" }}>
+                        {a.suspendu ? t("Rétablir") : t("Suspendre")}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* Livraisons en cours */}
       <div className="rounded-2xl overflow-hidden border" style={{ background: C.carte, borderColor: C.bordure }}>
@@ -278,7 +341,7 @@ export default async function AdminLivreursPage() {
                       ) : (
                         <span className="text-xs px-2 py-0.5 rounded-full"
                           style={{ background: "rgba(255,255,255,0.06)", color: C.text2, border: `1px solid ${C.bordure}` }}>
-                          {t("Plateforme")}
+                          {l.agence ? `${t("Agence")} · ${l.agence.nom}` : t("Indépendant")}
                         </span>
                       )}
                     </td>

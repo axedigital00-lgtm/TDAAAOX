@@ -20,7 +20,7 @@ const VEHICULES: { value: string; label: string; Icon: LucideIcon }[] = [
 ];
 const TYPES: { value: "livreur" | "societe"; label: string; desc: string; Icon: LucideIcon }[] = [
   { value: "livreur", label: "Livreur indépendant", desc: "Vous livrez vous-même, à votre rythme.", Icon: Bike },
-  { value: "societe", label: "Société de livraison", desc: "Vous gérez une équipe et une flotte.", Icon: Building2 },
+  { value: "societe", label: "Agence de livraison", desc: "Vous gérez une équipe de livreurs et recevez les courses des boutiques.", Icon: Building2 },
 ];
 const ETAPES_RESEAU = [
   ["Créez votre compte", "Quelques informations suffisent."],
@@ -28,7 +28,8 @@ const ETAPES_RESEAU = [
   ["Recevez vos courses", "Le montant net est affiché avant que vous acceptiez."],
 ];
 
-export function FormulaireLivreur({ pays }: { pays: string | null }) {
+// typeInitial : /inscription/agence ouvre directement sur l'agence. agence : lien d'invitation d'une agence (le livreur rejoint sa flotte).
+export function FormulaireLivreur({ pays, typeInitial = "livreur", agence = null }: { pays: string | null; typeInitial?: "livreur" | "societe"; agence?: { id: string; nom: string } | null }) {
   const t = useT();
   const router = useRouter();
   const [etape, setEtape] = useState(0);
@@ -38,7 +39,7 @@ export function FormulaireLivreur({ pays }: { pays: string | null }) {
   const [cree, setCree] = useState<{ email: string; erreurEnvoi: string } | null>(null);
   const [erreur, setErreur] = useState("");
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
-  const [form, setForm] = useState({ type: "livreur" as "livreur" | "societe", nom: "", email: "", telephone: "", password: "", vehicule: "moto", zone: "" });
+  const [form, setForm] = useState({ type: (agence ? "livreur" : typeInitial) as "livreur" | "societe", nom: "", email: "", telephone: "", password: "", vehicule: "moto", zone: "" });
   const corps = useRef<HTMLDivElement>(null);
   const societe = form.type === "societe";
   const titres = societe ? ["Votre activité", "Votre compte"] : ["Votre activité", "Votre compte", "Vos livraisons"];
@@ -65,7 +66,7 @@ export function FormulaireLivreur({ pays }: { pays: string | null }) {
     setLoading(true);
     setErreur("");
     try {
-      const res = await fetch("/api/livreurs/inscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(societe ? { ...form, telephone: undefined, zone: undefined } : form) });
+      const res = await fetch("/api/livreurs/inscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(societe ? { ...form, telephone: undefined, zone: undefined } : { ...form, agence: agence?.id }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Erreur lors de la création");
       const email = form.email.trim().toLowerCase(); // tel qu'enregistré par l'API
@@ -89,7 +90,7 @@ export function FormulaireLivreur({ pays }: { pays: string | null }) {
   async function connecter(email: string, code?: string): Promise<string | null> {
     const result = await signIn("credentials", { email, password: form.password, code, redirect: false });
     if (result?.error) return code ? "Code invalide ou expiré" : "Email ou mot de passe incorrect";
-    router.push("/transporteur");
+    router.push(societe ? "/agence" : agence ? "/livreur" : "/transporteur");
     router.refresh();
     return null;
   }
@@ -123,7 +124,7 @@ export function FormulaireLivreur({ pays }: { pays: string | null }) {
           {cree ? <>
             <div className="axa-alerte axa-alerte--ok" role="status" style={{ display: "flex", gap: 8 }}>
               <ShieldCheck size={16} style={{ flex: "none", marginTop: 2 }} />
-              <span><b>{t("Demande d'inscription enregistrée.")}</b> {t("Un administrateur AXSO valide votre compte sous 24 h maximum avant activation. En attendant, saisissez le code reçu par e-mail pour compléter votre dossier.")}</span>
+              <span><b>{t("Demande d'inscription enregistrée.")}</b> {t(agence ? "Votre agence valide votre compte avant vos premières courses. Saisissez le code reçu par e-mail pour vous connecter." : "Un administrateur AXSO valide votre compte sous 24 h maximum avant activation. En attendant, saisissez le code reçu par e-mail pour compléter votre dossier.")}</span>
             </div>
             <EcranCode email={cree.email} erreurInitiale={cree.erreurEnvoi} onValider={(code) => connecter(cree.email, code)} onRenvoyer={async () => { await demanderCodeConnexion(cree.email, form.password); }} />
           </> : <form onSubmit={soumettre} noValidate>
@@ -134,11 +135,16 @@ export function FormulaireLivreur({ pays }: { pays: string | null }) {
 
             <div ref={corps} key={etape} className="axi-corps">
               {etape === 0 && <>
+                {agence ? <>
+                  <h2>{t("Rejoignez {0}", agence.nom)}</h2>
+                  <p className="axi-sous">{t("Vous livrerez les courses que l'agence vous confie, depuis l'appli livreur AXSO. L'agence valide votre compte.")}</p>
+                </> : <>
                 <h2>{t("Comment livrez-vous ?")}</h2>
                 <p className="axi-sous">{t("Votre espace s'adapte à votre activité.")}</p>
                 <div className="axi-types" role="radiogroup" aria-label={t("Type de compte")}>
                   {TYPES.map((x) => <button key={x.value} type="button" role="radio" aria-checked={form.type === x.value} onClick={() => maj("type", x.value)}><span className="axi-ico"><x.Icon size={20} /></span><span><b>{t(x.label)}</b><small>{t(x.desc)}</small></span><i aria-hidden="true" /></button>)}
                 </div>
+                </>}
               </>}
 
               {etape === 1 && <>

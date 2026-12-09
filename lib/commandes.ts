@@ -11,9 +11,9 @@ export const PAIEMENT = {
   EN_REMBOURSEMENT: "refunding",
 } as const;
 
-// Anciennes commandes payées en ligne (« notchpay ») ou jamais payées (« en_attente ») : plus aucune
-// n'est créée, gardées pour l'historique. Toute autre méthode (whatsapp_cod, direct_cod, caisse…) est encaissée hors d'Axso.
-export const METHODES_EN_LIGNE = ["notchpay", "en_attente"];
+// Payées en ligne : « pawapay » (Mobile Money, numérique et physique) ; anciennes « notchpay » et
+// « en_attente » gardées pour l'historique. Toute autre méthode (whatsapp_cod, direct_cod, caisse…) est encaissée hors d'Axso.
+export const METHODES_EN_LIGNE = ["pawapay", "notchpay", "en_attente"];
 
 /** Paiement en ligne attendu mais pas reçu : la commande ne peut ni avancer ni être marquée payée. */
 export const paiementEnLigneNonRecu = (c: { methodePaiement: string; paiementStatut: string }) =>

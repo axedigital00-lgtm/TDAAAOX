@@ -30,6 +30,7 @@ async function compte(espace: Espace): Promise<string | null> {
   const userId = (session?.user as any)?.id as string | undefined;
   if (!userId) return null;
   if (espace === "livreur") return (await prisma.livreur.findUnique({ where: { userId }, select: { id: true } })) ? userId : null;
+  if (espace === "agence") return (await prisma.fournisseurLogistique.findFirst({ where: { type: "societe", OR: [{ proprietaireId: userId }, { membres: { some: { userId } } }] }, select: { id: true } })) ? userId : null;
   const { proprietaire, membre } = await boutiquesDuCompte(userId);
   return proprietaire.length || membre.length ? userId : null;
 }

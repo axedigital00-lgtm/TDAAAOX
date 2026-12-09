@@ -2,8 +2,10 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { CadreSuivi } from "@/components/tracking/SuiviCommande";
-import { Bike, MapPin, Navigation, Radio, Square, XCircle, CheckCircle, Phone, MessageCircle } from "lucide-react";
+import { Bike, MapPin, Navigation, Radio, Square, XCircle, CheckCircle, Phone, MessageCircle, ScanLine } from "lucide-react";
 import { useT } from "@/components/I18nProvider";
+import { BarcodeCaptureModal } from "@/components/dashboard/BarcodeCaptureModal";
+import { lireQrCode } from "@/lib/livraison-code";
 
 export default function LivreurPage() {
   const { token } = useParams<{ token: string }>();
@@ -23,6 +25,9 @@ function CourseLivreur({ token }: { token: string }) {
   const [code, setCode] = useState("");
   const [echecOuvert, setEchecOuvert] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [scanOuvert, setScanOuvert] = useState(false);
+  // Arrêt volontaire du partage : pas de reprise automatique ensuite.
+  const arretManuel = useRef(false);
   const watchRef = useRef<number|null>(null);
   const intervalRef = useRef<NodeJS.Timeout|null>(null);
 
@@ -124,11 +129,11 @@ function CourseLivreur({ token }: { token: string }) {
   }
 
   // Même circuit que l'appli livreur (lib/cycle-livraison.ts) : démarrer, livrer avec le code du client, signaler un échec.
-  async function changerStatut(statut: "expediee" | "livree" | "tentative_echouee", echecRaison?: string) {
+  async function changerStatut(statut: "expediee" | "livree" | "tentative_echouee", echecRaison?: string, codeScanne?: string) {
     setEnvoi(true); setMessage(null);
     const r = await fetch(`/api/tracking/${token}/statut`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ statut, echecRaison, code: statut === "livree" ? code : undefined }),
+      body: JSON.stringify({ statut, echecRaison, code: statut === "livree" ? codeScanne ?? code : undefined }),
     }).catch(() => null);
     setEnvoi(false);
     const d = r ? await r.json().catch(() => ({})) : {};
@@ -139,14 +144,27 @@ function CourseLivreur({ token }: { token: string }) {
     }
     setCommande((c: any) => ({ ...c, statut }));
     setEchecOuvert(false);
-    if (statut === "expediee") { if (status !== "tracking") startTracking(); return; }
+    if (statut === "expediee") { arretManuel.current = false; return; } // l'effet enRoute démarre le partage
     stopTracking();
   }
 
   function stopTracking() {
+    arretManuel.current = true;
     couperGPS();
     setStatus("done");
   }
+
+  // En livraison : le partage démarre tout seul, et reprend quand l'onglet revient au premier plan
+  // (un téléphone en veille coupe souvent le GPS d'une page web).
+  const enRoute = commande?.statut === "expediee" && !erreur;
+  useEffect(() => {
+    if (!enRoute) return;
+    if (!arretManuel.current) startTracking();
+    const reprendre = () => { if (document.visibilityState === "visible" && !arretManuel.current) startTracking(); };
+    document.addEventListener("visibilitychange", reprendre);
+    return () => document.removeEventListener("visibilitychange", reprendre);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enRoute]);
 
   const destination = commande?.latitudeClient != null && commande.longitudeClient != null
     ? `https://www.google.com/maps/dir/?api=1&destination=${commande.latitudeClient},${commande.longitudeClient}` : commande?.mapsLienClient;
@@ -170,8 +188,8 @@ function CourseLivreur({ token }: { token: string }) {
           </div>}
           {status === "tracking" ? <><p role="status">{lastPos ? t("Dernière position") + " · " + lastPos.lat.toFixed(5) + ", " + lastPos.lng.toFixed(5) : t("Recherche de la position…")}</p>
             <p>{updateCount} {t("mise(s) à jour envoyée(s)")}</p><button onClick={stopTracking}><Square size={14}/>{t("Arrêter le partage")}</button></> :
-            !terminee && <>{status === "error" && <p role="alert">{t("Géolocalisation refusée")}</p>}
-              <button disabled={envoi} onClick={() => commande.statut === "expediee" ? startTracking() : changerStatut("expediee")}>
+            !terminee && <>{status === "error" && <p role="alert">{t("Position indisponible : le client ne peut pas vous suivre. Autorisez la localisation pour ce site (icône à gauche de l'adresse, ou Réglages du téléphone › Navigateur › Position), activez le GPS, puis touchez « Reprendre le partage de position ».")}</p>}
+              <button disabled={envoi} onClick={() => { arretManuel.current = false; if (commande.statut === "expediee") startTracking(); else changerStatut("expediee"); }}>
                 <Bike size={16}/>{t(commande.statut === "expediee" ? "Reprendre le partage de position" : "Démarrer la livraison")}</button></>}
           {terminee && <p>{t(commande.statut === "livree" ? "Livraison confirmée" : "Commande annulée")}</p>}
         </section>
@@ -181,7 +199,12 @@ function CourseLivreur({ token }: { token: string }) {
             <label htmlFor="code-livraison">{t("Demandez au client son code de livraison (reçu par WhatsApp)")}</label>
             <input id="code-livraison" value={code} onChange={e => setCode(e.target.value.replace(/\D/g,"").slice(0,4))} inputMode="numeric" autoComplete="one-time-code" placeholder="• • • •" />
             <button disabled={envoi || code.length !== 4}>{t("Livré")}</button>
+            <button type="button" className="axs-course-secondary" disabled={envoi} onClick={() => setScanOuvert(true)}><ScanLine size={15}/>{t("Scanner le QR du client")}</button>
           </form>
+          <BarcodeCaptureModal open={scanOuvert} onClose={() => setScanOuvert(false)}
+            titre="Scanner le QR du client" aide="Visez le QR affiché sur la page de suivi du client : la livraison est confirmée dès qu'il est reconnu."
+            accepter={texte => lireQrCode(texte, commande.numero) != null}
+            onDetect={texte => { const lu = lireQrCode(texte, commande.numero); if (lu) { setCode(lu); void changerStatut("livree", undefined, lu); } }} />
           <button className="axs-course-secondary" onClick={() => setEchecOuvert(!echecOuvert)} aria-expanded={echecOuvert}><XCircle size={15}/>{t(echecOuvert ? "Annuler" : "Signaler un échec")}</button>
           {echecOuvert && <div className="axs-course-fields">{["Client absent","Client injoignable","Refus du colis","Adresse introuvable"].map(r =>
             <button key={r} disabled={envoi} onClick={() => changerStatut("tentative_echouee", r)}>{t(r)}</button>)}</div>}

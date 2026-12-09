@@ -29,6 +29,9 @@ export function whatsappFicheActif(cfg: Record<string, unknown>, boutiqueCreeLe?
   return ancienne && cfg.afficherWhatsApp !== false;
 }
 
+const ligneVide = () => ({ image: "", titre: "", texte: "", ctaTexte: "", ctaLien: "" });
+const carteVide = () => ({ image: "", titre: "", texte: "", lienTexte: "", lien: "" });
+
 export const SECTIONS_FICHE: Record<string, Catalogue> = {
   gallery:      { label: "Galerie photos", base: true, defaut: () => ({ style: "vertical-thumbs", zoom: true, sticky: true }) },
   info:         { label: "Infos produit", base: true, defaut: () => ({ breadcrumbs: true, badges: true, stock: true }) },
@@ -43,24 +46,97 @@ export const SECTIONS_FICHE: Record<string, Catalogue> = {
   description:  { label: "Description", base: true, defaut: () => ({ ai: true, afficherLivraison: true, livraison: [] }) }, // délais et retours : à remplir par le marchand (onglet masqué tant que vide)
   reviews:      { label: "Avis clients", base: true, defaut: () => ({ titre: "Avis clients", disposition: "grille", afficherResume: true, afficherFormulaire: true, afficherVerifie: true, couleurEtoiles: "", max: 20 }) },
   similar:      { label: "Produits similaires", base: true, defaut: () => ({ count: 4, titre: "Vous aimerez aussi" }) },
-  richtext:     { label: "Texte libre", repetable: true, defaut: () => ({ titre: "Notre engagement", texte: "Votre texte ici.", ctaTexte: "" }) },
-  features:     { label: "Points forts", repetable: true, defaut: () => ({ titre: "Pourquoi choisir ce produit ?", items: [{ icone: "✓", titre: "Avantage 1", texte: "Description" }, { icone: "⚡", titre: "Avantage 2", texte: "Description" }, { icone: "♻️", titre: "Avantage 3", texte: "Description" }] }) },
-  howto:        { label: "Mode d'emploi", defaut: () => ({ titre: "Comment l'utiliser ?", style: "etapes", steps: [{ num: "01", titre: "Étape 1", texte: "Description de l'étape ici.", image: "" }, { num: "02", titre: "Étape 2", texte: "Description de l'étape ici.", image: "" }, { num: "03", titre: "Étape 3", texte: "Description de l'étape ici.", image: "" }] }) }, // style : etapes | accordeon | carrousel | colonnes
-  banner:       { label: "Bannière image", repetable: true, defaut: () => ({ titre: "Offre spéciale", texte: "", imageUrl: "", ctaTexte: "Profiter maintenant" }) },
+  // Sections de contenu (texte enrichi, image avec texte, multiligne, multicolonne, contenu réductible) :
+  // valeurs par défaut VIDES — le panneau affiche des exemples en placeholder ; une section jamais remplie
+  // ne s'affiche pas sur la vitrine (sectionRemplie). Textes : mise en forme légère (TexteRiche).
+  // ctaLien vide = le catalogue de la boutique.
+  richtext:     { label: "Texte enrichi", repetable: true, defaut: () => ({ titre: "", texte: "", image: "", alignement: "gauche", ctaTexte: "", ctaLien: "" }) }, // alignement : gauche | centre | droite
+  imageTexte:   { label: "Image avec texte", repetable: true, defaut: () => ({ image: "", titre: "", texte: "", ctaTexte: "", ctaLien: "", hauteur: "adapter", largeur: "moyen", position: "gauche" }) }, // hauteur : adapter | petit | moyen | grand ; largeur (ordinateur) : petit | moyen | grand ; position de l'image : gauche | droite
+  multiligne:   { label: "Multiligne", repetable: true, defaut: () => ({ titre: "", zigzag: true, hauteurImage: "adapter", items: [ligneVide(), ligneVide()] }) }, // items : { image, titre, texte, ctaTexte, ctaLien }
+  multicolonne: { label: "Multicolonne", repetable: true, defaut: () => ({ titre: "", colonnes: 3, colonnesMobile: 1, carrousel: false, alignement: "gauche", items: [carteVide(), carteVide(), carteVide()] }) }, // colonnes 2-4, colonnesMobile 1-2 ; items : { image, titre, texte, lienTexte, lien }
+  reductible:   { label: "Contenu réductible", repetable: true, defaut: () => ({ titre: "", premiereOuverte: true, items: [{ titre: "", contenu: "", image: "" }, { titre: "", contenu: "", image: "" }] }) }, // accordéon : items { titre, contenu, image }
+  // Sections ci-dessous : plus de faux contenu par défaut (« Avantage 1 », « Étape 1 », « Répondez ici. »…) :
+  // éléments vides, exemples en placeholder dans le panneau ; les anciens textes d'exemple encore
+  // enregistrés sont ignorés à l'affichage (plein / EXEMPLES).
+  features:     { label: "Points forts", repetable: true, defaut: () => ({ titre: "Pourquoi choisir ce produit ?", items: [{ icone: "✓", titre: "", texte: "" }, { icone: "⚡", titre: "", texte: "" }, { icone: "♻️", titre: "", texte: "" }] }) },
+  howto:        { label: "Mode d'emploi", defaut: () => ({ titre: "Comment l'utiliser ?", style: "etapes", steps: ["01", "02", "03"].map((num) => ({ num, titre: "", texte: "", image: "" })) }) }, // style : etapes | accordeon | carrousel | colonnes
+  banner:       { label: "Bannière image", repetable: true, defaut: () => ({ titre: "", texte: "", imageUrl: "", ctaTexte: "" }) },
   video:        { label: "Vidéo", repetable: true, defaut: () => ({ titre: "", videoUrl: "", autoplay: false }) },
-  faq:          { label: "FAQ produit", defaut: () => ({ titre: "Questions fréquentes", items: [{ question: "Comment utiliser ce produit ?", reponse: "Répondez ici." }] }) },
-  specs:        { label: "Caractéristiques", defaut: () => ({ titre: "Caractéristiques techniques", rows: [{ cle: "Matière", valeur: "" }, { cle: "Dimensions", valeur: "" }, { cle: "Poids", valeur: "" }] }) },
-  ingredients:  { label: "Ingrédients / Matières", defaut: () => ({ titre: "Composition", texte: "", items: [{ image: "", nom: "Ingrédient 1", desc: "" }, { image: "", nom: "Ingrédient 2", desc: "" }] }) }, // chaque élément : image et/ou texte
-  testimonials: { label: "Témoignages", defaut: () => ({ titre: "Ils en parlent", items: [{ nom: "", note: 5, texte: "", avatar: "" }] }) }, // vrais avis à recopier par le marchand ; vides = masqués
+  faq:          { label: "FAQ produit", defaut: () => ({ titre: "Questions fréquentes", items: [{ question: "", reponse: "" }] }) },
+  specs:        { label: "Caractéristiques", defaut: () => ({ titre: "Caractéristiques techniques", rows: [{ cle: "Matière", valeur: "" }, { cle: "Dimensions", valeur: "" }, { cle: "Poids", valeur: "" }] }) }, // lignes sans valeur : masquées
+  ingredients:  { label: "Ingrédients / Matières", defaut: () => ({ titre: "Composition", texte: "", items: [{ image: "", nom: "", desc: "" }, { image: "", nom: "", desc: "" }] }) }, // chaque élément : image et/ou texte
+  testimonials: { label: "Témoignages", defaut: () => ({ titre: "Ils en parlent", items: [{ nom: "", note: 5, texte: "", avatar: "", photo: "" }] }) }, // vrais avis à recopier par le marchand (texte et/ou capture « photo ») ; vides = masqués
   sizeguide:    { label: "Guide des tailles", defaut: () => ({ titre: "Guide des tailles", headers: ["Taille", "Tour de poitrine", "Tour de taille", "Tour de hanches"], rows: [{ cells: ["XS", "80-84 cm", "60-64 cm", "86-90 cm"] }, { cells: ["S", "84-88 cm", "64-68 cm", "90-94 cm"] }, { cells: ["M", "88-92 cm", "68-72 cm", "94-98 cm"] }] }) },
   guarantee:    { label: "Garantie & SAV", defaut: () => ({ titre: "Notre garantie", items: [{ icone: "🛡️", titre: "", texte: "" }, { icone: "🔄", titre: "", texte: "" }, { icone: "📞", titre: "", texte: "" }] }) }, // conditions réelles à remplir ; vides = masquées
-  bundle:       { label: "Pack / Bundle", defaut: () => ({ titre: "Souvent achetés ensemble", items: [{ nom: "Produit complémentaire 1", imageUrl: "", prix: "" }, { nom: "Produit complémentaire 2", imageUrl: "", prix: "" }], ctaTexte: "Voir les produits" }) }, // pas de panier : le bouton mène au catalogue
-  comparison:   { label: "Tableau comparatif", defaut: () => ({ titre: "Comparaison", headers: ["Caractéristique", "Ce produit", "Standard"], rows: [{ cells: ["Caractéristique 1", "", ""] }, { cells: ["Caractéristique 2", "", ""] }], images: ["", "", ""] }) }, // images : une par colonne, facultative
+  bundle:       { label: "Pack / Bundle", defaut: () => ({ titre: "Souvent achetés ensemble", items: [{ nom: "", imageUrl: "", prix: "" }, { nom: "", imageUrl: "", prix: "" }], ctaTexte: "Voir les produits" }) }, // pas de panier : le bouton mène au catalogue
+  comparison:   { label: "Tableau comparatif", defaut: () => ({ titre: "Comparaison", headers: ["Caractéristique", "Ce produit", "Standard"], rows: [{ cells: ["", "", ""] }, { cells: ["", "", ""] }], images: ["", "", ""] }) }, // images : une par colonne, facultative
   countdown:    { label: "Compte à rebours", defaut: () => ({ titre: "Offre limitée", texte: "Ne manquez pas cette opportunité !", dateFin: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16), ctaTexte: "Profiter maintenant" }) },
   social:       { label: "Partage social", defaut: () => ({}) },
 };
 
 export const TYPES_FICHE = Object.keys(SECTIONS_FICHE);
+
+// ─── A11 / règle E : section non remplie ─────────────────────────────────────
+// Textes d'exemple des anciennes valeurs par défaut (fiches enregistrées avant le
+// 09/12/2026, et anciens « + Ajouter » du panneau) : comptés comme vides.
+const EXEMPLES = new Set(["Votre texte ici.", "Description", "Description de l'étape ici.", "Répondez ici.", "Réponse ici.", "Question ?", "Offre spéciale", "Titre", "Nouvelle étape", "Produit"]);
+const EXEMPLE_NUMEROTE = /^(Avantage|Étape|Ingrédient|Caractéristique|Produit complémentaire) \d$/;
+/** Texte réellement saisi : ni vide, ni texte d'exemple. */
+export const plein = (v: unknown): v is string => typeof v === "string" && !!v.trim() && !EXEMPLES.has(v.trim()) && !EXEMPLE_NUMEROTE.test(v.trim());
+/** Ligne de multiligne / carte de multicolonne : une image, un titre ou un texte suffit. */
+export const elementRempli = (it: any) => plein(it?.image) || plein(it?.titre) || plein(it?.texte);
+/** Rangée de contenu réductible : un titre, et un contenu ou une image. */
+export const rangeeRemplie = (it: any) => plein(it?.titre) && (plein(it?.contenu) || plein(it?.image));
+
+// Liste d'éléments de chaque type de section, et ce qui rend un élément « rempli ».
+const ELEMENTS: Record<string, [cle: string, rempli: (it: any) => boolean]> = {
+  multiligne: ["items", elementRempli],
+  multicolonne: ["items", elementRempli],
+  reductible: ["items", rangeeRemplie],
+  features: ["items", (it) => plein(it?.titre) || plein(it?.texte)],
+  guarantee: ["items", (it) => plein(it?.titre) || plein(it?.texte)],
+  howto: ["steps", (it) => plein(it?.titre) || plein(it?.texte) || plein(it?.image)],
+  faq: ["items", (it) => plein(it?.question) && plein(it?.reponse)],
+  testimonials: ["items", (it) => plein(it?.texte) || plein(it?.photo)],
+  ingredients: ["items", (it) => plein(it?.image) || plein(it?.nom) || plein(it?.desc)],
+  bundle: ["items", (it) => plein(it?.nom) || plein(it?.imageUrl)],
+  specs: ["rows", (it) => plein(it?.valeur)],
+  comparison: ["rows", (it) => (it?.cells ?? []).slice(1).some(plein)],
+};
+
+/** Éléments réellement remplis d'une section (ceux affichés sur la vitrine). */
+export function elementsRemplis(type: string, config?: Record<string, any>): any[] {
+  const e = ELEMENTS[type];
+  const liste = e && config?.[e[0]];
+  return Array.isArray(liste) ? liste.filter(e[1]) : [];
+}
+
+/**
+ * Une section ajoutée mais jamais remplie ne s'affiche pas sur la vitrine
+ * (pas de « Votre texte ici » ni « Avantage 1 » publiés). Le panneau la signale
+ * « à remplir ». Un titre seul ne suffit pas (choix assumé). Autres types
+ * (sections de base, vidéo, guide des tailles…) : toujours « remplies ».
+ */
+export function sectionRemplie(s: { type: string; config?: Record<string, any> }): boolean {
+  const c = s.config ?? {};
+  switch (s.type) {
+    case "richtext": return plein(c.texte) || plein(c.image);
+    case "imageTexte": return plein(c.image) || plein(c.texte);
+    case "banner": return plein(c.imageUrl) || plein(c.titre) || plein(c.texte);
+    case "ingredients": return plein(c.texte) || elementsRemplis(s.type, c).length > 0;
+    default: return ELEMENTS[s.type] ? elementsRemplis(s.type, c).length > 0 : true;
+  }
+}
+
+// ─── D1 : « Quantité & achat » masquable ? ───────────────────────────────────
+/**
+ * Données hors config utiles aux règles : `autreMoyenCommande` = un autre bouton
+ * pour commander est présent sur la fiche (Releasit COD / Commande express
+ * active AVEC son bouton fixe). Absent = non : prudence.
+ */
+export type ContexteFiche = { autreMoyenCommande?: boolean };
+/** Releasit COD (Commande express) offre son propre bouton de commande sur la fiche : active et bouton fixe affiché. */
+export const commandeExpressSurFiche = (r?: { actif?: boolean; boutonCollant?: boolean } | null) => !!r?.actif && r.boutonCollant !== false;
 
 const STYLE_CLES: (keyof ProductPageSectionStyle)[] = ["bgColor", "textColor", "paddingY", "marginY", "maxWidth", "align", "fontScale"];
 
@@ -116,14 +192,52 @@ export type ActionFiche =
   | { action: "afficher" | "masquer"; section: string }
   | { action: "configurer"; section: string; config: Record<string, any> }
   | { action: "styliser"; section: string; style: Record<string, any> }
-  | { action: "mise_en_page"; layout: string };
+  | { action: "mise_en_page"; layout: string }
+  | { action: "page_longue"; contenus?: Record<string, Record<string, any>> };
+
+// ─── C6 : modèle de page longue ──────────────────────────────────────────────
+/**
+ * Blocs composés par « page_longue », dans l'ordre de la page de référence
+ * (cahier du 09/12/2026, partie B), insérés juste après la description.
+ * Les textes viennent de `contenus` (rédigés par Stella à partir de la
+ * description et des photos du marchand) ; un bloc sans contenu reste vide,
+ * donc invisible sur la vitrine et marqué « à remplir » : rien n'est inventé.
+ */
+export const MODELE_PAGE_LONGUE: { cle: string; type: string; titre: string; config?: Record<string, any> }[] = [
+  { cle: "probleme",    type: "multicolonne", titre: "Le problème" },
+  { cle: "cible",       type: "multicolonne", titre: "Pour qui ?", config: { colonnes: 4, colonnesMobile: 2 } },
+  { cle: "mecanisme",   type: "imageTexte",   titre: "Comment ça marche", config: { boutonCommander: true } },
+  { cle: "chronologie", type: "multiligne",   titre: "Les résultats, étape par étape", config: { boutonCommander: true } },
+  { cle: "formule",     type: "imageTexte",   titre: "La composition", config: { position: "droite" } },
+  { cle: "modeEmploi",  type: "howto",        titre: "Comment l'utiliser ?" },
+  { cle: "faq",         type: "faq",          titre: "Questions fréquentes" },
+];
+
+function pageLongue(sections: ProductPageSection[], contenus: Record<string, Record<string, any>> = {}): ProductPageSection[] {
+  const inconnues = Object.keys(contenus).filter((k) => !MODELE_PAGE_LONGUE.some((b) => b.cle === k));
+  if (inconnues.length) throw new Error(`Bloc(s) inconnu(s) : ${inconnues.join(", ")}. Blocs possibles : ${MODELE_PAGE_LONGUE.map((b) => b.cle).join(", ")}.`);
+  // Bloc déjà composé (marqué `modele`) ou section unique déjà présente : mise à jour et replacée, jamais doublée.
+  const existant = (b: (typeof MODELE_PAGE_LONGUE)[number]) =>
+    sections.find((s) => s.config?.modele === b.cle) ?? (SECTIONS_FICHE[b.type].repetable ? undefined : sections.find((s) => s.type === b.type));
+  const blocs: ProductPageSection[] = MODELE_PAGE_LONGUE.map((b) => {
+    const e = existant(b);
+    const config: Record<string, any> = { ...SECTIONS_FICHE[b.type].defaut(), ...b.config, ...e?.config, ...contenus[b.cle], modele: b.cle };
+    if (!plein(config.titre)) config.titre = b.titre;
+    return { id: e?.id ?? nouvelId(b.type, sections), type: b.type as any, actif: e?.actif ?? true, config, ...(e?.style && { style: e.style }) };
+  });
+  const ids = new Set(blocs.map((b) => b.id));
+  const reste = sections.filter((s) => !ids.has(s.id));
+  const i = reste.findIndex((s) => s.type === "description");
+  reste.splice(i >= 0 ? i + 1 : reste.length, 0, ...blocs);
+  return reste;
+}
 
 /**
  * Applique une action à la fiche produit et renvoie la nouvelle config.
  * Lève une Error au message lisible (affiché au marchand / renvoyé à Stella)
  * si l'action est invalide — jamais d'état cassé enregistré.
  */
-export function appliquerActionFiche(pp: ThemeProductPageConfig | null | undefined, a: ActionFiche): { pp: ThemeProductPageConfig; id?: string } {
+export function appliquerActionFiche(pp: ThemeProductPageConfig | null | undefined, a: ActionFiche, ctx: ContexteFiche = {}): { pp: ThemeProductPageConfig; id?: string } {
   const base: ThemeProductPageConfig = { ...(pp ?? {}) };
   const sections = sectionsFiche(pp);
   const cible = "section" in a ? trouverSection(sections, a.section) : undefined;
@@ -151,9 +265,12 @@ export function appliquerActionFiche(pp: ThemeProductPageConfig | null | undefin
     }
     case "afficher":
     case "masquer":
-      // Le bouton Commander/Acheter vit dans « Quantité & achat » : jamais masquée (on masque la quantité ou WhatsApp dans ses réglages).
+      // D1 : le bouton Commander/Acheter vit dans « Quantité & achat » : masquable seulement si un autre moyen de
+      // commander est actif sur la fiche (sinon on masque la quantité ou WhatsApp dans ses réglages). La vitrine la
+      // réaffiche d'elle-même si ce moyen disparaît ensuite (Commande express coupée, produit numérique).
       // « Variantes » se masque : plus de sélecteur, la commande part sans variante, au prix et sur le stock du produit.
-      if (a.action === "masquer" && cible!.type === "quantity") throw new Error(`« ${SECTIONS_FICHE.quantity.label} » ne peut pas être masquée : elle contient le bouton pour commander.`);
+      if (a.action === "masquer" && cible!.type === "quantity" && !ctx.autreMoyenCommande)
+        throw new Error(`« ${SECTIONS_FICHE.quantity.label} » contient le bouton pour commander : elle ne peut être masquée que si la Commande express (Releasit COD) est active avec son bouton fixe. Sinon, plus personne ne pourrait commander.`);
       return { pp: { ...base, sections: sections.map((s) => (s.id === cible!.id ? { ...s, actif: a.action === "afficher" } : s)) } };
     case "configurer":
       return { pp: { ...base, sections: sections.map((s) => (s.id === cible!.id ? { ...s, config: { ...s.config, ...a.config } } : s)) } };
@@ -166,11 +283,15 @@ export function appliquerActionFiche(pp: ThemeProductPageConfig | null | undefin
       if (!(LAYOUTS_FICHE as string[]).includes(a.layout)) throw new Error(`Mise en page inconnue : « ${a.layout} » (${LAYOUTS_FICHE.join(", ")}).`);
       return { pp: { ...base, sections, layout: a.layout as LayoutFiche } };
     }
+    case "page_longue":
+      return { pp: { ...base, sections: pageLongue(sections, a.contenus) } };
+    default:
+      throw new Error(`Action inconnue : « ${(a as { action?: string }).action} ».`);
   }
 }
 
 /** Résumé lisible de la fiche (ordre, état, id) — pour Stella. */
 export function resumerFiche(pp?: ThemeProductPageConfig | null): string {
   const s = sectionsFiche(pp);
-  return `Mise en page : ${pp?.layout ?? "amazon"}\n` + s.map((x, i) => `${i}. ${SECTIONS_FICHE[x.type]?.label ?? x.type} [id=${x.id}, type=${x.type}]${x.actif ? "" : " (masquée)"}`).join("\n");
+  return `Mise en page : ${pp?.layout ?? "amazon"}\n` + s.map((x, i) => `${i}. ${SECTIONS_FICHE[x.type]?.label ?? x.type} [id=${x.id}, type=${x.type}]${x.actif ? "" : " (masquée)"}${sectionRemplie(x) ? "" : " (vide : non affichée, à remplir)"}`).join("\n");
 }

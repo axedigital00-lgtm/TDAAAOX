@@ -16,6 +16,9 @@ const MOTS_FICHE: Record<string, string> = {
   social: "Partage Facebook, WhatsApp, lien",
   gallery: "Photos, images, zoom", info: "Nom, prix, stock, fil d'Ariane",
   sizeguide: "Guide des tailles", reviews: "Avis, étoiles", similar: "Produits similaires",
+  richtext: "Texte libre, paragraphe, puces", imageTexte: "Image et texte côte à côte",
+  multiligne: "Rangées image et texte, zigzag", multicolonne: "Colonnes, cartes avec image, carrousel",
+  reductible: "Accordéon, volets repliables, comment l'utiliser",
 };
 
 export type ResultatRecherche =

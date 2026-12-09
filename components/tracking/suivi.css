@@ -73,3 +73,19 @@
 .axs-course-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .axs-course-actions a { display: inline-flex; align-items: center; gap: 6px; }
 .axs-course .axs-suivi-action { margin-top: 12px; }
+/* En livraison : qui livre, arrivée, distance, appel — lisible d'un coup d'œil sur téléphone. */
+.axs-suivi-livreur { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: 14px; padding: 14px; border-radius: 12px; background: #f1f6f1; }
+.axs-suivi-livreur b { display: block; font-size: 1.08rem; }
+.axs-suivi-livreur small { display: block; }
+.axs-suivi-avatar { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #27392c; color: white; font-weight: 650; font-size: 1.2rem; }
+.axs-suivi .axs-suivi-appel { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px; border-radius: 10px; background: #27392c; color: white; font-weight: 600; text-decoration: none; }
+.axs-suivi-eta { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.axs-suivi-eta > div { background: white; border-radius: 10px; padding: 8px 12px; }
+.axs-suivi-eta dd { font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); }
+.axs-suivi .axs-suivi-signal { grid-column: 1 / -1; margin: 0; font-size: .875rem; }
+.axs-suivi .axs-suivi-signal[data-perdu] { color: #704907; background: #fff0ce; border-radius: 8px; padding: 8px 10px; }
+.axs-suivi-partage { margin-top: 14px; display: grid; gap: 8px; }
+.axs-suivi-partage p { margin: 0; }
+.axs-suivi-coderow { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.axs-suivi-qr { width: 132px; height: 132px; flex: none; }
+.axs-suivi-card > .axs-suivi-action { width: 100%; margin-top: 12px; }

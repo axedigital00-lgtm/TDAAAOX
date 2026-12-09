@@ -13,7 +13,7 @@ export async function GET() {
   if (!tenantId) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
 
   const livreurs = await prisma.livreur.findMany({
-    where: { actif: true, tenantId: null },
+    where: { actif: true, tenantId: null, agenceId: null }, // livreurs d'agence : passent par leur agence
     select: {
       id: true,
       nom: true,

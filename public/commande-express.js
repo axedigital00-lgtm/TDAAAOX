@@ -75,7 +75,8 @@
   var echap = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var piste = function (nom, params) {
     try { if (window.fbq) window.fbq("track", nom, params || {}, params && params.eventID ? { eventID: params.eventID } : undefined); } catch (e) {}
-    try { if (window.ttq) window.ttq.track(nom === "Purchase" ? "CompletePayment" : nom, params || {}); } catch (e) {}
+    // TikTok : event_id en 3e argument, comme l'Events API serveur, pour ne pas compter la vente deux fois.
+    try { if (window.ttq) window.ttq.track(nom === "Purchase" ? "CompletePayment" : nom, params || {}, params && params.eventID ? { event_id: params.eventID } : undefined); } catch (e) {}
     try { (window.dataLayer = window.dataLayer || []).push({ event: "axso_" + nom, value: params && params.value, currency: C.devise }); } catch (e) {}
   };
 

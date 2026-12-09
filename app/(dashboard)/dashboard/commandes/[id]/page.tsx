@@ -8,8 +8,12 @@ import { auth } from "@/lib/auth";
 import { STATUTS_COURSE_ACTIVE } from "@/lib/commandes";
 import { exigerModule } from "@/lib/permissions-server";
 import { prisma } from "@/lib/prisma";
+import { WHERE_AGENCES_OUVERTES, whereLivreursBoutique } from "@/lib/livraison-perimetre";
 import { formatMontant } from "@/lib/utils";
 import { qrSvg } from "@/lib/qr";
+import { randomBytes } from "crypto";
+import { TYPE_LIVREE_SANS_CODE } from "@/lib/cycle-livraison";
+import { MAX_ESSAIS_CODE } from "@/lib/livraison-code";
 import { lienBoutique } from "@/lib/origine-site";
 import { lienAccesCommande } from "@/lib/livraison-numerique";
 import { StatutCommandeSelector } from "@/components/dashboard/StatutCommandeSelector";
@@ -36,7 +40,7 @@ export default async function CommandeDetailPage({ params }: { params: Promise<{
   const tenantId = (session.user as any)?.tenantId as string;
   const { id } = await params;
 
-  const [commande, livreurs] = await Promise.all([
+  const [commande, livreurs, agences] = await Promise.all([
     prisma.commande.findFirst({
       where: { id, tenantId },
       include: {
@@ -46,12 +50,20 @@ export default async function CommandeDetailPage({ params }: { params: Promise<{
         commission: true,
         codePromo: true,
         tenant: { select: { slug: true, nomBoutique: true } },
+        agence: { select: { id: true, nom: true } },
       },
     }),
+    // Mes livreurs et les indépendants validés ; les livreurs d'agence passent par leur agence (lib/livraison-perimetre.ts).
     prisma.livreur.findMany({
-      where: { actif: true, OR: [{ tenantId }, { tenantId: null }] },
+      where: whereLivreursBoutique(tenantId),
       include: { _count: { select: { commandes: { where: { statut: { in: STATUTS_COURSE_ACTIVE } } } } } },
       orderBy: { disponible: "desc" },
+    }),
+    prisma.fournisseurLogistique.findMany({
+      where: WHERE_AGENCES_OUVERTES,
+      select: { id: true, nom: true, zones: { where: { actif: true }, select: { ville: true }, take: 4 } },
+      orderBy: [{ certifie: "desc" }, { scoreGlobal: "desc" }],
+      take: 50,
     }),
   ]);
   if (!commande) notFound();
@@ -66,9 +78,22 @@ export default async function CommandeDetailPage({ params }: { params: Promise<{
     prisma.commande.findFirst({ where: { tenantId, createdAt: { lt: commande.createdAt } }, orderBy: { createdAt: "desc" }, select: { id: true } }),
   ]);
   const slug = commande.tenant.slug;
+  const livreurNom = commande.livreur?.nom ?? commande.livreurNom;
+  const livreurTel = commande.livreur?.telephone ?? commande.livreurTelephone;
   const lienAccesDigital = journalDigital ? await lienAccesCommande(slug, id) : null;
-  const lienLivreur = commande.livreurToken ? await lienBoutique(slug, `/livreur/${commande.livreurToken}`) : null;
   const courseActive = STATUTS_COURSE_ACTIVE.includes(commande.statut);
+  // Écran de course (« Je livre moi-même », QR du livreur) : lien créé à la demande pour les commandes qui n'en ont pas.
+  let livreurToken = commande.livreurToken;
+  if (!livreurToken && courseActive) {
+    const jeton = randomBytes(20).toString("hex");
+    const { count } = await prisma.commande.updateMany({ where: { id, livreurToken: null }, data: { livreurToken: jeton } });
+    livreurToken = count ? jeton : (await prisma.commande.findUnique({ where: { id }, select: { livreurToken: true } }))?.livreurToken ?? null;
+  }
+  const lienLivreur = livreurToken ? await lienBoutique(slug, `/livreur/${livreurToken}`) : null;
+  // Le marchand livre lui-même par défaut, tant que personne n'est assigné.
+  const lienJeLivre = lienLivreur && courseActive && !commande.livreurId ? lienLivreur : null;
+  // Livraisons confirmées sans code (motif du marchand après 5 codes faux) : tracées dans la chronologie.
+  const sansCode = await prisma.notificationMarchand.findMany({ where: { tenantId, commandeId: id, type: TYPE_LIVREE_SANS_CODE }, select: { createdAt: true, message: true } });
   const qrLivreur = lienLivreur && courseActive ? await qrSvg(lienLivreur) : null;
   const lienFacture = commande.trackingToken ? await lienBoutique(slug, `/facture/${commande.trackingToken}`) : null;
   const lienSuivi = commande.trackingToken ? await lienBoutique(slug, `/tracking/${commande.trackingToken}`) : null;
@@ -86,6 +111,7 @@ export default async function CommandeDetailPage({ params }: { params: Promise<{
     commande.expedieeAt && { at: commande.expedieeAt, texte: commande.livreurNom ? `Commande confiée à ${commande.livreurNom} pour la livraison.` : "Commande expédiée." },
     commande.statut === "tentative_echouee" && { at: commande.updatedAt, texte: `Livraison échouée${commande.echecRaison ? ` : ${commande.echecRaison}` : ""}.` },
     commande.livreeAt && { at: commande.livreeAt, texte: "Commande livrée au client." },
+    ...sansCode.map((n) => ({ at: n.createdAt, texte: `Livraison confirmée sans code par la boutique. ${n.message}` })),
     commande.codRemisAt && { at: commande.codRemisAt, texte: "Encaissement remis par le livreur." },
     commande.statut === "annulee" && { at: commande.updatedAt, texte: "Commande annulée." },
   ].filter(Boolean).sort((a: any, b: any) => b.at.getTime() - a.at.getTime()) as { at: Date; texte: string }[];
@@ -128,7 +154,8 @@ export default async function CommandeDetailPage({ params }: { params: Promise<{
             ))}
             <Divider />
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <StatutCommandeSelector commandeId={commande.id} statutActuel={commande.statut} payeeEnLigne={commande.methodePaiement === "notchpay" && payee} />
+              <StatutCommandeSelector commandeId={commande.id} statutActuel={commande.statut} payeeEnLigne={commande.methodePaiement === "notchpay" && payee}
+                numero={commande.numero} codeRequis={!!commande.codeLivraison} codeBloque={commande.codeEssais >= MAX_ESSAIS_CODE} lienJeLivre={lienJeLivre} />
             </div>
           </Card>
 
@@ -199,15 +226,27 @@ export default async function CommandeDetailPage({ params }: { params: Promise<{
           </Card>
 
           <Card title="Livreur">
-            {commande.livreur ? (
-              <p style={{ margin: "0 0 8px" }}>{commande.livreur.nom} · <a href={`tel:${commande.livreur.telephone}`} style={{ color: "var(--color-link)" }}>{commande.livreur.telephone}</a></p>
+            {/* Livreur avec compte (relation) ou livreur externe venu par le lien de course (nom seul). */}
+            {livreurNom ? (
+              <p style={{ margin: "0 0 8px" }}>{livreurNom}{livreurTel && <> · <a href={`tel:${livreurTel}`} style={{ color: "var(--color-link)" }}>{livreurTel}</a></>}</p>
             ) : <p className="axd-muted" style={{ margin: "0 0 8px" }}><Traduit>Aucun livreur assigné</Traduit></p>}
             <AssignerLivreur
               commandeId={commande.id}
               livreurActuelId={commande.livreurId || null}
+              livreurActuelNom={commande.livreur?.nom ?? undefined}
               villeCommande={commande.ville}
-              livreurs={livreurs.map((l) => ({ id: l.id, nom: l.nom, vehicule: l.vehicule, zone: l.zone, disponible: l.disponible, coursesEnCours: l._count.commandes }))}
+              livreurs={livreurs.map((l) => ({ id: l.id, nom: l.nom, vehicule: l.vehicule, zone: l.zone, disponible: l.disponible, coursesEnCours: l._count.commandes, type: l.tenantId ? "boutique" as const : "independant" as const }))}
+              agences={agences.map((a) => ({ id: a.id, nom: a.nom, zones: [...new Set(a.zones.map((z) => z.ville))].join(", ") || null }))}
+              agenceActuelle={commande.agence}
             />
+            {lienJeLivre && (
+              <>
+                <a className="axd-btn axd-btn--primary" style={{ marginTop: 8, width: "100%", justifyContent: "center" }} href={lienJeLivre} target="_blank" rel="noopener noreferrer">
+                  <Traduit>Je livre moi-même</Traduit>
+                </a>
+                <p className="axd-muted" style={{ fontSize: 12, margin: "6px 0 0" }}><Traduit>Ouvre l’écran de course sur ce téléphone : itinéraire, position partagée avec le client pendant la livraison, code ou QR du client à l’arrivée.</Traduit></p>
+              </>
+            )}
             {qrLivreur && (
               <>
                 <Divider />

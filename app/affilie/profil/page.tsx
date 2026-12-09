@@ -20,7 +20,7 @@ export default async function ProfilAffilie() {
       </div>
       <div className="bg-white border border-gray-100 rounded-2xl divide-y divide-gray-100 overflow-hidden">
         {user.role !== "affilie" && (
-          <Link href="/dashboard" className={ligne}><LayoutDashboard size={17} className="text-[#F5A623]" />{t("Retour à mon tableau de bord marchand")}</Link>
+          <Link href="/dashboard/accueil" className={ligne}><LayoutDashboard size={17} className="text-[#F5A623]" />{t("Retour à mon tableau de bord marchand")}</Link>
         )}
         <Link href="/mot-de-passe-oublie" className={ligne}><KeyRound size={17} className="text-[#F5A623]" />{t("Changer de mot de passe")}</Link>
         <Link href="/affiliation" className={ligne}><HelpCircle size={17} className="text-[#F5A623]" />{t("Comment ça marche")}</Link>

@@ -4,12 +4,17 @@ import { AVEC_CENTIMES } from "./changement-devise";
 // - produit numérique, payé en ligne par pawaPay : le client paie le prix fixé par le marchand ;
 //   Axso prélève COMMISSION_NUMERIQUE (10 %, frais pawaPay compris), le marchand reçoit 90 % ;
 // - physique payé À LA LIVRAISON, en espèces au marchand : rien n'est ajouté ni prélevé ;
+// - physique payé EN LIGNE (Mobile Money) : +MAJORATION_EN_LIGNE (10 %) ajoutée au prix, le marchand reçoit son prix ;
 // - dropshipping payé en ligne (hors service pour l'instant) : +`taux` ajouté au prix.
 // Texte public : page /legal/politique-prix.
 export const COMMISSION_NUMERIQUE = 0.10;
 /** Ancienne majoration du numérique (abandonnée) ; gardée à 0 pour les calculs qui l'additionnent. */
 export const SUPPLEMENT_NUMERIQUE = 0;
 export const TYPES_NUMERIQUES = new Set(["digital", "fichier", "formation", "licence", "bundle", "evenement", "bootcamp", "service", "abonnement", "parcours"]);
+
+/** Produit physique payé EN LIGNE (Mobile Money) : +10 % ajoutés au prix du marchand, figés dans Commande.tauxCommission. */
+export const MAJORATION_EN_LIGNE = 0.10;
+export const prixEnLigne = (prixVendeur: number) => Math.round(prixVendeur * (1 + MAJORATION_EN_LIGNE));
 
 /** Majoration ajoutée au prix d'un produit payé en ligne : aucune pour le numérique (commission prélevée). */
 export const tauxProduit = (taux: number, typeProduit: string) => (TYPES_NUMERIQUES.has(typeProduit) ? 0 : taux);

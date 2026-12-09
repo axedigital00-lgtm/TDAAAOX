@@ -161,6 +161,17 @@ export function clientPawapay(env: Record<string, string | undefined> = process.
       if (r.ok && (d.status === "ACCEPTED" || d.status === "DUPLICATE_IGNORED")) return { accepte: true as const };
       return { accepte: false as const, motif: String(d.failureReason?.failureMessage ?? d.failureReason?.failureCode ?? `pawaPay ${r.status}`) };
     },
+    /** Rembourse un dépôt payé (POST /v2/refunds). `accepte: null` : réponse perdue, à vérifier avant toute nouvelle tentative. */
+    async rembourser(p: { refundId: string; depositId: string; montant: number; devise: string }) {
+      const r = await f(`${base}/v2/refunds`, {
+        method: "POST", headers: entetes, signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({ refundId: p.refundId, depositId: p.depositId, amount: String(p.montant), currency: p.devise }),
+      }).catch(() => null);
+      if (!r || r.status >= 500) return { accepte: null };
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && (d.status === "ACCEPTED" || d.status === "DUPLICATE_IGNORED")) return { accepte: true as const };
+      return { accepte: false as const, motif: String(d.failureReason?.failureMessage ?? d.failureReason?.failureCode ?? `pawaPay ${r.status}`) };
+    },
     async versement(id: string): Promise<EtatVersement> {
       const r = await f(`${base}/v2/payouts/${id}`, { headers: entetes, signal: AbortSignal.timeout(10_000) });
       return r.ok ? lireVersement(await r.json().catch(() => null)) : { etat: "inconnu" };

@@ -9,6 +9,7 @@ import { Modal } from "@/components/dashboard/design-system/components/Modal";
 import { Banner, Card, Field } from "@/components/dashboard/design-system/components/primitives";
 import { LiveFleetMap } from "@/components/dashboard/logistique/LiveFleetMap";
 import { RemunerationLivreur } from "@/components/dashboard/logistique/RemunerationLivreur";
+import { LivreurParDefaut } from "@/components/dashboard/logistique/LivreurParDefaut";
 import { ModuleTutorial } from "@/components/dashboard/ModuleTutorial";
 import { useT } from "@/components/I18nProvider";
 import { lireReglagesLivraison, normaliserZone } from "@/lib/livraison-reglages";
@@ -103,6 +104,8 @@ export function LivreursPanel() {
   return (
     <div className="axd-stack">
       <ModuleTutorial moduleKey="logistique-livreurs" titre={t("Livreurs")} sousTitre={t("Ta flotte de livraison")} steps={LIVREURS_TUTORIAL_STEPS} />
+
+      <LivreurParDefaut />
 
       <Card title={t("Position en temps réel")}>
         <LiveFleetMap />

@@ -1,23 +1,8 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { planActif } from "@/lib/abonnement";
-import { AxiaHomeClient } from "@/components/dashboard/AxiaHomeClient";
 
-// Porte d'accès serveur à Stella plein écran : réservée au palier Pro et plus.
-// Un compte palier0 est toujours renvoyé vers /dashboard/accueil (jamais de
-// flash de l'UI Stella), avec ?axia=pro pour déclencher le toast explicatif
-// (voir AxiaProNotice, monté sur la page accueil). page.tsx (contrairement à
-// un layout) se ré-exécute à chaque navigation vers cette route exacte, donc
-// ce contrôle reste fiable même en cas de rétrogradation de plan en cours de
-// session.
-export default async function DashboardHomePage() {
-  const session = await auth();
-  const tenantId = (session?.user as any)?.tenantId as string | undefined;
-  const { plan } = tenantId ? await planActif(tenantId) : { plan: "palier0" as const };
-
-  if (plan === "palier0") {
-    redirect("/dashboard/accueil?axia=pro");
-  }
-
-  return <AxiaHomeClient />;
+// Plus de page « Stella seule » : Stella vit dans la bulle en bas de l'écran (panneau à droite).
+// /dashboard mène au tableau de bord ; une demande ?axia=… y est transmise, la bulle l'ouvre.
+export default async function DashboardHomePage({ searchParams }: { searchParams: Promise<{ axia?: string }> }) {
+  const { axia } = await searchParams;
+  redirect(axia ? `/dashboard/accueil?axia=${encodeURIComponent(axia)}` : "/dashboard/accueil");
 }

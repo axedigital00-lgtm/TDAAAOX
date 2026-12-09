@@ -1,12 +1,15 @@
 "use client";
 import { grilleAffichage, prixPourQuantite, type VenteGros } from "@/lib/commerce/gros";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useContext, createContext } from "react";
 import Link from "next/link";
 import { urlVideoIntegree, adresseSite } from "@/lib/utils";
 import { usePrix } from "@/components/storefront/DeviseVitrine";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { WishlistHeartButton } from "./WishlistHeartButton";
-import { SECTIONS_FICHE, whatsappFicheActif } from "@/lib/fiche-produit";
+import { SECTIONS_FICHE, whatsappFicheActif, sectionRemplie, elementsRemplis, plein } from "@/lib/fiche-produit";
+import { pourcentageRemise } from "@/lib/utils";
+import { TexteRiche, texteBrut, lienSur, classeAlignement } from "./TexteRiche";
 import { IconeAvantage } from "./IconeAvantage";
 import {
   Package, AlertTriangle, Lock, RotateCcw, Check, ChevronLeft,
@@ -47,7 +50,9 @@ const RIGHT_COL = new Set(["info", "variants", "quantity", "trust"]);
 const TYPES_DIGITAUX = new Set(["digital", "fichier", "formation", "licence"]);
 // Textes qui parlent de livraison physique : hors sujet sur un produit numérique (badges, points forts).
 const PARLE_LIVRAISON = /livr|exp[ée]di|retour|delivery|shipping/i;
-const BELOW_TYPES = new Set(["description","reviews","similar","richtext","features","howto","banner","video","faq","specs","ingredients","testimonials","sizeguide","guarantee","bundle","comparison","social"]);
+// Sections de contenu qui peuvent rappeler le bouton « Commander » (C2).
+const CONTENU = new Set(["richtext", "imageTexte", "multiligne", "multicolonne", "reductible"]);
+const BELOW_TYPES = new Set(["description","reviews","similar","richtext","features","howto","banner","video","faq","specs","ingredients","testimonials","sizeguide","guarantee","bundle","comparison","social","imageTexte","multiligne","multicolonne","reductible"]);
 
 export interface ProductPageClientProps {
   produit: {
@@ -82,8 +87,24 @@ export interface ProductPageClientProps {
     boutons?: { style?: string; taille?: string; hover?: string } | null;
     peutDevenirAffilie?: boolean;
     boutiqueDigitale?: boolean; // pas de panier : achat direct
+    /** D1 : la Commande express (Releasit COD) offre son bouton fixe sur CETTE fiche. Sinon « Quantité & achat » s'affiche même masquée. */
+    commandeExpress?: boolean;
+    /** La Commande express affiche déjà son bouton fixe sur cette fiche : pas de seconde barre d'achat (C1). */
+    expressCollant?: boolean;
   };
   produitsSimilaires: { id: string; nom: string; images: string[]; prixAffiche: number }[];
+}
+
+// ─── Images des sections (C7 vitesse, C8 texte alternatif) ───────────────────
+// Chargées en différé (toutes sous la ligne de flottaison) et décodées hors du fil principal ;
+// texte alternatif automatique « nom du produit — titre ». Pas de srcset : les images (stockage
+// Blob) ne sont redimensionnées par aucun service (images.unoptimized sur Cloudflare Workers).
+const NomProduit = createContext("");
+function Photo({ src, legende, className, style }: { src: string; legende?: string; className?: string; style?: React.CSSProperties }) {
+  const tx = useT();
+  const nom = useContext(NomProduit);
+  const alt = [nom, plein(legende) ? texteBrut(tx(legende)) : ""].filter(Boolean).join(" — ");
+  return <img src={src} alt={alt} loading="lazy" decoding="async" className={className} style={style} />;
 }
 
 // ─── Stars ────────────────────────────────────────────────────────────────────
@@ -262,6 +283,7 @@ function PisteImages({ images, nom, selected }: { images: string[]; nom: string;
     <div className="flex h-full transition-transform duration-500 ease-out" style={{ transform: `translateX(-${selected * 100}%)` }}>
       {images.map((img, i) => (
         <img key={i} src={img} alt={n > 1 ? tx("{0} — image {1} sur {2}", nom, i + 1, n) : nom} loading={i === 0 ? "eager" : "lazy"}
+          fetchPriority={i === 0 ? "high" : "low"} decoding={i === 0 ? "auto" : "async"}
           className="w-full h-full object-cover flex-shrink-0" draggable={false} aria-hidden={i !== selected} />
       ))}
     </div>
@@ -477,7 +499,7 @@ function FaqSection({ config, accent, surface, digital }: { config: Record<strin
   const tx = useT();
   const [open, setOpen] = useState<number | null>(null);
   // Produit numérique : pas de questions sur la livraison ou les retours d'un colis.
-  const items: { question: string; reponse: string; image?: string }[] = (config.items || []).filter((it: { question?: string }) => !digital || !PARLE_LIVRAISON.test(it.question ?? ""));
+  const items: { question: string; reponse: string; image?: string }[] = elementsRemplis("faq", config).filter((it: { question?: string }) => !digital || !PARLE_LIVRAISON.test(it.question ?? ""));
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
       {config.titre && <h3 className="text-2xl font-bold mb-8">{tx(config.titre)}</h3>}
@@ -491,7 +513,7 @@ function FaqSection({ config, accent, surface, digital }: { config: Record<strin
             {open === i && (
               <div className="px-5 pb-5 text-[15px] leading-relaxed">
                 <p className="opacity-70">{tx(item.reponse)}</p>
-                {item.image && <img src={item.image} alt="" loading="lazy" className="mt-4 w-full max-h-96 object-cover rounded-xl" />}
+                {item.image && <Photo src={item.image} legende={item.question} className="mt-4 w-full max-h-96 object-cover rounded-xl" />}
               </div>
             )}
           </div>
@@ -504,7 +526,7 @@ function FaqSection({ config, accent, surface, digital }: { config: Record<strin
 // ─── Specs Section ────────────────────────────────────────────────────────────
 function SpecsSection({ config, accent, surface }: { config: Record<string, any>; accent: string; surface: string }) {
   const tx = useT();
-  const rows: { cle: string; valeur: string }[] = config.rows || [];
+  const rows: { cle: string; valeur: string }[] = elementsRemplis("specs", config);
   if (!rows.length) return null;
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
@@ -583,7 +605,7 @@ function BannerSection({ config, accent, radius, slug }: { config: Record<string
       <div className="relative overflow-hidden" style={{ borderRadius: radius, minHeight: 200, background: config.imageUrl ? `url(${config.imageUrl}) center/cover` : accent }}>
         <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.45)" }} />
         <div className="relative z-10 flex flex-col items-center justify-center text-center p-10 min-h-[200px]">
-          {config.titre && <h3 className="text-2xl font-black text-white mb-2">{tx(config.titre)}</h3>}
+          {plein(config.titre) && <h3 className="text-2xl font-black text-white mb-2">{tx(config.titre)}</h3>}
           {config.texte && <p className="text-white/70 mb-6 text-sm max-w-lg">{tx(config.texte)}</p>}
           {config.ctaTexte && (
             <Link href={`/${slug}/produits`} className="inline-block px-8 py-3 rounded-xl font-bold text-sm"
@@ -595,17 +617,131 @@ function BannerSection({ config, accent, radius, slug }: { config: Record<string
   );
 }
 
-// ─── Richtext Section ─────────────────────────────────────────────────────────
-function RichtextSection({ config, accent, slug }: { config: Record<string, any>; accent: string; radius: string; slug: string }) {
+// ─── Sections de contenu (texte enrichi, image avec texte, multiligne, multicolonne, réductible) ─
+// Textes en TexteRiche ; images téléversées depuis le Constructeur ; bouton facultatif
+// (lien vide = catalogue). Éléments vides ignorés (A11).
+function BoutonSection({ texte, lien, slug, accent }: { texte?: string; lien?: string; slug: string; accent: string }) {
   const tx = useT();
+  if (!texte?.trim()) return null;
   return (
-    <div className="py-12 border-t max-w-3xl" style={{ borderColor: `${accent}10` }}>
-      {config.titre && <h3 className="text-2xl font-bold mb-4">{tx(config.titre)}</h3>}
-      {config.texte && <p className="text-[17px] leading-relaxed opacity-75 mb-6">{tx(config.texte)}</p>}
-      {config.ctaTexte && (
-        <Link href={`/${slug}/produits`} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm"
-          style={{ background: accent, color: "#fff" }}>{tx(config.ctaTexte)}</Link>
-      )}
+    <Link href={lienSur(lien) || `/${slug}/produits`} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm"
+      style={{ background: accent, color: "#fff" }}>{tx(texte)}</Link>
+  );
+}
+
+function RichtextSection({ config, accent, radius, slug }: { config: Record<string, any>; accent: string; radius: string; slug: string }) {
+  const tx = useT();
+  const centre = config.alignement === "centre" ? "mx-auto" : config.alignement === "droite" ? "ml-auto" : "";
+  return (
+    <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
+      <div className={`max-w-3xl space-y-5 ${centre} ${classeAlignement(config.alignement)}`}>
+        {config.image && <Photo src={config.image} legende={config.titre} className="w-full h-auto" style={{ borderRadius: radius }} />}
+        {config.titre && <h3 className="text-2xl font-bold">{tx(config.titre)}</h3>}
+        {plein(config.texte) && <TexteRiche texte={tx(config.texte)} alignement={config.alignement} className="text-[17px] leading-relaxed opacity-80" />}
+        <BoutonSection texte={config.ctaTexte} lien={config.ctaLien} slug={slug} accent={accent} />
+      </div>
+    </div>
+  );
+}
+
+const HAUTEUR_IMAGE: Record<string, string> = { adapter: "h-auto", petit: "h-56 object-cover", moyen: "h-80 object-cover", grand: "h-[28rem] object-cover" };
+// Part de l'image sur ordinateur (petit = 1/3, moyen = 1/2, grand = 2/3), selon qu'elle est à gauche ou à droite.
+const COLONNES_IMAGE: Record<string, [string, string]> = {
+  petit: ["@min-[768px]:grid-cols-[1fr_2fr]", "@min-[768px]:grid-cols-[2fr_1fr]"],
+  moyen: ["@min-[768px]:grid-cols-2", "@min-[768px]:grid-cols-2"],
+  grand: ["@min-[768px]:grid-cols-[2fr_1fr]", "@min-[768px]:grid-cols-[1fr_2fr]"],
+};
+
+/** Image à côté du texte (empilés sur mobile, image en premier). Sert à « Image avec texte » et à chaque ligne de « Multiligne ». */
+function ImageEtTexte({ el, hauteur, largeur, droite, accent, radius, slug, rappel }: {
+  el: { image?: string; titre?: string; texte?: string; ctaTexte?: string; ctaLien?: string }; hauteur?: string; largeur?: string; droite: boolean; accent: string; radius: string; slug: string;
+  rappel?: React.ReactNode; // C2 : bouton « Commander », dans la colonne du texte
+}) {
+  const tx = useT();
+  const cols = COLONNES_IMAGE[largeur ?? "moyen"] ?? COLONNES_IMAGE.moyen;
+  return (
+    <div className={`grid gap-6 @min-[768px]:gap-10 items-center ${el.image ? cols[droite ? 1 : 0] : ""}`}>
+      {el.image && <Photo src={el.image} legende={el.titre} className={`w-full ${HAUTEUR_IMAGE[hauteur ?? "adapter"] ?? HAUTEUR_IMAGE.adapter} ${droite ? "@min-[768px]:order-2" : ""}`} style={{ borderRadius: radius }} />}
+      <div className="space-y-4 min-w-0">
+        {el.titre && <h3 className="text-2xl font-bold">{tx(el.titre)}</h3>}
+        {el.texte && <TexteRiche texte={tx(el.texte)} className="text-[17px] leading-relaxed opacity-80" />}
+        <BoutonSection texte={el.ctaTexte} lien={el.ctaLien} slug={slug} accent={accent} />
+        {rappel}
+      </div>
+    </div>
+  );
+}
+
+function ImageTexteSection({ config, accent, radius, slug, rappel }: { config: Record<string, any>; accent: string; radius: string; slug: string; rappel?: React.ReactNode }) {
+  return (
+    <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
+      <ImageEtTexte el={config} hauteur={config.hauteur} largeur={config.largeur} droite={config.position === "droite"} accent={accent} radius={radius} slug={slug} rappel={rappel} />
+    </div>
+  );
+}
+
+function MultiligneSection({ config, accent, radius, slug }: { config: Record<string, any>; accent: string; radius: string; slug: string }) {
+  const tx = useT();
+  const lignes: any[] = elementsRemplis("multiligne", config);
+  return (
+    <div className="py-12 border-t space-y-12" style={{ borderColor: `${accent}10` }}>
+      {config.titre && <h2 className="text-2xl font-bold">{tx(config.titre)}</h2>}
+      {lignes.map((el, i) => (
+        <ImageEtTexte key={i} el={el} hauteur={config.hauteurImage} droite={config.zigzag !== false && i % 2 === 1} accent={accent} radius={radius} slug={slug} />
+      ))}
+    </div>
+  );
+}
+
+function MulticolonneSection({ config, accent, surface, radius }: { config: Record<string, any>; accent: string; surface: string; radius: string }) {
+  const tx = useT();
+  const cartes: any[] = elementsRemplis("multicolonne", config);
+  const cols = Math.min(4, Math.max(2, Number(config.colonnes) || 3));
+  const colsMobile = Number(config.colonnesMobile) === 2 ? 2 : 1;
+  const carrousel = config.carrousel === true;
+  return (
+    <div className={`py-12 border-t ${classeAlignement(config.alignement)}`} style={{ borderColor: `${accent}10` }}>
+      {config.titre && <h2 className="text-2xl font-bold mb-8">{tx(config.titre)}</h2>}
+      {/* Carrousel mobile : défilement horizontal natif (scroll-snap), grille dès 768 px. */}
+      <div className={carrousel
+        ? "flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 @min-[768px]:grid @min-[768px]:overflow-visible @min-[768px]:pb-0 @min-[768px]:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"
+        : "grid gap-4 grid-cols-[repeat(var(--cols-m),minmax(0,1fr))] @min-[768px]:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"}
+        style={{ "--cols": cols, "--cols-m": colsMobile } as React.CSSProperties}>
+        {cartes.map((c, i) => {
+          const lien = lienSur(c.lien);
+          return (
+            <div key={i} className={`flex flex-col gap-3 ${carrousel ? `snap-start shrink-0 ${colsMobile === 2 ? "basis-[46%]" : "basis-[82%]"} @min-[768px]:basis-auto` : ""}`}>
+              {c.image && <Photo src={c.image} legende={c.titre || config.titre} className="w-full aspect-[4/3] object-cover" style={{ borderRadius: radius, background: surface }} />}
+              {c.titre && <h3 className="text-lg font-bold">{tx(c.titre)}</h3>}
+              {c.texte && <TexteRiche texte={tx(c.texte)} alignement={config.alignement} className="text-[15px] leading-relaxed opacity-75" />}
+              {lien && c.lienTexte && <a href={lien} className="text-sm font-semibold underline underline-offset-4" style={{ color: accent }}>{tx(c.lienTexte)}</a>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ReductibleSection({ config, accent, radius }: { config: Record<string, any>; accent: string; radius: string }) {
+  const tx = useT();
+  const rangees: any[] = elementsRemplis("reductible", config);
+  return (
+    <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
+      {config.titre && <h2 className="text-2xl font-bold mb-6">{tx(config.titre)}</h2>}
+      <div className="max-w-3xl border-y divide-y" style={{ borderColor: `${accent}15` }}>
+        {rangees.map((r, i) => (
+          <details key={i} open={config.premiereOuverte !== false && i === 0} className="group py-4" style={{ borderColor: `${accent}15` }}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-semibold [&::-webkit-details-marker]:hidden">
+              {tx(r.titre)}<ChevronDown size={18} className="flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: accent }} />
+            </summary>
+            <div className="pt-4 space-y-4">
+              {r.image && <Photo src={r.image} legende={r.titre} className="w-full h-auto" style={{ borderRadius: radius }} />}
+              {r.contenu && <TexteRiche texte={tx(r.contenu)} className="text-[16px] leading-relaxed opacity-80" />}
+            </div>
+          </details>
+        ))}
+      </div>
     </div>
   );
 }
@@ -613,7 +749,7 @@ function RichtextSection({ config, accent, slug }: { config: Record<string, any>
 // ─── Features Section ─────────────────────────────────────────────────────────
 function FeaturesSection({ config, accent, surface, digital }: { config: Record<string, any>; accent: string; surface: string; radius: string; digital?: boolean }) {
   const tx = useT();
-  const items: { icone: string; titre: string; texte: string }[] = (config.items || []).filter((it: { titre?: string; texte?: string }) => !digital || !PARLE_LIVRAISON.test(`${it.titre ?? ""} ${it.texte ?? ""}`));
+  const items: { icone: string; titre: string; texte: string }[] = elementsRemplis("features", config).filter((it: { titre?: string; texte?: string }) => !digital || !PARLE_LIVRAISON.test(`${it.titre ?? ""} ${it.texte ?? ""}`));
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
       {config.titre && <h3 className="text-2xl font-bold mb-8">{tx(config.titre)}</h3>}
@@ -622,8 +758,8 @@ function FeaturesSection({ config, accent, surface, digital }: { config: Record<
           <div key={i} className="flex gap-4 p-5 rounded-2xl" style={{ background: surface }}>
             <div className="text-2xl flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl" style={{ background: `${accent}15` }}><IconeAvantage icone={item.icone} couleur={accent} /></div>
             <div>
-              <p className="font-bold text-sm mb-1">{tx(item.titre)}</p>
-              <p className="text-[15px] opacity-70 leading-relaxed">{tx(item.texte)}</p>
+              {plein(item.titre) && <p className="font-bold text-sm mb-1">{tx(item.titre)}</p>}
+              {plein(item.texte) && <p className="text-[15px] opacity-70 leading-relaxed">{tx(item.texte)}</p>}
             </div>
           </div>
         ))}
@@ -635,12 +771,12 @@ function FeaturesSection({ config, accent, surface, digital }: { config: Record<
 // ─── Howto Section ────────────────────────────────────────────────────────────
 function HowtoSection({ config, accent, surface }: { config: Record<string, any>; accent: string; surface: string }) {
   const tx = useT();
-  const steps: { num: string; titre: string; texte: string; image?: string }[] = config.steps || [];
+  const steps: { num: string; titre: string; texte: string; image?: string }[] = elementsRemplis("howto", config).map((st: any) => ({ ...st, titre: plein(st.titre) ? st.titre : "", texte: plein(st.texte) ? st.texte : "" }));
   const [open, setOpen] = useState<number | null>(0);
   // Carte d'une étape (carrousel / colonnes) : image en tête, puis numéro, titre, texte.
   const carte = (step: (typeof steps)[number], i: number, classe = "") => (
     <div key={i} className={`rounded-2xl overflow-hidden flex flex-col ${classe}`} style={{ background: surface }}>
-      {step.image && <img src={step.image} alt={step.titre} loading="lazy" className="w-full aspect-[4/3] object-cover" />}
+      {step.image && <Photo src={step.image} legende={step.titre || config.titre} className="w-full aspect-[4/3] object-cover" />}
       <div className="p-5">
         <span className="font-black text-sm" style={{ color: accent }}>{tx(step.num)}</span>
         <p className="font-bold text-base mt-1 mb-1">{tx(step.titre)}</p>
@@ -671,7 +807,7 @@ function HowtoSection({ config, accent, surface }: { config: Record<string, any>
               {open === i && (
                 <div className="px-5 pb-5 text-[15px] leading-relaxed">
                   <p className="opacity-70">{tx(step.texte)}</p>
-                  {step.image && <img src={step.image} alt={step.titre} loading="lazy" className="mt-4 w-full max-h-80 object-cover rounded-xl" />}
+                  {step.image && <Photo src={step.image} legende={step.titre || config.titre} className="mt-4 w-full max-h-80 object-cover rounded-xl" />}
                 </div>
               )}
             </div>
@@ -685,7 +821,7 @@ function HowtoSection({ config, accent, surface }: { config: Record<string, any>
               <div className="pt-1 flex-1 min-w-0">
                 <p className="font-bold text-base mb-1">{tx(step.titre)}</p>
                 <p className="text-[15px] opacity-70 leading-relaxed">{tx(step.texte)}</p>
-                {step.image && <img src={step.image} alt={step.titre} loading="lazy" className="mt-3 w-full max-h-72 object-cover rounded-xl" />}
+                {step.image && <Photo src={step.image} legende={step.titre || config.titre} className="mt-3 w-full max-h-72 object-cover rounded-xl" />}
               </div>
             </div>
           ))}
@@ -736,7 +872,7 @@ function ReviewsBlock({ cfg, avis, moyenne, accent, surface, radius, tenantId, p
 // ─── Testimonials Section ─────────────────────────────────────────────────────
 function TestimonialsSection({ config, accent, surface }: { config: Record<string, any>; accent: string; surface: string }) {
   const tx = useT();
-  const items: { nom: string; note: number; texte: string; avatar?: string }[] = (config.items || []).filter((it: any) => it?.texte);
+  const items: { nom: string; note: number; texte: string; avatar?: string; photo?: string }[] = elementsRemplis("testimonials", config);
   if (!items.length) return null;
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
@@ -744,20 +880,20 @@ function TestimonialsSection({ config, accent, surface }: { config: Record<strin
       <div className="grid @min-[640px]:grid-cols-2 gap-4 max-w-3xl">
         {items.map((item, i) => (
           <div key={i} className="p-6 rounded-2xl" style={{ background: surface }}>
-            <div className="flex mb-3">
-              {[1,2,3,4,5].map(s => (
-                <span key={s} style={{ color: s <= item.note ? accent : "currentColor", opacity: s <= item.note ? 1 : 0.15, fontSize: 13 }}>★</span>
-              ))}
-            </div>
-            <p className="text-[15px] leading-relaxed opacity-75 mb-4 italic">"{tx(item.texte)}"</p>
-            <div className="flex items-center gap-2">
-              {item.avatar ? (
-                <img src={item.avatar} alt={item.nom} className="w-8 h-8 rounded-full object-cover" />
-              ) : (
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: `${accent}25`, color: accent }}>{tx((item.nom || "?")[0])}</div>
-              )}
-              <p className="text-sm font-semibold">{tx(item.nom)}</p>
-            </div>
+            {/* Photo du client avec le produit ou capture de l'avis (C5) */}
+            {item.photo && <Photo src={item.photo} legende={item.nom ? tx("avis de {0}", item.nom) : config.titre} className="w-full h-auto max-h-96 object-contain rounded-xl mb-4" />}
+            {Number(item.note) > 0 && <Stars note={Number(item.note)} size={14} accent={accent} />}
+            {plein(item.texte) && <p className="text-[15px] leading-relaxed opacity-75 mt-4 italic">"{tx(item.texte)}"</p>}
+            {(item.nom || item.avatar) && (
+              <div className="flex items-center gap-2 mt-4">
+                {item.avatar ? (
+                  <img src={item.avatar} alt={item.nom} loading="lazy" decoding="async" className="w-8 h-8 rounded-full object-cover" />
+                ) : (
+                  <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold" style={{ background: `${accent}25`, color: accent }}>{tx(item.nom[0])}</div>
+                )}
+                <p className="text-sm font-semibold">{tx(item.nom)}</p>
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -769,7 +905,7 @@ function TestimonialsSection({ config, accent, surface }: { config: Record<strin
 function IngredientsSection({ config, accent, surface }: { config: Record<string, any>; accent: string; surface: string }) {
   const tx = useT();
   // Chaque élément : image et/ou texte (titre, détail) — l'un ou l'autre suffit.
-  const items: { nom?: string; desc?: string; image?: string }[] = (config.items || []).filter((it: any) => it?.image || it?.nom || it?.desc);
+  const items: { nom?: string; desc?: string; image?: string }[] = elementsRemplis("ingredients", config).map((it: any) => ({ ...it, nom: plein(it.nom) ? it.nom : "" }));
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
       {config.titre && <h3 className="text-2xl font-bold mb-4">{tx(config.titre)}</h3>}
@@ -777,7 +913,7 @@ function IngredientsSection({ config, accent, surface }: { config: Record<string
       <div className="grid @min-[640px]:grid-cols-2 gap-3 max-w-3xl">
         {items.map((item, i) => (
           <div key={i} className="rounded-xl overflow-hidden" style={{ background: surface }}>
-            {item.image && <img src={item.image} alt={item.nom || ""} loading="lazy" className="w-full aspect-[4/3] object-cover" />}
+            {item.image && <Photo src={item.image} legende={item.nom || config.titre} className="w-full aspect-[4/3] object-cover" />}
             {(item.nom || item.desc) && (
               <div className="flex items-start gap-3 p-4">
                 {!item.image && <div className="w-1.5 h-1.5 rounded-full mt-2 flex-shrink-0" style={{ background: accent }} />}
@@ -830,7 +966,7 @@ function SizeGuideSection({ config, accent, surface }: { config: Record<string, 
 // ─── Guarantee Section ────────────────────────────────────────────────────────
 function GuaranteeSection({ config, accent, surface }: { config: Record<string, any>; accent: string; surface: string }) {
   const tx = useT();
-  const items: { icone: string; titre: string; texte: string }[] = (config.items || []).filter((it: any) => it?.titre || it?.texte);
+  const items: { icone: string; titre: string; texte: string }[] = elementsRemplis("guarantee", config);
   if (!items.length) return null;
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
@@ -851,7 +987,7 @@ function GuaranteeSection({ config, accent, surface }: { config: Record<string, 
 // ─── Bundle Section ───────────────────────────────────────────────────────────
 function BundleSection({ config, accent, surface, slug }: { config: Record<string, any>; accent: string; surface: string; radius: string; slug: string }) {
   const tx = useT();
-  const items: { nom: string; imageUrl: string; prix: string }[] = config.items || [];
+  const items: { nom: string; imageUrl: string; prix: string }[] = elementsRemplis("bundle", config).map((it: any) => ({ ...it, nom: plein(it.nom) ? it.nom : "" }));
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
       {config.titre && <h3 className="text-2xl font-bold mb-6">{tx(config.titre)}</h3>}
@@ -861,7 +997,7 @@ function BundleSection({ config, accent, surface, slug }: { config: Record<strin
             {i > 0 && <span className="text-2xl opacity-30 font-bold">+</span>}
             <div className="flex items-center gap-3 p-3 rounded-2xl" style={{ background: surface }}>
               {item.imageUrl
-                ? <img src={item.imageUrl} alt={item.nom} className="w-12 h-12 rounded-xl object-cover" />
+                ? <Photo src={item.imageUrl} legende={item.nom || config.titre} className="w-12 h-12 rounded-xl object-cover" />
                 : <div className="w-12 h-12 rounded-xl" style={{ background: `${accent}15` }} />}
               <div>
                 <p className="text-sm font-semibold">{tx(item.nom)}</p>
@@ -883,7 +1019,7 @@ function BundleSection({ config, accent, surface, slug }: { config: Record<strin
 function ComparisonSection({ config, accent, surface }: { config: Record<string, any>; accent: string; surface: string }) {
   const tx = useT();
   const headers: string[] = config.headers || [];
-  const rows: { cells: string[] }[] = config.rows || [];
+  const rows: { cells: string[] }[] = elementsRemplis("comparison", config);
   const images: string[] = config.images || [];
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
@@ -892,7 +1028,7 @@ function ComparisonSection({ config, accent, surface }: { config: Record<string,
         {images.some(Boolean) && (
           <div className="grid gap-2 mb-2 min-w-[360px]" style={{ gridTemplateColumns: `repeat(${headers.length}, minmax(0,1fr))` }}>
             {headers.map((_, k) => images[k]
-              ? <img key={k} src={images[k]} alt={headers[k]} loading="lazy" className="w-full aspect-square object-cover rounded-xl" />
+              ? <Photo key={k} src={images[k]} legende={headers[k]} className="w-full aspect-square object-cover rounded-xl" />
               : <div key={k} />)}
           </div>
         )}
@@ -912,7 +1048,7 @@ function ComparisonSection({ config, accent, surface }: { config: Record<string,
               <tr key={i} style={{ background: i % 2 === 0 ? `${surface}80` : "transparent" }}>
                 {row.cells.map((cell, j) => (
                   <td key={j} className="py-3 px-4 text-sm"
-                    style={{ fontWeight: j === 1 ? 700 : 400, color: j === 1 ? accent : "inherit", opacity: j === 0 ? 0.6 : 1 }}>{tx(cell)}</td>
+                    style={{ fontWeight: j === 1 ? 700 : 400, color: j === 1 ? accent : "inherit", opacity: j === 0 ? 0.6 : 1 }}>{plein(cell) ? tx(cell) : ""}</td>
                 ))}
               </tr>
             ))}
@@ -958,7 +1094,7 @@ function ProduitFaqSection({ faq, accent, surface }: { faq: { question: string; 
             {open === idx && (
               <div className="px-5 pb-5 text-sm leading-relaxed border-t" style={{ borderColor: `${accent}10` }}>
                 <p className="opacity-80 pt-4">{tx(item.reponse)}</p>
-                {item.image && <img src={item.image} alt="" loading="lazy" className="mt-4 w-full max-h-96 object-cover rounded-xl" />}
+                {item.image && <Photo src={item.image} legende={item.question} className="mt-4 w-full max-h-96 object-cover rounded-xl" />}
               </div>
             )}
           </div>
@@ -1143,9 +1279,12 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   // Produit numérique : jamais de tailles (ni sélecteur ni guide), les autres variantes (format, formule…) restent.
   const variantes     = estDigital ? produit.variantes.filter(v => !/taille|pointure|size/i.test(v.nom)) : produit.variantes;
   const aDesTailles   = variantes.some(v => /taille|pointure|size/i.test(v.nom));
-  const rightSections = sections.filter(s => RIGHT_COL.has(s.type) && s.actif && (s.type !== "variants" || variantes.length > 0));
+  // « Quantité & achat » masquée seulement si la Commande express prend le relais sur cette fiche (D1) : jamais de fiche sans bouton pour commander.
+  const rightSections = sections.filter(s => RIGHT_COL.has(s.type) && (s.actif || (s.type === "quantity" && !tenant.commandeExpress)) && (s.type !== "variants" || variantes.length > 0));
   const countdownSec  = sections.find(s => s.type === "countdown" && s.actif);
-  const belowSections = sections.filter(s => BELOW_TYPES.has(s.type) && s.actif && (s.type !== "sizeguide" || aDesTailles));
+  // Section ajoutée mais jamais remplie : pas affichée (A11).
+  const belowSections = sections.filter(s => BELOW_TYPES.has(s.type) && s.actif && sectionRemplie(s) && (s.type !== "sizeguide" || aDesTailles));
+  const descEnAccordeon = descCfg.accordeon === true;
 
   // State
   const [selectedVariante, setSelectedVariante] = useState<Variante | null>(null);
@@ -1162,6 +1301,42 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   const grilleGros = grilleAffichage(prixBaseEffectif, gros);
   const stockEffectif = selectedVariante !== null ? selectedVariante.stock : produit.stock;
   const enRupture     = stockSuivi && stockEffectif <= 0;
+  // Remise (C3) calculée sur le prix réellement affiché (variante, palier) : jamais de « -X % » sans prix barré.
+  const remise = produit.prixCompareAffiche ? pourcentageRemise(prixEffectif, produit.prixCompareAffiche) : 0;
+  const qteMax = stockSuivi ? Math.max(qteMin, stockEffectif) : gros ? (gros.max ?? 9999) : 10;
+  const qtePossible = (q: number) => Math.min(Math.ceil(Math.max(qteMin, q) / pasQte) * pasQte, gros?.max ?? Infinity);
+
+  // Bloc d'achat (bouton Commander) : repère de la barre fixe mobile (C1) et des rappels « Commander » (C2).
+  const achatRef = useRef<HTMLDivElement>(null);
+  const [achatDepasse, setAchatDepasse] = useState(false);
+  useEffect(() => {
+    const el = achatRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    // Barre affichée une fois le bouton passé au-dessus de l'écran (pas avant de l'avoir vu).
+    const io = new IntersectionObserver(([e]) => setAchatDepasse(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [layoutMode]);
+  const qteSec = rightSections.find(s => s.type === "quantity");
+  const qteCfg = cfgDe(qteSec);
+  // Produit numérique : achat indisponible pour l'instant, rien à rappeler.
+  const peutCommander = !!qteSec && !estDigital;
+  const barreFixe = peutCommander && qteCfg.barreFixe !== false && !tenant.expressCollant && achatDepasse;
+  const texteCommander = enRupture ? tx("Indisponible") : (tx(qteCfg.texteBouton) || tx(produit.texteBoutonAchat) || tx("Commander"));
+  // C2 : rappel « Commander » des sections de contenu : ramène au bloc d'achat ; si la Commande express
+  // le remplace (« Quantité & achat » masquée), ouvre directement son formulaire (data-axso-commande).
+  const rappelCommander = (sec: ProdSection) => CONTENU.has(sec.type) && sec.config?.boutonCommander === true && (peutCommander || tenant.commandeExpress) ? (
+    <button type="button" data-axso-commande={peutCommander ? undefined : ""} onClick={peutCommander ? allerAuBlocAchat : undefined} disabled={enRupture}
+      className={`inline-flex items-center gap-2 font-bold disabled:opacity-40 ${btnHoverClass}`}
+      style={{ ...btnAchatSizing, background: qteCfg.couleurBouton || accent, color: qteCfg.couleurTexteBouton || "#fff" }}>
+      <ShoppingBag size={17} />{peutCommander ? texteCommander : tx("Commander")}
+    </button>
+  ) : null;
+  const allerAuBlocAchat = () => {
+    const el = achatRef.current;
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.querySelector<HTMLButtonElement>("button[data-navigue]")?.focus({ preventScroll: true });
+  };
 
   // Pas de panier : on commande ce produit directement — formulaire de commande
   // puis WhatsApp du marchand ou paiement à la livraison (physique).
@@ -1224,10 +1399,10 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
             </button>
           )}
           <div className="h-px" style={{ background: `${accent}12` }} />
-          {showBadges && produit.remise > 0 && (
+          {showBadges && remise > 0 && (
             <div className="flex items-center gap-2">
               <span className="text-xs font-black px-2.5 py-1 rounded-lg" style={{ background: "#EF4444", color: "#fff" }}>
-                -{produit.remise}%
+                -{remise}%
               </span>
             </div>
           )}
@@ -1242,13 +1417,23 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
           {grilleGros.length > 0 && (
             <div className="rounded-xl border px-4 py-3 text-[14px]" style={{ borderColor: `${accent}25` }}>
               <p className="font-semibold mb-1.5">{tx("Prix dégressifs")}</p>
-              <ul className="space-y-0.5">
-                {grilleGros.map((p) => (
-                  <li key={p.min} className="flex justify-between gap-4" style={{ fontWeight: quantite >= p.min ? 700 : 400 }}>
-                    <span>{tx("À partir de {0} unités").replace("{0}", String(p.min))}</span>
-                    <span className="tabular-nums">{fmt(p.prix, devise)} <span className="opacity-50">(−{p.remisePct}%)</span></span>
-                  </li>
-                ))}
+              {/* C4 : chaque palier se choisit d'un toucher (la quantité part au formulaire de commande, où le serveur
+                  applique le même palier : prix affiché = prix encaissé). Palier actif = celui de la quantité choisie. */}
+              <ul className="space-y-1">
+                {[...(qteMin === 1 ? [{ min: 1, prix: prixBaseEffectif, remisePct: 0 }] : []), ...grilleGros].map((p, i, t) => {
+                  const actif = quantite >= p.min && !(t[i + 1] && quantite >= t[i + 1].min);
+                  const q = qtePossible(p.min);
+                  return (
+                    <li key={p.min}>
+                      <button type="button" onClick={() => setQuantite(q)} disabled={enRupture || q > qteMax} aria-pressed={actif}
+                        className="w-full flex justify-between gap-4 rounded-lg px-2 py-1.5 -mx-2 text-left disabled:opacity-40"
+                        style={{ fontWeight: actif ? 700 : 400, background: actif ? `${accent}14` : undefined }}>
+                        <span>{p.min === 1 ? tx("1 unité") : tx("À partir de {0} unités").replace("{0}", String(p.min))}</span>
+                        <span className="tabular-nums">{fmt(p.prix, devise)}{p.remisePct > 0 && <span className="opacity-50"> (−{p.remisePct}%)</span>}</span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
               {(gros?.min || pasQte > 1) && (
                 <p className="mt-1.5 text-[13px] opacity-60">
@@ -1271,7 +1456,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
           )}
           {produit.description && (
             <p className="text-[15px] leading-relaxed" style={{ opacity: 0.7, paddingLeft: "12px", borderLeft: `3px solid ${accent}30` }}>
-              {produit.description.length > 220 ? tx(produit.description).slice(0, 220) + "…" : tx(produit.description)}
+              {(() => { const d = texteBrut(tx(produit.description)); return d.length > 220 ? d.slice(0, 220) + "…" : d; })()}
             </p>
           )}
           <div className="h-px" style={{ background: `${accent}12` }} />
@@ -1305,7 +1490,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
                   <div className="flex items-center border rounded-xl overflow-hidden" style={{ borderColor: `${accent}25` }}>
                     <button onClick={() => setQuantite(q => Math.max(qteMin, q - pasQte))} aria-label={tx("Diminuer la quantité")} className="w-11 h-11 flex items-center justify-center hover:opacity-80" style={{ color: accent }}><Minus size={15} /></button>
                     <span className="w-10 text-center text-base font-bold tabular-nums">{quantite}</span>
-                    <button onClick={() => setQuantite(q => Math.min(stockSuivi ? Math.max(qteMin, stockEffectif) : gros ? (gros.max ?? 9999) : 10, gros?.max ?? Infinity, q + pasQte))} disabled={enRupture} aria-label={tx("Augmenter la quantité")} className="w-11 h-11 flex items-center justify-center hover:opacity-80" style={{ color: accent }}><Plus size={15} /></button>
+                    <button onClick={() => setQuantite(q => Math.min(qteMax, gros?.max ?? Infinity, q + pasQte))} disabled={enRupture} aria-label={tx("Augmenter la quantité")} className="w-11 h-11 flex items-center justify-center hover:opacity-80" style={{ color: accent }}><Plus size={15} /></button>
                   </div>
                 </div>
               )}
@@ -1313,7 +1498,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
               {estDigital ? (
                 <AchatDigitalIndisponible fond={btnFond} couleurTexte={btnTexte} radius={btnRadiusPx} />
               ) : (
-              <div className="space-y-2.5">
+              <div ref={achatRef} className="space-y-2.5">
                 <button data-navigue onClick={() => commander()} disabled={enRupture}
                   className={`w-full font-bold disabled:opacity-35 flex items-center justify-center gap-3 ${btnHoverClass}`}
                   style={{
@@ -1326,7 +1511,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
                     ["--ax-accent-glow" as any]: `${btnFond}80`,
                   }}>
                   <ShoppingBag size={18} />
-                  {enRupture ? tx("Indisponible") : (tx(cfg.texteBouton) || tx(produit.texteBoutonAchat) || tx("Commander"))}
+                  {texteCommander}
                 </button>
                 {/* Option « Commander via WhatsApp » de la section (désactivée par défaut, à activer dans le Constructeur ;
                     l'ancien réglage afficherWhatsApp est ignoré) : vraie commande si la boutique accepte la commande
@@ -1383,6 +1568,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
 
   return (
     // @container : la fiche s'adapte à SA largeur (et pas à l'écran) — juste aussi dans l'aperçu mobile du Constructeur.
+    <NomProduit.Provider value={tx(produit.nom)}>
     <div data-axs-page="produit" className="@container break-words" style={{ backgroundColor: fond, color: texte, minHeight: "100vh" }}>
 
       {/* Pleine largeur : image en fond plein écran, infos en overlay */}
@@ -1462,13 +1648,52 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
         {belowSections.map(sec => (
           <StyledSection key={sec.id} id={sec.id} style={sec.style}>
 
-            {sec.type === "description" && (
+            {sec.type === "description" && (() => {
+              // Description : mise en forme du marchand (puces, gras, titres), alignement choisi (A10).
+              const contenuDescription = (
+                <div className="space-y-5">
+                  {produit.description && <TexteRiche texte={tx(produit.description)} alignement={descCfg.alignement} className="text-[17px] leading-relaxed opacity-80" />}
+                  {showAiDesc && produit.descriptionIA && (
+                    <div className="p-5 rounded-2xl" style={{ background: surface }}>
+                      <p className="text-xs font-black uppercase tracking-widest mb-3" style={{ color: accent }}>{tx("Description enrichie par IA")}</p>
+                      <TexteRiche texte={tx(produit.descriptionIA)} alignement={descCfg.alignement} className="text-sm leading-relaxed opacity-70" />
+                    </div>
+                  )}
+                  {!produit.description && !produit.descriptionIA && <p className="text-sm" style={{ opacity: 0.35 }}>{tx("Aucune description disponible.")}</p>}
+                </div>
+              );
+              const livraison = (descCfg.livraison as { titre: string; texte: string }[] ?? []);
+              const contenuLivraison = (
+                <div className="space-y-3">
+                  {livraison.map((item, i) => (
+                    <div key={i} className="flex gap-4 p-5 rounded-2xl" style={{ background: surface }}>
+                      <div className="flex-shrink-0 mt-0.5">{tx([<Truck key="t" size={18} style={{ color: accent }} />, <RotateCcw key="r" size={18} style={{ color: accent }} />, <Lock key="l" size={18} style={{ color: accent }} />][i % 3])}</div>
+                      <div><p className="font-semibold text-[15px] mb-1">{tx(item.titre)}</p><p className="text-[15px]" style={{ opacity: 0.7 }}>{tx(item.texte)}</p></div>
+                    </div>
+                  ))}
+                </div>
+              );
+              const avecLivraison = descCfg.afficherLivraison !== false && !estDigital;
+              // Option « afficher en accordéon » : volets repliables natifs ; les avis deviennent alors une section à part.
+              if (descEnAccordeon) return (
+                <div className="mt-16 max-w-3xl border-y divide-y" style={{ borderColor: `${accent}15` }}>
+                  {[{ titre: "Description", contenu: contenuDescription, ouvert: true }, ...(avecLivraison && livraison.length ? [{ titre: "Livraison & retours", contenu: contenuLivraison, ouvert: false }] : [])].map(v => (
+                    <details key={v.titre} open={v.ouvert} className="group py-4" style={{ borderColor: `${accent}15` }}>
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[17px] font-semibold [&::-webkit-details-marker]:hidden">
+                        {tx(v.titre)}<ChevronDown size={18} className="flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: accent }} />
+                      </summary>
+                      <div className="pt-4">{v.contenu}</div>
+                    </details>
+                  ))}
+                </div>
+              );
+              return (
               <>
                 <div className="mt-16 border-b" style={{ borderColor: `${accent}15` }}>
                   <div className="flex gap-1 overflow-x-auto">
                     {[
                       { key: "description", label: "Description" },
-                      ...(descCfg.afficherLivraison !== false && !estDigital ? [{ key: "livraison", label: "Livraison & retours" }] : []),
+                      ...(avecLivraison ? [{ key: "livraison", label: "Livraison & retours" }] : []),
                       ...(isOn("reviews") ? [{ key: "avis", label: `Avis (${produit.avis.length})` }] : []),
                     ].map(t => (
                       <button key={t.key} onClick={() => setTab(t.key as any)}
@@ -1480,36 +1705,17 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
                   </div>
                 </div>
                 <div className="py-10 max-w-3xl">
-                  {tab === "description" && (
-                    <div className="space-y-5">
-                      {produit.description && <p className="text-[17px] leading-relaxed" style={{ opacity: 0.8 }}>{tx(produit.description)}</p>}
-                      {showAiDesc && produit.descriptionIA && (
-                        <div className="p-5 rounded-2xl" style={{ background: surface }}>
-                          <p className="text-xs font-black uppercase tracking-widest mb-3" style={{ color: accent }}>{tx("Description enrichie par IA")}</p>
-                          <p className="text-sm leading-relaxed" style={{ opacity: 0.7 }}>{tx(produit.descriptionIA)}</p>
-                        </div>
-                      )}
-                      {!produit.description && !produit.descriptionIA && <p className="text-sm" style={{ opacity: 0.35 }}>{tx("Aucune description disponible.")}</p>}
-                    </div>
-                  )}
-                  {tab === "livraison" && (
-                    <div className="space-y-3">
-                      {(descCfg.livraison as { titre: string; texte: string }[] ?? []).map((item, i) => (
-                        <div key={i} className="flex gap-4 p-5 rounded-2xl" style={{ background: surface }}>
-                          <div className="flex-shrink-0 mt-0.5">{tx([<Truck key="t" size={18} style={{ color: accent }} />, <RotateCcw key="r" size={18} style={{ color: accent }} />, <Lock key="l" size={18} style={{ color: accent }} />][i % 3])}</div>
-                          <div><p className="font-semibold text-[15px] mb-1">{tx(item.titre)}</p><p className="text-[15px]" style={{ opacity: 0.7 }}>{tx(item.texte)}</p></div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {tab === "description" && contenuDescription}
+                  {tab === "livraison" && contenuLivraison}
                   {tab === "avis" && isOn("reviews") && (
                     <ReviewsBlock cfg={avisCfg} avis={produit.avis} moyenne={produit.noteMoyenne} accent={accent} surface={surface} radius={radius} tenantId={tenant.id} produitId={produit.id} />
                   )}
                 </div>
               </>
-            )}
+              );
+            })()}
 
-            {sec.type === "reviews" && !isOn("description") && (
+            {sec.type === "reviews" && (!isOn("description") || descEnAccordeon) && (
               <div className="mt-12 border-t pt-12" style={{ borderColor: `${accent}10` }}>
                 {avisCfg.titre && <h2 className="text-2xl font-bold mb-8">{tx(avisCfg.titre)}</h2>}
                 <div className="max-w-3xl">
@@ -1527,7 +1733,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
                       <div className="rounded-2xl overflow-hidden border transition-all duration-300 group-hover:shadow-lg group-hover:-translate-y-0.5" style={{ background: surface, borderColor: `${accent}12` }}>
                         <div className="relative aspect-square overflow-hidden" style={{ background: fond }}>
                           {p.images[0]
-                            ? <img src={p.images[0]} alt={p.nom} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                            ? <img src={p.images[0]} alt={p.nom} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                             : <div className="w-full h-full flex items-center justify-center"><Package size={28} className="opacity-20" /></div>}
                           <WishlistHeartButton produitId={p.id} accent={accent} fond={fond} size={13} className="absolute top-2 right-2 w-7 h-7 rounded-full" />
                         </div>
@@ -1542,7 +1748,11 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
               </div>
             )}
 
-            {sec.type === "richtext"     && <RichtextSection    config={sec.config} accent={accent} radius={radius} slug={slug} />}
+            {sec.type === "richtext"     && <RichtextSection    config={cfgDe(sec)} accent={accent} radius={radius} slug={slug} />}
+            {sec.type === "imageTexte"   && <ImageTexteSection  config={cfgDe(sec)} accent={accent} radius={radius} slug={slug} rappel={rappelCommander(sec)} />}
+            {sec.type === "multiligne"   && <MultiligneSection  config={cfgDe(sec)} accent={accent} radius={radius} slug={slug} />}
+            {sec.type === "multicolonne" && <MulticolonneSection config={cfgDe(sec)} accent={accent} surface={surface} radius={radius} />}
+            {sec.type === "reductible"   && <ReductibleSection  config={cfgDe(sec)} accent={accent} radius={radius} />}
             {sec.type === "features"     && <FeaturesSection    config={sec.config} accent={accent} surface={surface} radius={radius} digital={estDigital} />}
             {sec.type === "howto"        && <HowtoSection       config={sec.config} accent={accent} surface={surface} />}
             {sec.type === "banner"       && <BannerSection      config={sec.config} accent={accent} radius={radius} slug={slug} />}
@@ -1556,6 +1766,10 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
             {sec.type === "bundle"       && <BundleSection      config={sec.config} accent={accent} surface={surface} radius={radius} slug={slug} />}
             {sec.type === "comparison"   && <ComparisonSection  config={sec.config} accent={accent} surface={surface} />}
             {sec.type === "social"       && <SocialSection      accent={accent} nom={produit.nom} lien={produit.lienPartage} />}
+
+            {sec.type !== "imageTexte" && rappelCommander(sec) && (
+              <div className={`-mt-6 pb-12 ${classeAlignement(sec.config?.alignement)}`}>{rappelCommander(sec)}</div>
+            )}
 
           </StyledSection>
         ))}
@@ -1577,6 +1791,29 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
           <p>{tx(nomBoutique)}{" "}{tx("· Propulsé par")}{" "}<span style={{ color: accent, opacity: 1 }}>{tx("Axso")}</span></p>
         </footer>
       )}
+
+      {/* C1 : barre d'achat fixe (téléphone), une fois le bouton Commander passé : prix + même parcours de commande.
+          Variante à choisir : ramène d'abord au bloc d'achat. Rendue hors du conteneur @container (position fixe sur l'écran), au-dessus du sélecteur de langue flottant. */}
+      {barreFixe && createPortal(
+        <div className="fixed inset-x-0 bottom-0 z-[70] md:hidden border-t px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center gap-3 shadow-[0_-6px_24px_rgba(0,0,0,0.08)]"
+          style={{ background: fond, color: texte, borderColor: `${accent}15` }}>
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] opacity-60 truncate">{tx(produit.nom)}</p>
+            <p className="flex items-baseline gap-2">
+              <span className="text-lg font-black tabular-nums" style={{ color: accent }}>{fmt(prixEffectif, devise)}</span>
+              {remise > 0 && <span className="text-[13px] line-through opacity-40 tabular-nums">{fmt(produit.prixCompareAffiche!, devise)}</span>}
+            </p>
+          </div>
+          <button type="button" data-navigue disabled={enRupture}
+            onClick={() => (variantes.length > 0 && !selectedVariante ? allerAuBlocAchat() : commander())}
+            className="flex-shrink-0 inline-flex items-center gap-2 px-5 py-3 font-bold text-[15px] disabled:opacity-40"
+            style={{ borderRadius: btnRadiusPx, background: qteCfg.couleurBouton || accent, color: qteCfg.couleurTexteBouton || "#fff" }}>
+            <ShoppingBag size={17} />{texteCommander}
+          </button>
+        </div>,
+        document.body,
+      )}
     </div>
+    </NomProduit.Provider>
   );
 }

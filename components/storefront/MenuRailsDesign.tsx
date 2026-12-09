@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type RefObject } from "react";
 import { usePathname } from "next/navigation";
 import { StyleCss } from "./StyleCss";
+import { adapterAuConteneur } from "@/lib/scope-css";
 
 // Comportements communs à TOUS les designs AXSO importés (Templates/*.html),
 // dont le script d'origine n'est jamais exécuté. Monté une fois par le layout
@@ -39,8 +40,8 @@ function basculer(entete: Element, ouvrir: boolean) {
   b.innerHTML = ouvrir ? CROIX : BURGER;
 }
 
-function poserMenus() {
-  document.querySelectorAll<HTMLElement>(`${EMBED} header`).forEach((entete, i) => {
+function poserMenus(racine: ParentNode = document) {
+  racine.querySelectorAll<HTMLElement>(`${EMBED} header`).forEach((entete, i) => {
     const nav = entete.querySelector("nav");
     // Menu « Minimal » (NavigationDesign) : il a déjà son bouton.
     if (!nav || nav.querySelectorAll("a").length < 2 || entete.querySelector("[data-axs-burger], [data-axs-menu-btn]")) return;
@@ -183,11 +184,19 @@ export function MenuRailsDesign() {
 }
 
 // Largeur où les designs masquent (ou alignent mal) leurs liens d'en-tête : 880-900 px.
-export const CSS = `${EMBED} :is([data-axs-menu-btn],[data-axs-menu-copie]){display:none}`
+// 12 designs posent « body{overflow-x:hidden} », appliqué ici au bloc du design : il devenait
+// une zone de défilement haute comme l'en-tête et coupait le menu ouvert. `clip` coupe pareil
+// à l'horizontale sans créer de zone de défilement (le menu et l'en-tête collant restent visibles).
+export const CSS = `${EMBED}{overflow-x:clip!important;overflow-y:visible!important}`
+  + `${EMBED} :is([data-axs-menu-btn],[data-axs-menu-copie]){display:none}`
   + `@media (max-width:900px){`
   + `${EMBED} header[data-axs-menu] [data-axs-menu-btn]{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin:0 -8px 0 4px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}`
   + `${EMBED} header[data-axs-menu] [data-axs-menu-btn]:focus-visible{outline:2px solid currentColor;outline-offset:-2px}`
   + `${EMBED} header[data-axs-menu] nav{display:none!important}`
+  // Le bouton menu s'ajoute aux icônes de droite : on les resserre pour qu'il reste à l'écran
+  // (sélecteur de devise réduit à « XAF », sans globe ni flèche).
+  + `${EMBED} header[data-axs-menu] :is(.nav-right,.actions){gap:4px!important;flex-wrap:nowrap}`
+  + `${EMBED} header[data-axs-menu] [data-axs-pays] svg{display:none}`
   + `${EMBED} header[data-axs-menu] [data-axs-menu-texte]{display:none!important}${EMBED} header[data-axs-menu] [data-axs-menu-copie]{display:block}`
   + `${EMBED} header[data-axs-menu][${OUVERT}]{z-index:60}`
   + `${EMBED} header[data-axs-menu][${OUVERT}] nav{display:flex!important;flex-direction:column;align-items:stretch;gap:0;position:absolute;top:100%;left:0;right:0;width:auto;max-height:calc(100dvh - 120px);overflow:auto;margin:0;padding:4px 20px 12px;border:0;background:var(--axs-menu-fond,#fff);box-shadow:0 16px 32px rgba(0,0,0,.14);z-index:60;transform:none}`
@@ -201,3 +210,35 @@ export const CSS = `${EMBED} :is([data-axs-menu-btn],[data-axs-menu-copie]){disp
   + `[data-axs-rail-nav] button:focus-visible{outline:2px solid #111;outline-offset:2px}`
   + `[data-axs-rail-prec]{left:8px}[data-axs-rail-suiv]{right:8px}`
   + `@media (hover:none),(pointer:coarse){[data-axs-rail-nav]{display:none!important}}`;
+
+// Constructeur : l'aperçu mobile est un bloc de 390 px dans la page, pas un écran de
+// téléphone — le menu suit la largeur de l'aperçu (@container) au lieu de l'écran.
+// Un clic sur le bouton ouvre / ferme le menu sans sélectionner d'élément.
+const CSS_APERCU = adapterAuConteneur(CSS);
+
+export function MenuMobileApercu({ racine }: { racine: RefObject<HTMLElement | null> }) {
+  useEffect(() => {
+    const el = racine.current;
+    if (!el) return;
+    let image = 0;
+    const poser = () => { cancelAnimationFrame(image); image = requestAnimationFrame(() => poserMenus(el)); };
+    poser();
+    // Sections ajoutées, retirées ou modifiées : le HTML du design est remplacé.
+    const obs = new MutationObserver(poser);
+    obs.observe(el, { childList: true, subtree: true });
+    const onClic = (e: MouseEvent) => {
+      const cible = e.target as Element | null;
+      const bouton = cible?.closest?.("[data-axs-menu-btn]");
+      if (bouton) {
+        e.stopPropagation();
+        const h = bouton.closest("header")!;
+        basculer(h, !h.hasAttribute(OUVERT));
+        return;
+      }
+      el.querySelectorAll(`header[${OUVERT}]`).forEach((h) => { if (!h.contains(cible) || cible?.closest("nav a")) basculer(h, false); });
+    };
+    el.addEventListener("click", onClic, true);
+    return () => { cancelAnimationFrame(image); obs.disconnect(); el.removeEventListener("click", onClic, true); };
+  }, [racine]);
+  return <StyleCss css={CSS_APERCU} />;
+}

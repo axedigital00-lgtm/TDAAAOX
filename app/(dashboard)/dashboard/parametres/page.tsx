@@ -10,14 +10,14 @@ import { PAYS_DEVISES, PAYS_OPTIONS } from "@/lib/devise-convert";
 import { SelectPays } from "@/components/ui/SelectPays";
 import { ModuleTutorial, BoutonRevoirTutoriel } from "@/components/dashboard/ModuleTutorial";
 import { useT } from "@/components/I18nProvider";
-import { lireReglagesPaiement, type ReglagesPaiement } from "@/lib/paiement-pays";
+import { lireReglagesPaiement, moyensDisponibles, type ReglagesPaiement } from "@/lib/paiement-pays";
 import { urlBoutique } from "@/lib/utils";
 
 const PARAMETRES_TUTORIAL_STEPS = [
   { Icon: Settings,      titre: "Vos informations générales", description: "Nom, description, catégorie, pays et devise — la base de votre identité sur Axso." },
   { Icon: MessageCircle, titre: "Numéro WhatsApp Business",    description: "Ce numéro recevra les confirmations de commandes pour vos produits physiques et dropshipping." },
   { Icon: ClipboardList, titre: "Formulaire de commande",       description: "Choisissez les informations demandées à l'acheteur qui commande sans passer par WhatsApp (email, GPS, champ personnalisé)." },
-  { Icon: CreditCard,    titre: "Moyens de paiement",           description: "Paiement à la livraison, commande WhatsApp : choisissez ce que vous acceptez, et pour quels pays." },
+  { Icon: CreditCard,    titre: "Moyens de paiement",           description: "Paiement à la livraison, commande WhatsApp, paiement en ligne Mobile Money : choisissez ce que vous acceptez, et pour quels pays." },
   { Icon: Bell,          titre: "Domaine, notifications, équipe", description: "Retrouvez ici les réglages avancés : domaine personnalisé, alertes et accès de vos collaborateurs." },
 ];
 
@@ -87,16 +87,17 @@ export default function ParametresPage() {
   }
 
   async function sauvegarderPaiement() {
-    if (!paiement.livraison && !paiement.whatsapp) { toast.error(t("Gardez au moins un moyen de paiement")); return; }
+    if (!paiement.livraison && !paiement.whatsapp && !paiement.enLigne) { toast.error(t("Gardez au moins un moyen de paiement")); return; }
     setSavingPaiement(true);
     try {
-      const res = await fetch("/api/tenants", {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ parametresPaiement: { ...(tenant?.parametresPaiement || {}), ...paiement } }),
-      });
-      if (!res.ok) throw new Error();
+      // Mêmes contrôles que Stella (pays couvert, au moins un moyen) : lib/paiements/reglages-paiement.ts.
+      const res = await fetch("/api/parametres/paiement", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...paiement, enLigne: paiement.enLigne && !!moyensDisponibles(form.pays).find((m) => m.cle === "enLigne")?.disponible }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error);
+      setPaiement(d.reglages);
+      setTenant((x: any) => x && { ...x, parametresPaiement: { ...(x.parametresPaiement || {}), ...d.reglages } });
       toast.success(t("Moyens de paiement mis à jour !"));
-    } catch { toast.error(t("Erreur lors de la sauvegarde")); }
+    } catch (e: any) { toast.error(e?.message ? t(e.message) : t("Erreur lors de la sauvegarde")); }
     finally { setSavingPaiement(false); }
   }
 
@@ -368,17 +369,17 @@ export default function ParametresPage() {
         <p className="text-[12px] text-[#AAAAAA]">
           {t("Ce que vos clients peuvent choisir pour vos produits physiques.")}
         </p>
-        {([
-          ["livraison", "Paiement à la livraison", "Le client paie le livreur en espèces ou par Mobile Money à la réception."],
-          ["whatsapp", "Commande via WhatsApp", "La commande arrive sur votre WhatsApp, payée à la livraison."],
-          ["livraisonHorsPays", "Paiement à la livraison hors de votre pays", "Désactivé : un client d'un autre pays ne peut pas commander. Évite les colis envoyés loin puis refusés."],
-        ] as const).map(([cle, titre, aide], i) => (
-          <label key={cle} className={`flex items-start justify-between gap-4 py-2 cursor-pointer ${i ? "border-t border-[#F5F5F5]" : ""}`}>
+        {/* Mêmes moyens et mêmes phrases que Stella (moyensDisponibles) ; « hors pays » est une option du paiement à la livraison. */}
+        {[
+          ...moyensDisponibles(form.pays).map((m) => ({ cle: m.cle, titre: m.libelle, aide: m.explication, indisponible: !m.disponible })),
+          { cle: "livraisonHorsPays" as const, titre: "Paiement à la livraison hors de votre pays", aide: "Désactivé : un client d'un autre pays ne peut pas commander. Évite les colis envoyés loin puis refusés.", indisponible: false },
+        ].map(({ cle, titre, aide, indisponible }, i) => (
+          <label key={cle} className={`flex items-start justify-between gap-4 py-2 ${indisponible ? "opacity-60" : "cursor-pointer"} ${i ? "border-t border-[#F5F5F5]" : ""}`}>
             <span className="min-w-0">
               <span className="block text-[13px] text-[#333333]">{t(titre)}</span>
               <span className="block text-[11.5px] text-[#AAAAAA] leading-snug mt-0.5">{t(aide)}</span>
             </span>
-            <input type="checkbox" checked={paiement[cle]} disabled={cle === "livraisonHorsPays" && !paiement.livraison && !paiement.whatsapp}
+            <input type="checkbox" checked={paiement[cle] && !indisponible} disabled={indisponible || (cle === "livraisonHorsPays" && !paiement.livraison && !paiement.whatsapp)}
               onChange={e => setPaiement(p => ({ ...p, [cle]: e.target.checked }))}
               className="w-4 h-4 mt-0.5 accent-[#F5A623] flex-shrink-0" />
           </label>

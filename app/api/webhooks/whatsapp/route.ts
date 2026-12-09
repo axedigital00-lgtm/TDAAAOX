@@ -157,18 +157,9 @@ async function detecterEtConfirmerCommande(
   const { count } = await prisma.commande.updateMany({ where: { id: commande.id, statut: "en_attente", methodePaiement: { notIn: METHODES_EN_LIGNE } }, data: { statut: "confirmee" } });
   if (!count) return;
 
-  const { notifierClientWhatsApp } = await import("@/lib/whatsapp");
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: tenantId }, select: { nomBoutique: true, slug: true }
-  });
-  if (tenant) {
-    const numero = toE164(de);
-    await notifierClientWhatsApp({
-      telephone: numero, statut: "confirmee", numero: commande.numero,
-      boutique: tenant.nomBoutique, slug: tenant.slug, trackingToken: commande.trackingToken,
-      tenantId,
-    });
-  }
+  // Client prévenu (avec le lien de suivi) et marchand informé que le client a confirmé.
+  const { notifierEtapeCommande } = await import("@/lib/notifications-commande");
+  await notifierEtapeCommande({ commandeId: commande.id, etape: "confirmee", extra: { acteur: "client" } });
 }
 
 // ── Chatbot IA (best-effort) ─────────────────────────────────────────────────

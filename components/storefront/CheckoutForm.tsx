@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
-import { reductionPromo, TYPES_NUMERIQUES } from "@/lib/pricing";
+import { reductionPromo, TYPES_NUMERIQUES, MAJORATION_EN_LIGNE } from "@/lib/pricing";
 import { formatMontant } from "@/lib/utils";
 import { usePrix, useVisiteur } from "@/components/storefront/DeviseVitrine";
 import { useSearchParams } from "next/navigation";
@@ -16,7 +16,7 @@ import { trackTikTokEvent } from "./TikTokPixel";
 import { trackSnapchatEvent } from "./SnapchatPixel";
 import { useT } from "@/components/I18nProvider";
 import { PAYS_OPTIONS, exempleTelephone, exempleVille, codePays } from "@/lib/devise-convert";
-import { moyensPhysique, type ReglagesPaiement } from "@/lib/paiement-pays";
+import { moyensPhysique, operateursEnLigne, type ReglagesPaiement } from "@/lib/paiement-pays";
 import { memoriserRef, lireRef, oublierRef } from "@/lib/ref-affiliation";
 import { TableauPaysCouverts } from "@/components/paiement/TableauPaysCouverts";
 
@@ -132,9 +132,14 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
   const demanderEmail = cfg.demanderEmail ?? true;
   const demanderGps = cfg.demanderGps ?? true;
   const champPerso = cfg.champPersonnalise?.actif ? cfg.champPersonnalise.label : null;
-  const [loadingCanal, setLoadingCanal] = useState<"whatsapp" | "direct" | null>(null);
-  // ?canal=whatsapp (bouton « Commander via WhatsApp » de la fiche) : formulaire WhatsApp ouvert d'emblée.
-  const [popup, setPopup] = useState<"whatsapp" | "direct" | null>(() => (searchParams?.get("canal") === "whatsapp" && paiement.whatsapp ? "whatsapp" : null));
+  type Canal = "whatsapp" | "direct" | "en_ligne";
+  const [loadingCanal, setLoadingCanal] = useState<Canal | null>(null);
+  // ?canal=whatsapp (bouton « Commander via WhatsApp » de la fiche), ?canal=direct (paiement en ligne échoué,
+  // repli sur le paiement à la livraison) : formulaire ouvert d'emblée.
+  const [popup, setPopup] = useState<Canal | null>(() => {
+    const c = searchParams?.get("canal");
+    return c === "whatsapp" && paiement.whatsapp ? "whatsapp" : c === "direct" && paiement.livraison ? "direct" : null;
+  });
   const loading = loadingCanal !== null;
   const [done, setDone] = useState<{ commandeId: string; numero: string; viaWhatsapp: boolean; whatsappUrl: string | null; trackingToken?: string } | null>(null);
   const paysClient = useVisiteur()?.pays;
@@ -278,7 +283,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
   // Selon le pays du client : paiement à la livraison seulement dans le pays de la boutique (sauf réglage contraire).
   const moyens = moyensPhysique(paiement, { paysClient: codePays(form.pays), paysBoutique });
 
-  async function commander(canal: "whatsapp" | "direct") {
+  async function commander(canal: Canal) {
     if (!form.nom.trim() || !form.telephone.trim()) { toast.error(t("Nom et téléphone obligatoires")); return; }
     if (attendQuartier) { toast.error(t("Sélectionnez votre zone de livraison")); return; }
     // Sans liste de zones, la ville dit où livrer et fixe les frais (revérifié par le serveur).
@@ -294,7 +299,8 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tenantId, slug, canal,
-          client: form,
+          // En ligne : le paiement est demandé sur ce numéro, indicatif du pays ajouté au besoin.
+          client: canal === "en_ligne" ? { ...form, telephonePaiement: numeroComplet(form.telephone, INDICATIFS[codePays(form.pays) ?? ""] ?? "") } : form,
           items: items.map((i: any) => ({ produitId: i.produitId, nom: i.nom, prix: i.prix, quantite: i.quantite, variante: i.variante, imageUrl: i.imageUrl })),
           total, devise, codePromo, zone: zoneEnvoyee || undefined,
           codeAffiliation: codeRef || undefined,
@@ -304,6 +310,12 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+      // En ligne : la commande n'existe pour le marchand qu'une fois payée ; attente de la validation sur le téléphone.
+      if (data.enLigne && data.paiementId) {
+        oublierRef();
+        window.location.href = `/${slug}/paiement?id=${encodeURIComponent(data.paiementId)}`;
+        return;
+      }
       trackPixelEvent("Purchase", {
         content_ids: items.map((i: any) => i.produitId),
         contents: items.map((i: any) => ({ id: i.produitId, quantity: i.quantite })),
@@ -392,9 +404,12 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
         <div className="flex items-start gap-3 p-4 rounded-2xl" style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.2)" }}>
           <Package size={18} className="text-green-500 flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-bold text-green-600">{t("Paiement à la livraison")}</p>
+            <p className="text-sm font-bold text-green-600">{moyens.livraison || moyens.whatsapp ? t("Paiement à la livraison") : t("Paiement en ligne")}</p>
             <p className="text-xs text-green-700 opacity-75 mt-0.5 leading-relaxed">
-              {t("Vous ne payez rien maintenant. Le paiement se fait en espèces ou mobile money à la réception de votre colis.")}
+              {moyens.livraison || moyens.whatsapp
+                ? t("Vous ne payez rien maintenant. Le paiement se fait en espèces ou mobile money à la réception de votre colis.")
+                : t("Vous payez maintenant par Mobile Money : votre commande part dès le paiement confirmé.")}
+              {(moyens.livraison || moyens.whatsapp) && moyens.enLigne && <>{" "}{t("Vous pouvez aussi payer tout de suite par Mobile Money.")}</>}
             </p>
           </div>
         </div>
@@ -432,6 +447,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
                 <Phone size={14} className="absolute left-3 top-1/2 -translate-y-1/2 opacity-40" />
                 <input type="tel" value={form.telephone} onChange={e => set("telephone", e.target.value)} placeholder={exempleTelephone(form.pays)} className={inp} style={{ ...inpStyle, paddingLeft: "2.25rem" }} />
               </div>
+              {popup === "en_ligne" && <p className="mt-1.5 text-xs opacity-60">{t("Numéro Mobile Money qui paie ({0}) : vous validerez le paiement sur ce téléphone avec votre code secret.", operateursEnLigne(paysBoutique).join(", "))}</p>}
             </Field>
             {demanderEmail && (
               <Field label={t("Email (optionnel)")}>
@@ -709,8 +725,8 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
               <button onClick={() => commander(popup)} disabled={loading}
                 className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3"
                 style={popup === "whatsapp" ? { background: "#25D366", color: "#fff" } : { background: theme.accent, color: "#fff" }}>
-                {loading ? <Loader2 size={18} className="animate-spin" /> : popup === "whatsapp" ? <MessageCircle size={18} /> : <ClipboardList size={18} />}
-                {loading ? t("Création de la commande…") : popup === "whatsapp" ? t("Confirmer via WhatsApp") : t("Confirmer la commande")}
+                {loading ? <Loader2 size={18} className="animate-spin" /> : popup === "whatsapp" ? <MessageCircle size={18} /> : popup === "en_ligne" ? <Phone size={18} /> : <ClipboardList size={18} />}
+                {loading ? (popup === "en_ligne" ? t("Envoi de la demande de paiement…") : t("Création de la commande…")) : popup === "whatsapp" ? t("Confirmer via WhatsApp") : popup === "en_ligne" ? t("Payer par Mobile Money") : t("Confirmer la commande")}
               </button>
             </div>
           </div>
@@ -721,6 +737,18 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
       <div>
         <div className="space-y-4">
           <Recap theme={theme} devise={devise} items={items} total={total} codePromo={codePromo} label={t("Votre commande")} fraisLivraison={fraisLivraison} delaiLivraison={delaiLivraison} />
+
+          {moyens.enLigne && (
+            <div className="space-y-1.5">
+              <button onClick={() => setPopup("en_ligne")} disabled={loading}
+                className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg"
+                style={{ background: theme.accent, color: "#fff" }}>
+                {loadingCanal === "en_ligne" ? <Loader2 size={18} className="animate-spin" /> : <Phone size={18} />}
+                {t("Payer maintenant par {0}", operateursEnLigne(paysBoutique).join(" / "))}
+              </button>
+              <p className="text-xs text-center opacity-60">{t("+{0} % de frais de paiement en ligne sur les articles · remboursé automatiquement si la commande est annulée", String(Math.round(MAJORATION_EN_LIGNE * 100)))}</p>
+            </div>
+          )}
 
           {moyens.whatsapp && (
             <button onClick={() => setPopup("whatsapp")} disabled={loading}
@@ -740,7 +768,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
             </button>
           )}
 
-          {!moyens.whatsapp && !moyens.livraison && (
+          {!moyens.whatsapp && !moyens.livraison && !moyens.enLigne && (
             <p className="text-sm text-center rounded-2xl border p-4 leading-relaxed" style={{ borderColor: `${theme.accent}30` }}>
               {t("Cette boutique ne propose pas encore de moyen de paiement pour une livraison dans votre pays. Contactez-la pour commander.")}
             </p>
@@ -748,7 +776,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
 
           <div className="flex items-center gap-2 text-xs opacity-40 justify-center text-center">
             <Lock size={10} className="flex-shrink-0" />{" "}
-            {t("Commande sécurisée · Paiement à la livraison")}
+            {moyens.livraison || moyens.whatsapp ? t("Commande sécurisée · Paiement à la livraison") : t("Commande sécurisée · Paiement Mobile Money")}
           </div>
         </div>
       </div>
@@ -927,7 +955,7 @@ export function CheckoutForm({ theme, slug, devise, tenantId, nomBoutique, logoU
       {!commandee && <div className="max-w-xl mx-auto mb-5">
         {typePanier === "physique" && (
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold" style={{ background: "rgba(16,185,129,0.1)", color: "#10B981", border: "1px solid rgba(16,185,129,0.2)" }}>
-            <Package size={14} />{" "}{t("Commande physique · Paiement à la livraison")}
+            <Package size={14} />{" "}{paiement?.enLigne ? t("Commande physique") : t("Commande physique · Paiement à la livraison")}
           </div>
         )}
       </div>}

@@ -9,7 +9,7 @@ export class ErreurBuilder extends Error {
 }
 
 /** Contexte métier lu par les opérations qui en ont besoin (liaisons produits, liens…). Jamais de secret. */
-export interface DonneesBoutique { slug: string; nom: string; devise: string; whatsapp?: string; collections: { slug: string; nom: string }[]; produits: { id: string; nom: string }[] }
+export interface DonneesBoutique { slug: string; nom: string; devise: string; whatsapp?: string; collections: { slug: string; nom: string }[]; produits: { id: string; nom: string }[]; autreMoyenCommande?: boolean }
 
 export interface OperationBuilder {
   /** Nom de l'outil MCP bas niveau qui l'expose (ex. axso_builder_update_section). */

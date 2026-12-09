@@ -23,7 +23,8 @@ import { resolveThemeConfigAsync } from "@/lib/theme-config-server";
 import { selectionnerGabaritLibrairie, provisionerThemeInitial } from "@/lib/axso-design-library";
 import { agentConstructeurLibre } from "@/lib/gemini";
 import { validerActions, applyAgentActions, protegerEntete } from "@/lib/agent-actions";
-import { SECTIONS_FICHE, TYPES_FICHE, LAYOUTS_FICHE, appliquerActionFiche, resumerFiche, type ActionFiche } from "@/lib/fiche-produit";
+import { SECTIONS_FICHE, TYPES_FICHE, LAYOUTS_FICHE, MODELE_PAGE_LONGUE, appliquerActionFiche, commandeExpressSurFiche, resumerFiche, type ActionFiche } from "@/lib/fiche-produit";
+import { lireReglages as lireReglagesExpress } from "@/lib/commande-express/reglages";
 import { BLOCS_PAGE, appliquerActionPage, resumerPage, type ActionPage, type CleePage } from "@/lib/pages-annexes";
 import { estSensible, demanderConfirmation } from "./confirmation";
 import { assurerSections, decrireAccueil, appliquerActionDesign, type ActionDesign } from "@/lib/design-accueil";
@@ -39,6 +40,8 @@ import { categoriesDeLaBoutique } from "@/lib/categories-produits";
 import { nettoyerFormulaire, resultatFormulaire } from "./formulaire";
 import { mouvementStock } from "@/lib/pos/stock";
 import { evaluerPublication } from "@/lib/boutique-completion";
+import { lireReglagesPaiement, moyensDisponibles } from "@/lib/paiement-pays";
+import { enregistrerReglagesPaiement } from "@/lib/paiements/reglages-paiement";
 import { commandesCeMois } from "@/lib/abonnement";
 import { LIMITES, NOMS_PALIERS } from "@/lib/plans";
 import { z } from "zod";
@@ -306,8 +309,27 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
   },
   {
     name: "publier_boutique",
-    description: "Publie la boutique (passe de brouillon à active, visible publiquement sur son URL). Vérifie d'abord que les critères minimum sont remplis (nom, WhatsApp, pays, description, au moins 1 produit actif) — si un élément manque, retourne la liste précise à compléter au lieu de publier. Propose cette action dès que la conversation d'onboarding touche à sa fin.",
+    description: "Publie la boutique (passe de brouillon à active, visible publiquement sur son URL). Vérifie d'abord que les critères minimum sont remplis (nom, WhatsApp, pays, description, au moins 1 produit actif) — si un élément manque, retourne la liste précise à compléter au lieu de publier. Propose cette action dès que la conversation d'onboarding touche à sa fin. AVANT de l'appeler : appelle lister_moyens_paiement. S'ils n'ont jamais été réglés, présente au marchand TOUS les moyens disponibles pour son pays avec leur phrase d'explication (commission en ligne comprise), demande lesquels il veut, enregistre-les avec configurer_moyens_paiement, puis publie. S'ils sont déjà réglés, rappelle-les en une ligne et demande seulement s'il faut changer quelque chose.",
     parameters: { type: "object" as const, properties: {}, required: [] },
+  },
+  {
+    name: "lister_moyens_paiement",
+    description: "Liste TOUS les moyens de paiement possibles pour le pays de la boutique (paiement à la livraison, commande WhatsApp, paiement en ligne Mobile Money…), avec une phrase d'explication chacun (dont les frais du paiement en ligne), ceux qui sont actifs, et s'ils ont déjà été réglés par le marchand. À appeler avant de publier la boutique ou quand le marchand parle de paiement.",
+    parameters: { type: "object" as const, properties: {}, required: [] },
+  },
+  {
+    name: "configurer_moyens_paiement",
+    description: "Enregistre les moyens de paiement choisis par le marchand (mêmes contrôles que Paramètres › Moyens de paiement : paiement en ligne seulement si le pays est couvert, toujours au moins un moyen actif). Ne passe que ce que le marchand a choisi ; un champ omis reste inchangé. Appelle-le uniquement après que le marchand a dit ce qu'il veut.",
+    parameters: {
+      type: "object" as const,
+      properties: {
+        livraison: { type: "boolean", description: "Paiement à la livraison (commande directe)" },
+        whatsapp: { type: "boolean", description: "Commande via WhatsApp, payée à la livraison" },
+        enLigne: { type: "boolean", description: "Paiement en ligne par Mobile Money (+10 % de frais sur les articles, argent versé après la livraison)" },
+        livraisonHorsPays: { type: "boolean", description: "Paiement à la livraison accepté pour un client d'un autre pays" },
+      },
+      required: [],
+    },
   },
   {
     name: "modifier_boutique",
@@ -445,10 +467,15 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
     // Mêmes opérations que le panneau « Fiche produit » du Constructeur (lib/fiche-produit.ts).
     description: `Modifie la FICHE PRODUIT (page de chaque produit, commune à tous les produits) exactement comme le panneau « Fiche produit » du Constructeur : ajouter/supprimer/déplacer/masquer/afficher une section, modifier ses options (config) ou son style, changer la mise en page. Appelle d'abord avec actions=[] pour lire l'ordre et les ids actuels. Plusieurs actions possibles en un appel, appliquées dans l'ordre. `
       + `Types de section et options de config : ${TYPES_FICHE.map((t) => `${t}{${Object.keys(SECTIONS_FICHE[t].defaut()).join(",")}}`).join(" ; ")}. `
-      + `quantity accepte aussi commanderWhatsApp (true/false) : bouton « Commander via WhatsApp » sur la fiche. `
+      + `quantity accepte aussi commanderWhatsApp (true/false) : bouton « Commander via WhatsApp » sur la fiche. quantity ne se masque que si la Commande express (Releasit COD) est active avec son bouton fixe. `
+      + `Textes (texte, contenu des items) : **gras**, lignes « - » en puces, « ## » titres, [lien](https://…). Les sections de contenu vides ne s'affichent pas : remplis-les. `
       + `Style (action styliser) : bgColor, textColor (hex), paddingY (none|sm|md|lg|xl), marginY (none|sm|md|lg), maxWidth (full|medium|narrow), align (left|center), fontScale (sm|md|lg|xl). `
-      + `Mises en page : ${LAYOUTS_FICHE.join(", ")}. Les sections de base (gallery, info, variants, quantity, trust, description, reviews, similar) se masquent mais ne se suppriment pas ; une seule section par type sauf richtext, features, banner, video. `
-      + `"section" = id OU type de la section. index = position 0-based dans la liste.`,
+      + `Mises en page : ${LAYOUTS_FICHE.join(", ")}. Les sections de base (gallery, info, variants, quantity, trust, description, reviews, similar) se masquent mais ne se suppriment pas ; une seule section par type sauf ${TYPES_FICHE.filter((t) => SECTIONS_FICHE[t].repetable).join(", ")}. `
+      + `"section" = id OU type de la section. index = position 0-based dans la liste. `
+      + `produit_id : modifie la fiche de CE produit seulement (créée à partir de la fiche commune) ; l'appel avec actions=[] et produit_id renvoie aussi le nom, la description et les photos du produit. `
+      + `PAGE LONGUE (action page_longue, toujours avec produit_id) : compose en un appel la fiche complète, insérée après la description, dans cet ordre : ${MODELE_PAGE_LONGUE.map((b) => `${b.cle} (${b.type})`).join(", ")}. `
+      + `contenus = { <bloc>: config de la section } (mêmes clés que le type : items, titre, texte, image, steps…) ; images = URL des photos du produit. `
+      + `Rédige UNIQUEMENT à partir de la description, des caractéristiques et des photos fournies par le marchand : n'invente aucun résultat (médical, minceur, délai…), chiffre, ingrédient, certification ni témoignage. Un bloc sans information fiable : ne le fournis pas, il reste vide (non affiché, marqué « à remplir ») et dis au marchand quoi compléter.`,
     parameters: {
       type: "object" as const,
       properties: {
@@ -458,17 +485,19 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
           items: {
             type: "object",
             properties: {
-              action: { type: "string", enum: ["ajouter", "supprimer", "deplacer", "afficher", "masquer", "configurer", "styliser", "mise_en_page"] },
+              action: { type: "string", enum: ["ajouter", "supprimer", "deplacer", "afficher", "masquer", "configurer", "styliser", "mise_en_page", "page_longue"] },
               type: { type: "string", description: "Type de section (action ajouter)" },
               section: { type: "string", description: "Id ou type de la section visée" },
               index: { type: "number", description: "Position (ajouter, deplacer)" },
               config: { type: "object", description: "Options à fusionner (ajouter, configurer)" },
               style: { type: "object", description: "Style à fusionner (styliser)" },
               layout: { type: "string", enum: LAYOUTS_FICHE },
+              contenus: { type: "object", description: `Action page_longue : contenus rédigés par bloc (${MODELE_PAGE_LONGUE.map((b) => b.cle).join(", ")})` },
             },
             required: ["action"],
           },
         },
+        produit_id: { type: "string", description: "Id du produit dont on modifie la fiche (sinon : fiche commune à tous les produits)" },
       },
       required: ["actions"],
     },
@@ -1485,6 +1514,25 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         return { succes: true, resultat: ctx };
       }
 
+      case "lister_moyens_paiement": {
+        const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { pays: true, parametresPaiement: true } });
+        const r = lireReglagesPaiement(t?.parametresPaiement);
+        const brut = (t?.parametresPaiement && typeof t.parametresPaiement === "object" ? t.parametresPaiement : {}) as Record<string, unknown>;
+        const regles = ["livraison", "whatsapp", "enLigne"].some((k) => typeof brut[k] === "boolean");
+        const lignes = moyensDisponibles(t?.pays).map((m) => `- ${m.libelle} ${m.disponible ? (r[m.cle] ? "[ACTIF]" : "[inactif]") : "[indisponible dans ce pays]"} : ${m.explication}`);
+        return { succes: true, resultat: `Moyens de paiement (pays : ${t?.pays ?? "?"}) — ${regles ? "DÉJÀ RÉGLÉS par le marchand" : "JAMAIS RÉGLÉS (valeurs par défaut)"} :\n${lignes.join("\n")}\nOption : paiement à la livraison hors du pays ${r.livraisonHorsPays ? "activé" : "désactivé"}.` };
+      }
+
+      case "configurer_moyens_paiement": {
+        const saisie = Object.fromEntries((["livraison", "whatsapp", "enLigne", "livraisonHorsPays"] as const).filter((k) => typeof args[k] === "boolean").map((k) => [k, args[k]]));
+        if (!Object.keys(saisie).length) return { succes: false, resultat: "Aucun choix reçu : demande au marchand quels moyens de paiement il veut. Rien n'a été modifié." };
+        const r = await enregistrerReglagesPaiement(tenantId, saisie);
+        if (!r.ok) return { succes: false, resultat: `${r.erreur} Rien n'a été modifié.` };
+        const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { pays: true } });
+        const actifs = moyensDisponibles(t?.pays).filter((m) => m.disponible && r.reglages[m.cle]).map((m) => m.libelle);
+        return { succes: true, resultat: `Moyens de paiement enregistrés : ${actifs.join(", ")}${r.reglages.livraisonHorsPays ? " (paiement à la livraison accepté hors du pays)" : ""}.` };
+      }
+
       case "publier_boutique": {
         const { evaluerPublication } = await import("@/lib/boutique-completion");
         const evaluation = await evaluerPublication(tenantId);
@@ -1676,23 +1724,32 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         if (!tenant) return { succes: false, resultat: "Boutique introuvable" };
         const config = (tenant.themeConfig as any) || {};
         const actions: ActionFiche[] = Array.isArray(args.actions) ? args.actions : [];
-        let pp = config.productPage ?? null;
+        // Fiche d'un produit précis (comme le Constructeur) : sa fiche perso, sinon copie de la fiche commune.
+        const produit = args.produit_id ? await prisma.produit.findFirst({ where: { id: String(args.produit_id), tenantId }, select: { id: true, nom: true, description: true, images: true } }) : null;
+        if (args.produit_id && !produit) return { succes: false, resultat: `Produit « ${args.produit_id} » introuvable.` };
+        if (!produit && actions.some((a) => a.action === "page_longue")) return { succes: false, resultat: "page_longue s'applique à un produit : indique produit_id." };
+        const avant = produit ? config.productPagesParProduit?.[produit.id] ?? config.productPage ?? null : config.productPage ?? null;
+        let pp = avant;
         const faits: string[] = [];
+        // D1 : mêmes règles que le panneau du Constructeur (Commande express et son bouton fixe).
+        const ctx = actions.length ? { autreMoyenCommande: commandeExpressSurFiche(await lireReglagesExpress(tenantId)) } : {};
         for (const a of actions) {
           try {
-            pp = appliquerActionFiche(pp, a).pp;
+            pp = appliquerActionFiche(pp, a, ctx).pp;
             faits.push(`✓ ${a.action}${"section" in a && a.section ? ` ${a.section}` : ""}${"type" in a && a.type ? ` ${a.type}` : ""}`);
           } catch (e: any) {
             // Rien n'est enregistré si une action échoue : état toujours cohérent.
-            return { succes: false, resultat: `${e.message}${faits.length ? ` (aucune modification enregistrée ; actions valides avant l'erreur : ${faits.join(", ")})` : ""}\n\nFiche actuelle :\n${resumerFiche(config.productPage)}` };
+            return { succes: false, resultat: `${e.message}${faits.length ? ` (aucune modification enregistrée ; actions valides avant l'erreur : ${faits.join(", ")})` : ""}\n\nFiche actuelle :\n${resumerFiche(avant)}` };
           }
         }
         if (actions.length) {
-          await prisma.tenant.update({ where: { id: tenantId }, data: { themeConfig: { ...config, productPage: pp } } });
+          const suivant = produit ? { ...config, productPagesParProduit: { ...config.productPagesParProduit, [produit.id]: pp } } : { ...config, productPage: pp };
+          await prisma.tenant.update({ where: { id: tenantId }, data: { themeConfig: suivant } });
           // Invalidation du cache vitrine : sans effet (et sans erreur) hors requête Next, ex. tâche planifiée.
           try { (await import("next/cache")).revalidatePath(`/${tenant.slug}`, "layout"); } catch {}
         }
-        return { succes: true, resultat: `${actions.length ? `✅ Fiche produit mise à jour (${faits.join(", ")}).\n\n` : ""}${resumerFiche(pp)}` };
+        const infos = produit && !actions.length ? `\n\nProduit « ${produit.nom} » :\nDescription : ${produit.description || "(aucune)"}\nPhotos : ${produit.images.join(", ") || "(aucune)"}` : "";
+        return { succes: true, resultat: `${actions.length ? `✅ Fiche ${produit ? `de « ${produit.nom} »` : "produit"} mise à jour (${faits.join(", ")}).\n\n` : ""}${resumerFiche(pp)}${infos}` };
       }
 
       case "modifier_page": {
@@ -1833,7 +1890,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
           prisma.commande.aggregate({ where: { tenantId, methodePaiement: { in: ["whatsapp_cod", "direct_cod"] }, statut: "livree", codRemis: false }, _sum: { montantTotal: true }, _count: true }),
           // Livreurs disponibles avec leur charge : de quoi proposer une assignation sans autre appel
           prisma.livreur.findMany({
-            where: { actif: true, disponible: true, OR: [{ tenantId }, { tenantId: null }] },
+            where: { actif: true, disponible: true, OR: [{ tenantId }, { tenantId: null, agenceId: null }] },
             select: { id: true, nom: true, zone: true, tenantId: true, _count: { select: { commandes: { where: { statut: { in: STATUTS_COURSE_ACTIVE } } } } } },
             take: 15,
           }),
@@ -1869,7 +1926,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
 
       case "lister_livreurs": {
         const livreurs = await prisma.livreur.findMany({
-          where: { actif: true, OR: [{ tenantId }, { tenantId: null }] },
+          where: { actif: true, OR: [{ tenantId }, { tenantId: null, agenceId: null }] },
           orderBy: [{ disponible: "desc" }, { nom: "asc" }],
           take: 40,
           select: {

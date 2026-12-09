@@ -1,20 +1,25 @@
 // Créer une commande physique ou en dropshipping (paiement à la livraison) + lien WhatsApp + tokens
 // tracking/facture. Le marchand est prévenu par e-mail et sur le dashboard ; le client lui envoie sa
-// commande sur WhatsApp. Seuls les produits numériques se paient en ligne : refusés ici.
+// commande sur WhatsApp. Les produits numériques ont leur propre route (/api/commandes/numerique).
+// canal « en_ligne » (Paiement en ligne activé par la boutique) : prix majorés (MAJORATION_EN_LIGNE),
+// stock réservé, dépôt Mobile Money lancé (lib/paiements/commande-numerique.ts) ; le client attend la
+// validation sur /[slug]/paiement. Le marchand n'est prévenu qu'une fois le paiement confirmé.
 import { lienBoutique } from "@/lib/origine-site";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { erreurQuantite, lireVenteGros, prixPourQuantite } from "@/lib/commerce/gros";
 import { publier } from "@/lib/controle-ia/evenements";
 import { genererNumeroCommande, formatMontant } from "@/lib/utils";
-import { notifierMarchand } from "@/lib/notifications-marchand";
-import { envoyerConfirmationCommande, envoyerAlerteNouvelleCommande, emailReel } from "@/lib/email";
+import { notifierEtapeCommande } from "@/lib/notifications-commande";
+import { envoyerAlerteNouvelleCommande, emailReel } from "@/lib/email";
 import { fraisLivraisonServeur, poidsPanier, verifierZone } from "@/lib/livraison";
 import { villeCommande } from "@/lib/livraison-reglages";
 import { codePays } from "@/lib/devise-convert";
-import { randomBytes } from "crypto";
+import { randomBytes, randomUUID } from "crypto";
 import { rateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
-import { reductionPromo, filtreUsagePromo, TYPES_NUMERIQUES } from "@/lib/pricing";
+import { reductionPromo, filtreUsagePromo, TYPES_NUMERIQUES, MAJORATION_EN_LIGNE, prixEnLigne, tauxCommande } from "@/lib/pricing";
+import { clientPawapay } from "@/lib/paiements/pawapay";
+import { preparerPaiementCommande, lancerPaiementCommande, ErreurVente } from "@/lib/paiements/commande-numerique";
 import { RuptureStock, sortirStock } from "@/lib/stock";
 import { COOKIE_XP, noterConversion } from "@/lib/builder/experiences";
 import { lireReglagesPaiement, moyensPhysique } from "@/lib/paiement-pays";
@@ -30,7 +35,8 @@ export async function POST(req: NextRequest) {
     if (!rl.success) return rateLimitResponse(rl.reset);
     // Prix, total, remise et devise NE viennent JAMAIS du navigateur : recalculés depuis la base.
     const { tenantId, slug, client, items: itemsClient, codePromo: codeSaisi, localisation, canal, champPersonnalise, zone, codeAffiliation } = await req.json();
-    const viaWhatsapp = canal !== "direct";
+    const enLigne = canal === "en_ligne";
+    const viaWhatsapp = !enLigne && canal !== "direct";
 
     if (!tenantId || !Array.isArray(itemsClient) || !itemsClient.length || itemsClient.length > 50 || !client?.nom || !client?.telephone) {
       return NextResponse.json({ error: "Données manquantes" }, { status: 400 });
@@ -49,8 +55,8 @@ export async function POST(req: NextRequest) {
     const moyens = moyensPhysique(lireReglagesPaiement(tenant.parametresPaiement), {
       paysClient: codePays(client?.pays), paysBoutique: tenant.pays,
     });
-    if (!(viaWhatsapp ? moyens.whatsapp : moyens.livraison)) {
-      return NextResponse.json({ error: "Le paiement à la livraison n'est pas proposé pour votre pays" }, { status: 409 });
+    if (enLigne ? !moyens.enLigne : !(viaWhatsapp ? moyens.whatsapp : moyens.livraison)) {
+      return NextResponse.json({ error: enLigne ? "Le paiement en ligne n'est pas proposé par cette boutique" : "Le paiement à la livraison n'est pas proposé pour votre pays" }, { status: 409 });
     }
 
     const produits = await prisma.produit.findMany({
@@ -70,9 +76,10 @@ export async function POST(req: NextRequest) {
       const gros = lireVenteGros(p.venteGros);
       const refus = erreurQuantite(gros, quantite, p.nom) ?? (!gros && quantite > 999 ? `${p.nom} : maximum 999 unités` : null);
       if (refus) return NextResponse.json({ error: refus }, { status: 400 });
+      const prixMarchand = prixPourQuantite(variante?.prix ?? p.prix, gros, quantite);
       items.push({
-        // À la livraison : prix du marchand, sans commission ; prix de gros selon la quantité.
-        produitId: p.id, nom: p.nom, prix: prixPourQuantite(variante?.prix ?? p.prix, gros, quantite),
+        // À la livraison : prix du marchand, sans commission ; prix de gros selon la quantité. En ligne : majoré.
+        produitId: p.id, nom: p.nom, prix: enLigne ? prixEnLigne(prixMarchand) : prixMarchand,
         quantite,
         imageUrl: p.images[0] ?? null, variante: variante ? item.variante : null,
       });
@@ -113,6 +120,12 @@ export async function POST(req: NextRequest) {
     const montantLivraison = await fraisLivraisonServeur({ tenantId, pays: codePays(client?.pays), zone, poids, montantCommande: total });
     const montantTotalAvecLivraison = total + montantLivraison;
 
+    // En ligne : numéro Mobile Money vérifié (opérateur ouvert, montant accepté) AVANT de réserver le stock.
+    const pawapay = enLigne ? clientPawapay() : null;
+    if (enLigne && !pawapay) return NextResponse.json({ error: "Le paiement en ligne n'est pas disponible pour le moment" }, { status: 503 });
+    const paiement = pawapay ? await preparerPaiementCommande(pawapay, String(client.telephonePaiement || client.telephone), montantTotalAvecLivraison, devise) : null;
+    const depositId = randomUUID();
+
     // Création + sortie du stock dans la même transaction : une rupture annule tout.
     const commande = await prisma.$transaction(async (tx) => {
       const c = await tx.commande.create({
@@ -124,7 +137,7 @@ export async function POST(req: NextRequest) {
         clientTelephone: client.telephone,
         adresseLivraison: localisation?.adresseExacte || client.adresse || "À préciser",
         ville: villeCommande(zone, client.ville) || "—",
-        tauxCommission: null, // à la livraison : rien n'est prélevé
+        tauxCommission: enLigne ? tauxCommande(items, MAJORATION_EN_LIGNE) : null, // à la livraison : rien n'est prélevé
         pays: client.pays || "—",
         montantSousTotal: sousTotal,
         montantReduction: reduction,
@@ -134,7 +147,7 @@ export async function POST(req: NextRequest) {
         devise,
         statut: "en_attente",
         paiementStatut: "pending",
-        methodePaiement: viaWhatsapp ? "whatsapp_cod" : "direct_cod",
+        methodePaiement: enLigne ? "pawapay" : viaWhatsapp ? "whatsapp_cod" : "direct_cod",
         codeAffiliation: codeAffiliation || null,
         trackingToken,
         livreurToken,
@@ -154,6 +167,7 @@ export async function POST(req: NextRequest) {
         const { count } = await tx.codePromo.updateMany({ where: filtreUsagePromo(promo), data: { utilisations: { increment: 1 } } });
         if (!count) throw new RuptureStock("Ce code promo vient d'être épuisé — réessayez sans le code");
       }
+      if (paiement) await tx.paiementPawapay.create({ data: { id: depositId, type: "commande", tenantId, commandeId: c.id, montant: paiement.montantDepot, devise: paiement.depot.devise, pays: paiement.depot.pays } });
       return c;
     });
 
@@ -195,15 +209,14 @@ export async function POST(req: NextRequest) {
 
     // Test A/B en cours : commande attribuée à la variante vue par ce visiteur (lib/builder/experiences.ts).
     await noterConversion(tenantId, req.cookies.get(COOKIE_XP)?.value);
-    // Notification dashboard — toujours créée, quel que soit le canal choisi par l'acheteur
-    await notifierMarchand({
-      tenantId,
-      type: viaWhatsapp ? "commande_whatsapp" : "nouvelle_commande",
-      titre: `Nouvelle commande #${commande.numero}`,
-      message: `${client.nom} · ${items.length} article(s) · ${formatMontant(montantTotalAvecLivraison, devise)}${champPersonnalise?.valeur ? ` · ${champPersonnalise.label}: ${champPersonnalise.valeur}` : ""}`,
-      lien: `/dashboard/commandes/${commande.id}`,
-      commandeId: commande.id,
-    });
+    // En ligne : rien n'est annoncé avant le paiement (« paiement_confirme » au retour de pawaPay).
+    if (pawapay && paiement) {
+      const r = await lancerPaiementCommande(pawapay, { depositId, depot: paiement.depot, montantDepot: paiement.montantDepot, commande, tenant, origine: req.nextUrl.origin });
+      return NextResponse.json({ commandeId: commande.id, numero: commande.numero, enLigne: true, paiementId: r.id, application: r.application, montantTotal: montantTotalAvecLivraison });
+    }
+    // Marchand (tableau de bord + push) et client (WhatsApp, e-mail récapitulatif, SMS) : lib/notifications-commande.ts.
+    // Après la réponse : WhatsApp, e-mail et SMS ne ralentissent jamais le checkout.
+    after(() => notifierEtapeCommande({ commandeId: commande.id, etape: "recue", extra: { acteur: "client", complement: champPersonnalise?.valeur ? `${champPersonnalise.label}: ${champPersonnalise.valeur}` : null } }));
 
     if (tenant.email) {
       await envoyerAlerteNouvelleCommande({
@@ -214,18 +227,6 @@ export async function POST(req: NextRequest) {
         clientNom: client.nom,
         boutique: tenant.nomBoutique,
         lien: `${appUrl}/dashboard/commandes/${commande.id}`,
-      }).catch(() => {});
-    }
-    // Email saisi à cette commande uniquement (celui d'une fiche ancienne peut être une adresse générée).
-    if (client.email) {
-      await envoyerConfirmationCommande({
-        email: client.email,
-        nom: client.nom,
-        numeroCommande: commande.numero,
-        montantTotal: montantTotalAvecLivraison,
-        devise,
-        produits: items.map((i) => ({ nom: i.nom, quantite: i.quantite, prix: i.prix })),
-        boutique: tenant.nomBoutique,
       }).catch(() => {});
     }
 
@@ -266,7 +267,7 @@ export async function POST(req: NextRequest) {
     });
 
   } catch (err) {
-    if (err instanceof RuptureStock) return NextResponse.json({ error: err.message }, { status: err.status });
+    if (err instanceof RuptureStock || err instanceof ErreurVente) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("[whatsapp-creer]", err);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }

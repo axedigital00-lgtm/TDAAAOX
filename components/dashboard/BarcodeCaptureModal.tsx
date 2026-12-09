@@ -9,6 +9,10 @@ interface Props {
   onClose: () => void;
   /** Appelé une seule fois avec la valeur décodée — le modal se ferme immédiatement après (contrairement au scanner de caisse qui reste ouvert pour un scan continu). */
   onDetect: (code: string) => void;
+  /** Filtre : un code refusé est ignoré et la caméra continue (ex. QR de remise d'une commande). */
+  accepter?: (code: string) => boolean;
+  titre?: string;
+  aide?: string;
 }
 
 /** Bip court ~880Hz via Web Audio API — pas de fichier audio nécessaire. */
@@ -36,7 +40,7 @@ function jouerBip() {
  * (@zxing/browser, formats restreints, résolution bridée pour la vitesse),
  * mais se referme dès la première détection au lieu de rester ouvert en boucle.
  */
-export function BarcodeCaptureModal({ open, onClose, onDetect }: Props) {
+export function BarcodeCaptureModal({ open, onClose, onDetect, accepter, titre, aide }: Props) {
   const tr = useT();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -102,7 +106,7 @@ export function BarcodeCaptureModal({ open, onClose, onDetect }: Props) {
 
     function traiterCode(code: string) {
       const propre = code?.trim();
-      if (!propre || detecte.current) return;
+      if (!propre || detecte.current || (accepter && !accepter(propre))) return;
       detecte.current = true;
       navigator.vibrate?.(60);
       jouerBip();
@@ -141,7 +145,7 @@ export function BarcodeCaptureModal({ open, onClose, onDetect }: Props) {
         }}
       >
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
-          <span className="text-white font-bold text-[14px]">{tr("Scanner le code-barres")}</span>
+          <span className="text-white font-bold text-[14px]">{tr(titre ?? "Scanner le code-barres")}</span>
           <button onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-white/10">
             <X size={14} className="text-white/60" />
           </button>
@@ -188,7 +192,7 @@ export function BarcodeCaptureModal({ open, onClose, onDetect }: Props) {
         </div>
 
         <p className="text-center text-white/40 text-[11.5px] px-6 pt-3 pb-5 leading-relaxed">
-          {tr("Placez le code-barres du produit dans le cadre — le champ se remplit automatiquement dès qu'il est reconnu.")}
+          {tr(aide ?? "Placez le code-barres du produit dans le cadre — le champ se remplit automatiquement dès qu'il est reconnu.")}
         </p>
       </div>
 

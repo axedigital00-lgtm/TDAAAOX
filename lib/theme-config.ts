@@ -195,6 +195,7 @@ export type ProductPageSectionType =
   | "gallery" | "info" | "variants" | "quantity" | "trust" | "description" | "reviews" | "similar"
   | "richtext" | "banner" | "video" | "faq" | "specs" | "countdown" | "social"
   | "features" | "howto" | "ingredients" | "testimonials" | "sizeguide" | "guarantee" | "bundle" | "comparison"
+  | "imageTexte" | "multiligne" | "multicolonne" | "reductible" // sections de contenu (lib/fiche-produit.ts)
   // Vidéo du produit — section de base, placée d'office juste avant la
   // description. Elle diffuse les vidéos réellement rattachées au produit
   // (Produit → Images & vidéos), pas une URL saisie dans la section : le

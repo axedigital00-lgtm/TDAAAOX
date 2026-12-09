@@ -17,6 +17,7 @@ const SENSIBLES: Record<string, string> = {
   configurer_livraison: "Modifier la livraison",
   ajouter_regle_livraison: "Ajouter un tarif de livraison",
   publier_boutique: "Publier la boutique",
+  configurer_moyens_paiement: "Changer les moyens de paiement",
   envoyer_campagne_email: "Envoyer une campagne email",
   envoyer_email_client: "Envoyer un email à un client",
   creer_automation: "Créer une automatisation",

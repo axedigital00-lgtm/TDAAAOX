@@ -41,7 +41,7 @@ function ConnexionForm() {
     const sessionRes = await fetch("/api/auth/session");
     const session    = await sessionRes.json();
     if (session?.user?.role === "livreur") router.push(cb?.startsWith("/transporteur") ? cb : "/livreur");
-    else if (session?.user?.role === "transporteur") router.push("/transporteur");
+    else if (session?.user?.role === "transporteur") router.push(cb?.startsWith("/transporteur") ? cb : "/agence"); // agence de livraison (profil incomplet : renvoyée vers /transporteur)
     else if (session?.user?.role === "affilie") router.push(cb?.startsWith("/") && !cb.startsWith("//") ? cb : "/affilie");
     else if (estRoleAdmin(session?.user?.role)) router.push("/admin");
     else router.push(callbackUrl);

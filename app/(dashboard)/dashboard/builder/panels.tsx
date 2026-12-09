@@ -2,7 +2,7 @@
 
 // Panneaux de réglages du Constructeur (couleurs, typo, mise en page, pages
 // annexes…) — partagés par le constructeur boutique (boutique/) et landing.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { televerser } from "@/lib/televerser";
 import Link from "next/link";
 import { Search, LayoutGrid, LayoutTemplate, ChevronDown, ChevronRight, ToggleLeft, ToggleRight, RefreshCw, Plus, Trash2, Check, Layers, Image as ImageIcon, X, GripVertical, Zap, Copy, BarChart3, Timer, Building2, Video, Star, Target, FileText, ArrowUpDown, Shield, BookOpen, HelpCircle, MessageCircle, ShoppingCart, Share2 } from "lucide-react";
@@ -12,7 +12,7 @@ import { nomNoeud } from "./boutique/libelles";
 import { ATTR_EL, racineElement } from "./boutique/elements-dom";
 import { majStyleElement, type ElementStyles } from "@/lib/element-styles";
 import { appliquerActionPage, uid, type ActionPage } from "@/lib/pages-annexes";
-import { SECTIONS_FICHE, TYPES_FICHE, appliquerActionFiche, ficheDuProduit, sectionsFiche, typesIndisponibles, type ActionFiche, whatsappFicheActif } from "@/lib/fiche-produit";
+import { SECTIONS_FICHE, TYPES_FICHE, appliquerActionFiche, commandeExpressSurFiche, ficheDuProduit, sectionRemplie, sectionsFiche, typesIndisponibles, type ActionFiche, whatsappFicheActif } from "@/lib/fiche-produit";
 import { useFicheCible } from "./boutique/ApercuFiche";
 import { useSectionPage } from "./pages/useElementsApercu";
 import { ImageUpload } from "@/components/ui/ImageUpload";
@@ -962,7 +962,11 @@ const PRODUIT_SECTION_META: Record<string, { Icon: any; desc: string }> = {
   description:  { Icon: BookOpen,      desc: "Description et livraison" },
   reviews:      { Icon: Star,          desc: "Avis clients" },
   similar:      { Icon: LayoutGrid,    desc: "Produits similaires" },
-  richtext:     { Icon: FileText,      desc: "Bloc de texte avec titre et bouton CTA" },
+  richtext:     { Icon: FileText,      desc: "Titre, texte mis en forme (gras, puces), image et bouton facultatifs" },
+  imageTexte:   { Icon: ImageIcon,     desc: "Une image à côté d'un texte, empilés sur mobile" },
+  multiligne:   { Icon: Layers,        desc: "Rangées image + texte, en zigzag" },
+  multicolonne: { Icon: LayoutGrid,    desc: "Cartes côte à côte avec image, carrousel sur mobile" },
+  reductible:   { Icon: ChevronDown,   desc: "Volets repliables : utilisation, conseils, composition…" },
   features:     { Icon: Zap,           desc: "Grille d'avantages avec icône et description" },
   howto:        { Icon: BookOpen,      desc: "Étapes numérotées ou accordéon" },
   banner:       { Icon: ImageIcon,     desc: "Image pleine largeur avec texte overlay" },
@@ -1036,7 +1040,7 @@ function SectionStylePanel({ section, updateStyle }: { section: ProductPageSecti
 }
 
 // ─── Éditeurs génériques (listes d'éléments, tableaux, icônes) ────────────────
-type Champ = { cle: string; label: string; type?: "text" | "textarea" | "icone" | "image" | "note" };
+type Champ = { cle: string; label: string; type?: "text" | "textarea" | "riche" | "icone" | "image" | "note"; placeholder?: string };
 
 function FIcone({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   const tr = useT();
@@ -1081,7 +1085,9 @@ function ListeItems({ titre, items, champs, onChange, nouvel }: { titre: string;
             ? <FIcone key={c.cle} label={c.label} value={item[c.cle] || ""} onChange={v => maj(i, { [c.cle]: v })} />
             : c.type === "note"
               ? <FSel key={c.cle} label={c.label} value={String(item[c.cle] ?? 5)} onChange={v => maj(i, { [c.cle]: Number(v) })} opts={[5, 4, 3, 2, 1].map(n => ({ v: String(n), l: "★".repeat(n) }))} />
-              : <FInp key={c.cle} label={c.label} value={item[c.cle] || ""} onChange={v => maj(i, { [c.cle]: v })} multiline={c.type === "textarea"} media={c.type === "image" ? "image" : undefined} />)}
+              : c.type === "riche"
+                ? <FRiche key={c.cle} label={c.label} value={item[c.cle] || ""} onChange={v => maj(i, { [c.cle]: v })} placeholder={c.placeholder} />
+                : <FInp key={c.cle} label={c.label} value={item[c.cle] || ""} onChange={v => maj(i, { [c.cle]: v })} multiline={c.type === "textarea"} media={c.type === "image" ? "image" : undefined} placeholder={c.placeholder} />)}
         </div>
       ))}
       <button onClick={() => onChange([...items, nouvel()])}
@@ -1138,6 +1144,40 @@ function Bascule({ label, value, onChange }: { label: string; value: boolean; on
   );
 }
 
+const ALIGNEMENTS = [{ v: "gauche", l: "Gauche" }, { v: "centre", l: "Centré" }, { v: "droite", l: "Droite" }];
+const HAUTEURS_IMAGE = [{ v: "adapter", l: "Adapter à l'image" }, { v: "petit", l: "Petite" }, { v: "moyen", l: "Moyenne" }, { v: "grand", l: "Grande" }];
+
+// Texte enrichi (rendu par components/storefront/TexteRiche.tsx) : les boutons insèrent la mise en forme à la place du marchand.
+function FRiche({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
+  const tr = useT();
+  const ref = useRef<HTMLTextAreaElement>(null);
+  // `ligne` : marque en début de ligne (puce, titre) ; sinon autour de la sélection (gras, lien).
+  const inserer = (avant: string, apres = "", ligne = false) => {
+    const el = ref.current;
+    const a = el?.selectionStart ?? value.length, b = el?.selectionEnd ?? value.length;
+    const debut = ligne ? value.lastIndexOf("\n", a - 1) + 1 : a;
+    onChange(ligne ? value.slice(0, debut) + avant + value.slice(debut) : value.slice(0, a) + avant + value.slice(a, b) + apres + value.slice(b));
+    el?.focus();
+  };
+  const btn = "h-6 min-w-6 px-1.5 rounded-md border border-gray-200 bg-white text-[12px] text-gray-600 hover:border-[#F5A623]/60";
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <label className="text-[12px] text-gray-500">{tr(label)}</label>
+        <div className="flex gap-1">
+          <button type="button" onClick={() => inserer("**", "**")} title={tr("Gras")} className={`${btn} font-bold`}>B</button>
+          <button type="button" onClick={() => inserer("- ", "", true)} title={tr("Liste à puces")} className={btn}>•</button>
+          <button type="button" onClick={() => inserer("## ", "", true)} title={tr("Sous-titre")} className={`${btn} font-bold`}>H</button>
+          <button type="button" onClick={() => inserer("[", "](https://)")} title={tr("Lien")} className={btn}>{tr("lien")}</button>
+        </div>
+      </div>
+      <textarea ref={ref} value={value} onChange={e => onChange(e.target.value)} rows={5} placeholder={placeholder && tr(placeholder)}
+        className="w-full bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-[#F5A623]/50 resize-y" />
+      <p className="text-[11px] text-gray-400 mt-0.5">{tr("**gras**, « - » en début de ligne pour une puce, « ## » pour un sous-titre.")}</p>
+    </div>
+  );
+}
+
 function Bloc({ children }: { children: React.ReactNode }) {
   return <div className="px-3 pb-3 space-y-2.5 border-t border-gray-200 pt-2.5">{children}</div>;
 }
@@ -1148,6 +1188,14 @@ function SectionTypeSettings({ section, update, boutiqueCreeLe }: { section: Pro
   const c: Record<string, any> = { ...SECTIONS_FICHE[section.type]?.defaut(), ...section.config };
   const up = (patch: Record<string, any>) => update(section.id, patch);
   const titre = <FInp label={tr("Titre")} value={c.titre || ""} onChange={v => up({ titre: v })} />;
+  const bouton = (
+    <>
+      <FInp label={tr("Bouton (vide = aucun)")} value={c.ctaTexte || ""} onChange={v => up({ ctaTexte: v })} placeholder={tr("Ex. : Voir la boutique")} />
+      {c.ctaTexte && <FInp label={tr("Lien du bouton (vide = catalogue)")} value={c.ctaLien || ""} onChange={v => up({ ctaLien: v })} placeholder="https://… ou /produits" />}
+    </>
+  );
+  // C2 : rappel du bouton d'achat sous la section (ramène au bloc « Quantité & achat », ou ouvre la Commande express).
+  const boutonCommander = <Bascule label={tr("Bouton « Commander » sous la section")} value={c.boutonCommander === true} onChange={v => up({ boutonCommander: v })} />;
 
   switch (section.type) {
     case "gallery": return (
@@ -1189,6 +1237,8 @@ function SectionTypeSettings({ section, update, boutiqueCreeLe }: { section: Pro
         <FCol label={tr("Couleur du bouton")} value={c.couleurBouton || "#F5A623"} onChange={v => up({ couleurBouton: v })} />
         <FCol label={tr("Couleur du texte du bouton")} value={c.couleurTexteBouton || "#FFFFFF"} onChange={v => up({ couleurTexteBouton: v })} />
         {(c.couleurBouton || c.couleurTexteBouton) && <button onClick={() => up({ couleurBouton: "", couleurTexteBouton: "" })} className="text-[12px] text-gray-500 hover:underline">{tr("Revenir aux couleurs du thème")}</button>}
+        <Bascule label={tr("Barre d'achat fixe sur mobile")} value={c.barreFixe !== false} onChange={v => up({ barreFixe: v })} />
+        <p className="text-[11.5px] text-gray-400">{tr("Prix et « Commander » restent en bas de l'écran quand le client fait défiler la fiche. Jamais affichée si la Commande express a déjà son bouton fixe.")}</p>
         <Bascule label={tr("Commander via WhatsApp")} value={whatsappFicheActif(c, boutiqueCreeLe)} onChange={v => up({ commanderWhatsApp: v })} />
         <p className="text-[11.5px] text-gray-400">{tr("Désactivé par défaut pour les nouvelles boutiques. Activé : bouton « Commander via WhatsApp » sous « Commander » sur les produits physiques (vraie commande si vous acceptez la commande WhatsApp dans Paramètres → Moyens de paiement, sinon « Contacter via WhatsApp »). Jamais sur un produit numérique, payé en ligne.")}</p>
       </Bloc>
@@ -1207,6 +1257,9 @@ function SectionTypeSettings({ section, update, boutiqueCreeLe }: { section: Pro
     case "description": return (
       <Bloc>
         <Bascule label={tr("Description enrichie par IA")} value={c.ai !== false} onChange={v => up({ ai: v })} />
+        <FSel label={tr("Alignement du texte")} value={c.alignement || "gauche"} onChange={v => up({ alignement: v })} opts={ALIGNEMENTS} />
+        <Bascule label={tr("Afficher en accordéon (volets repliables)")} value={c.accordeon === true} onChange={v => up({ accordeon: v })} />
+        <p className="text-[11.5px] text-gray-400">{tr("La mise en forme de la description (puces, gras, titres) est conservée sur la boutique.")}</p>
         <Bascule label={tr("Onglet « Livraison & retours »")} value={c.afficherLivraison !== false} onChange={v => up({ afficherLivraison: v })} />
         {c.afficherLivraison !== false && (
           <ListeItems titre={tr("Contenu de l'onglet livraison")} items={c.livraison || []} onChange={livraison => up({ livraison })} nouvel={() => ({ titre: "Nouveau point", texte: "" })}
@@ -1233,27 +1286,86 @@ function SectionTypeSettings({ section, update, boutiqueCreeLe }: { section: Pro
         <FSel label={tr("Nombre de produits")} value={String(c.count)} onChange={v => up({ count: Number(v) })} opts={[{ v: "4", l: "4 produits" }, { v: "6", l: "6 produits" }, { v: "8", l: "8 produits" }]} />
       </Bloc>
     );
+    // Sections de contenu : champs vides par défaut (exemples en placeholder) ; vides = non affichées sur la boutique.
     case "richtext": return (
-      <Bloc>{tr(titre)}<FInp label={tr("Texte")} value={c.texte || ""} onChange={v => up({ texte: v })} multiline /><FInp label={tr("Bouton CTA (vide = masqué)")} value={c.ctaTexte || ""} onChange={v => up({ ctaTexte: v })} /></Bloc>
+      <Bloc>
+        <FInp label={tr("Titre")} value={c.titre || ""} onChange={v => up({ titre: v })} placeholder={tr("Ex. : Notre engagement")} />
+        <FRiche label={tr("Texte")} value={c.texte === "Votre texte ici." ? "" : c.texte || ""} onChange={v => up({ texte: v })} placeholder={tr("Votre texte ici")} />
+        <FSel label={tr("Alignement")} value={c.alignement || "gauche"} onChange={v => up({ alignement: v })} opts={ALIGNEMENTS} />
+        <FInp label={tr("Image (facultative)")} value={c.image || ""} onChange={v => up({ image: v })} media="image" />
+        {bouton}
+        {boutonCommander}
+      </Bloc>
+    );
+    case "imageTexte": return (
+      <Bloc>
+        <FInp label={tr("Image")} value={c.image || ""} onChange={v => up({ image: v })} media="image" />
+        <div className="grid grid-cols-2 gap-2">
+          <FSel label={tr("Hauteur de l'image")} value={c.hauteur} onChange={v => up({ hauteur: v })} opts={HAUTEURS_IMAGE} />
+          <FSel label={tr("Largeur (ordinateur)")} value={c.largeur} onChange={v => up({ largeur: v })} opts={[{ v: "petit", l: "Petite" }, { v: "moyen", l: "Moyenne" }, { v: "grand", l: "Grande" }]} />
+        </div>
+        <FSel label={tr("Image")} value={c.position} onChange={v => up({ position: v })} opts={[{ v: "gauche", l: "À gauche du texte" }, { v: "droite", l: "À droite du texte" }]} />
+        <FInp label={tr("Titre")} value={c.titre || ""} onChange={v => up({ titre: v })} placeholder={tr("Ex. : Comment ça marche ?")} />
+        <FRiche label={tr("Texte")} value={c.texte || ""} onChange={v => up({ texte: v })} placeholder={tr("Votre texte ici")} />
+        {bouton}
+        {boutonCommander}
+        <p className="text-[11.5px] text-gray-400">{tr("Sur mobile, l'image passe au-dessus du texte.")}</p>
+      </Bloc>
+    );
+    case "multiligne": return (
+      <Bloc>
+        <FInp label={tr("Titre (facultatif)")} value={c.titre || ""} onChange={v => up({ titre: v })} />
+        <Bascule label={tr("Alterner image à gauche / à droite")} value={c.zigzag !== false} onChange={v => up({ zigzag: v })} />
+        <FSel label={tr("Hauteur des images")} value={c.hauteurImage} onChange={v => up({ hauteurImage: v })} opts={HAUTEURS_IMAGE} />
+        <ListeItems titre={tr("Rangées")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ image: "", titre: "", texte: "", ctaTexte: "", ctaLien: "" })}
+          champs={[{ cle: "image", label: "Image", type: "image" }, { cle: "titre", label: "Titre", placeholder: "Ex. : Semaine 1" }, { cle: "texte", label: "Texte", type: "riche", placeholder: "Votre texte ici" },
+            { cle: "ctaTexte", label: "Bouton (vide = aucun)" }, { cle: "ctaLien", label: "Lien du bouton (vide = catalogue)", placeholder: "https://… ou /produits" }]} />
+        {boutonCommander}
+      </Bloc>
+    );
+    case "multicolonne": return (
+      <Bloc>
+        <FInp label={tr("Titre (facultatif)")} value={c.titre || ""} onChange={v => up({ titre: v })} />
+        <div className="grid grid-cols-2 gap-2">
+          <FSel label={tr("Colonnes (ordinateur)")} value={String(c.colonnes)} onChange={v => up({ colonnes: Number(v) })} opts={[{ v: "2", l: "2" }, { v: "3", l: "3" }, { v: "4", l: "4" }]} />
+          <FSel label={tr("Colonnes (mobile)")} value={String(c.colonnesMobile)} onChange={v => up({ colonnesMobile: Number(v) })} opts={[{ v: "1", l: "1" }, { v: "2", l: "2" }]} />
+        </div>
+        <Bascule label={tr("Carrousel sur mobile")} value={c.carrousel === true} onChange={v => up({ carrousel: v })} />
+        <FSel label={tr("Alignement")} value={c.alignement || "gauche"} onChange={v => up({ alignement: v })} opts={ALIGNEMENTS.slice(0, 2)} />
+        <ListeItems titre={tr("Cartes")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ image: "", titre: "", texte: "", lienTexte: "", lien: "" })}
+          champs={[{ cle: "image", label: "Image", type: "image" }, { cle: "titre", label: "Titre" }, { cle: "texte", label: "Texte", type: "riche" },
+            { cle: "lienTexte", label: "Texte du lien (facultatif)" }, { cle: "lien", label: "Lien", placeholder: "https://… ou /produits" }]} />
+        {boutonCommander}
+      </Bloc>
+    );
+    case "reductible": return (
+      <Bloc>
+        <FInp label={tr("Titre (facultatif)")} value={c.titre || ""} onChange={v => up({ titre: v })} />
+        <Bascule label={tr("Premier volet ouvert")} value={c.premiereOuverte !== false} onChange={v => up({ premiereOuverte: v })} />
+        <ListeItems titre={tr("Volets")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ titre: "", contenu: "", image: "" })}
+          champs={[{ cle: "titre", label: "Titre", placeholder: "Ex. : Comment l'utiliser ?" }, { cle: "contenu", label: "Contenu", type: "riche", placeholder: "Votre texte ici" }, { cle: "image", label: "Image (facultative)", type: "image" }]} />
+        {boutonCommander}
+      </Bloc>
     );
     case "features": case "guarantee": return (
       <Bloc>{tr(titre)}
-        <ListeItems titre={tr("Éléments")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ icone: "✓", titre: "Titre", texte: "" })}
-          champs={[{ cle: "icone", label: "Icône", type: "icone" }, { cle: "titre", label: "Titre" }, { cle: "texte", label: "Texte", type: "textarea" }]} />
+        <ListeItems titre={tr("Éléments")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ icone: "✓", titre: "", texte: "" })}
+          champs={[{ cle: "icone", label: "Icône", type: "icone" }, { cle: "titre", label: "Titre", placeholder: section.type === "guarantee" ? "Ex. : Satisfait ou remboursé" : "Ex. : Hydrate en profondeur" }, { cle: "texte", label: "Texte", type: "textarea", placeholder: "Une phrase concrète" }]} />
       </Bloc>
     );
     case "howto": return (
       <Bloc>{tr(titre)}
         <FSel label={tr("Présentation")} value={c.style} onChange={v => up({ style: v })} opts={[{ v: "etapes", l: "Étapes numérotées" }, { v: "accordeon", l: "Accordéon" }, { v: "carrousel", l: "Carrousel" }, { v: "colonnes", l: "Colonnes" }]} />
-        <ListeItems titre={tr("Étapes")} items={c.steps || []} onChange={steps => up({ steps })} nouvel={() => ({ num: String((c.steps?.length ?? 0) + 1).padStart(2, "0"), titre: "Nouvelle étape", texte: "", image: "" })}
-          champs={[{ cle: "num", label: "Numéro" }, { cle: "titre", label: "Titre" }, { cle: "texte", label: "Texte", type: "textarea" }, { cle: "image", label: "Image (optionnelle)", type: "image" }]} />
+        <ListeItems titre={tr("Étapes")} items={c.steps || []} onChange={steps => up({ steps })} nouvel={() => ({ num: String((c.steps?.length ?? 0) + 1).padStart(2, "0"), titre: "", texte: "", image: "" })}
+          champs={[{ cle: "num", label: "Numéro" }, { cle: "titre", label: "Titre", placeholder: "Ex. : Nettoyez la peau" }, { cle: "texte", label: "Texte", type: "textarea", placeholder: "Ex. : Appliquez matin et soir." }, { cle: "image", label: "Image (optionnelle)", type: "image" }]} />
       </Bloc>
     );
     case "banner": return (
-      <Bloc>{tr(titre)}
+      <Bloc>
+        <FInp label={tr("Titre")} value={c.titre || ""} onChange={v => up({ titre: v })} placeholder={tr("Ex. : Offre spéciale")} />
         <FInp label={tr("Texte")} value={c.texte || ""} onChange={v => up({ texte: v })} multiline />
         <ImageUpload value={c.imageUrl || ""} onChange={(url: string) => up({ imageUrl: url })} onRemove={() => up({ imageUrl: "" })} label={tr("Image de fond")} aspectRatio="banner" />
-        <FInp label={tr("Texte du bouton")} value={c.ctaTexte || ""} onChange={v => up({ ctaTexte: v })} />
+        <FInp label={tr("Texte du bouton (vide = aucun)")} value={c.ctaTexte || ""} onChange={v => up({ ctaTexte: v })} placeholder={tr("Ex. : Profiter maintenant")} />
       </Bloc>
     );
     case "video": return (
@@ -1265,27 +1377,28 @@ function SectionTypeSettings({ section, update, boutiqueCreeLe }: { section: Pro
     );
     case "faq": return (
       <Bloc>{tr(titre)}
-        <ListeItems titre={tr("Questions")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ question: "Question ?", reponse: "Réponse ici." })}
-          champs={[{ cle: "question", label: "Question" }, { cle: "reponse", label: "Réponse", type: "textarea" }, { cle: "image", label: "Image (optionnelle)", type: "image" }]} />
+        <ListeItems titre={tr("Questions")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ question: "", reponse: "" })}
+          champs={[{ cle: "question", label: "Question", placeholder: "Ex. : Comment utiliser ce produit ?" }, { cle: "reponse", label: "Réponse", type: "textarea", placeholder: "Votre réponse" }, { cle: "image", label: "Image (optionnelle)", type: "image" }]} />
       </Bloc>
     );
     case "specs": return (
       <Bloc>{tr(titre)}
         <ListeItems titre={tr("Lignes")} items={c.rows || []} onChange={rows => up({ rows })} nouvel={() => ({ cle: "", valeur: "" })}
-          champs={[{ cle: "cle", label: "Caractéristique" }, { cle: "valeur", label: "Valeur" }]} />
+          champs={[{ cle: "cle", label: "Caractéristique", placeholder: "Ex. : Matière" }, { cle: "valeur", label: "Valeur", placeholder: "Ex. : Coton bio (ligne vide = masquée)" }]} />
       </Bloc>
     );
     case "ingredients": return (
       <Bloc>{tr(titre)}
         <FInp label={tr("Introduction")} value={c.texte || ""} onChange={v => up({ texte: v })} multiline />
         <ListeItems titre={tr("Éléments (image et/ou texte)")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ image: "", nom: "", desc: "" })}
-          champs={[{ cle: "image", label: "Image (optionnelle)", type: "image" }, { cle: "nom", label: "Titre (optionnel)" }, { cle: "desc", label: "Texte (optionnel)", type: "textarea" }]} />
+          champs={[{ cle: "image", label: "Image (optionnelle)", type: "image" }, { cle: "nom", label: "Titre (optionnel)", placeholder: "Ex. : Beurre de karité" }, { cle: "desc", label: "Texte (optionnel)", type: "textarea" }]} />
       </Bloc>
     );
     case "testimonials": return (
       <Bloc>{tr(titre)}
-        <ListeItems titre={tr("Témoignages")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ nom: "Client", note: 5, texte: "", avatar: "" })}
-          champs={[{ cle: "nom", label: "Nom" }, { cle: "note", label: "Note", type: "note" }, { cle: "texte", label: "Témoignage", type: "textarea" }, { cle: "avatar", label: "Photo (optionnelle)", type: "image" }]} />
+        <ListeItems titre={tr("Témoignages")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ nom: "", note: 5, texte: "", avatar: "", photo: "" })}
+          champs={[{ cle: "nom", label: "Nom", placeholder: "Prénom du client" }, { cle: "note", label: "Note", type: "note" }, { cle: "texte", label: "Témoignage", type: "textarea", placeholder: "Recopiez un vrai avis reçu" }, { cle: "avatar", label: "Photo du client (optionnelle)", type: "image" }, { cle: "photo", label: "Photo ou capture de l'avis (optionnelle)", type: "image" }]} />
+        <p className="text-[11.5px] text-gray-400">{tr("Uniquement de vrais avis reçus (message, capture WhatsApp…). Les avis laissés sur la boutique s'affichent dans « Avis clients » et comptent pour Google.")}</p>
       </Bloc>
     );
     case "sizeguide": return (
@@ -1298,8 +1411,8 @@ function SectionTypeSettings({ section, update, boutiqueCreeLe }: { section: Pro
     );
     case "bundle": return (
       <Bloc>{tr(titre)}
-        <ListeItems titre={tr("Produits du pack")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ nom: "Produit", imageUrl: "", prix: "" })}
-          champs={[{ cle: "nom", label: "Nom" }, { cle: "prix", label: "Prix affiché" }, { cle: "imageUrl", label: "Image", type: "image" }]} />
+        <ListeItems titre={tr("Produits du pack")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ nom: "", imageUrl: "", prix: "" })}
+          champs={[{ cle: "nom", label: "Nom", placeholder: "Ex. : Savon assorti" }, { cle: "prix", label: "Prix affiché" }, { cle: "imageUrl", label: "Image", type: "image" }]} />
         <FInp label={tr("Texte du bouton")} value={c.ctaTexte || ""} onChange={v => up({ ctaTexte: v })} />
       </Bloc>
     );
@@ -1464,6 +1577,12 @@ export function PanelProduit({ config, setProductPage, set, boutiqueCreeLe }: an
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropIdx, setDropIdx] = useState<number | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  // D1 : la Commande express (bouton fixe) permet de masquer « Quantité & achat » — même règle que Stella.
+  const [autreMoyenCommande, setAutreMoyenCommande] = useState(false);
+  useEffect(() => {
+    fetch("/api/commande-express/reglages").then(r => (r.ok ? r.json() : null))
+      .then(d => setAutreMoyenCommande(commandeExpressSurFiche(d?.reglages))).catch(() => {});
+  }, []);
 
   // Fiche ciblée : template global (null) ou fiche propre à un produit, façon
   // Shopify. Un produit sans fiche propre suit le template global ; sa
@@ -1497,7 +1616,7 @@ export function PanelProduit({ config, setProductPage, set, boutiqueCreeLe }: an
   // qu'exécute Stella (outil modifier_fiche_produit) : mêmes règles, mêmes ids.
   const agir = (a: ActionFiche) => {
     try {
-      const { pp: next, id } = appliquerActionFiche(pp, a);
+      const { pp: next, id } = appliquerActionFiche(pp, a, { autreMoyenCommande });
       setErreur(null);
       if (cible) set((p: ThemeConfig) => ({ ...p, productPagesParProduit: { ...(p.productPagesParProduit || {}), [cible]: next } }));
       else setProductPage(next);
@@ -1662,6 +1781,9 @@ export function PanelProduit({ config, setProductPage, set, boutiqueCreeLe }: an
                       <button onClick={() => setActiveSection(isActive ? null : sec.id)} className={`flex-1 text-left text-[13px] font-medium truncate ${sec.actif ? "text-gray-800" : "text-gray-400"}`}>
                         {tr(SECTIONS_FICHE[sec.type]?.label) ?? tr(sec.type)}
                       </button>
+                      {!sectionRemplie(sec) && (
+                        <span title={tr("Non affichée sur la boutique tant qu'elle est vide")} className="flex-shrink-0 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700">{tr("à remplir")}</span>
+                      )}
                       <button onClick={() => agir({ action: sec.actif ? "masquer" : "afficher", section: sec.id })} className="flex-shrink-0" title={sec.actif ? tr("Masquer") : tr("Afficher")}>
                         {sec.actif ? <ToggleRight size={22} style={{ color: "#F5A623" }} /> : <ToggleLeft size={22} className="text-gray-700" />}
                       </button>
@@ -1691,14 +1813,14 @@ export function PanelProduit({ config, setProductPage, set, boutiqueCreeLe }: an
 
 // ─── Champs helper ────────────────────────────────────────────────────────────
 // `media` : champ d'URL d'image/vidéo — ajoute l'import depuis l'appareil (+ aperçu de l'image).
-function FInp({ label, value, onChange, multiline, media }: { label: string; value: string; onChange: (v: string) => void; multiline?: boolean; media?: "image" | "video" }) {
+function FInp({ label, value, onChange, multiline, media, placeholder }: { label: string; value: string; onChange: (v: string) => void; multiline?: boolean; media?: "image" | "video"; placeholder?: string }) {
   const tr = useT();
   return (
     <div className={media ? "space-y-1.5" : undefined}>
       {label && <label className="block text-[12px] text-gray-500 mb-1">{tr(label)}</label>}
       {multiline
-        ? <textarea value={value} onChange={e=>onChange(e.target.value)} rows={2} className="w-full bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-[#F5A623]/50 resize-none" />
-        : <input value={value} onChange={e=>onChange(e.target.value)} placeholder={media === "video" ? tr("Lien YouTube, Vimeo ou fichier .mp4") : media === "image" ? "https://…" : undefined} className="w-full bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-[#F5A623]/50" />
+        ? <textarea value={value} onChange={e=>onChange(e.target.value)} rows={2} placeholder={placeholder && tr(placeholder)} className="w-full bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-[#F5A623]/50 resize-none" />
+        : <input value={value} onChange={e=>onChange(e.target.value)} placeholder={media === "video" ? tr("Lien YouTube, Vimeo ou fichier .mp4") : media === "image" ? "https://…" : placeholder && tr(placeholder)} className="w-full bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-[#F5A623]/50" />
       }
       {media && <MediaUpload type={media} onUrl={onChange} />}
       {media === "image" && value && <img src={value} alt="" className="w-full h-20 rounded-lg object-cover border border-gray-200" onError={e=>(e.currentTarget.style.display="none")} />}

@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { lirePosition, STATUT_EN_ROUTE } from "@/lib/logistique/position";
+import { suivrePosition } from "@/lib/livraison-code";
+import { notifierEtapeCommande } from "@/lib/notifications-commande";
 
 // L'appli envoie au plus un point toutes les 5 s, plus un filet de sécurité.
 const limite = rateLimit({ windowMs: 60_000, max: 40, keyPrefix: "position-livreur" });
@@ -26,11 +28,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   // Hors course, rien n'est conservé : un livreur n'est jamais suivi quand il ne livre pas.
   const now = new Date();
-  const { count } = await prisma.commande.updateMany({
+  const courses = await prisma.commande.findMany({
     where: { livreurId: id, statut: STATUT_EN_ROUTE },
-    data: { livreurPosition: { lat: position.lat, lng: position.lng, updatedAt: now.toISOString() } },
+    select: { id: true, livreurPosition: true, latitudeClient: true, longitudeClient: true },
   });
-  if (!count) return NextResponse.json({ success: true, ignoree: true });
+  if (!courses.length) return NextResponse.json({ success: true, ignoree: true });
+  // Une écriture par course en route (rarement plus de quelques-unes) : chacune garde ses drapeaux proche/arrivé.
+  for (const c of courses) {
+    const { position: p, etape } = suivrePosition(c.livreurPosition, position, { lat: c.latitudeClient, lng: c.longitudeClient }, now);
+    await prisma.commande.updateMany({ where: { id: c.id, statut: STATUT_EN_ROUTE }, data: { livreurPosition: p } });
+    if (etape) after(() => notifierEtapeCommande({ commandeId: c.id, etape }));
+  }
 
   await prisma.livreur.update({ where: { id }, data: { latitude: position.lat, longitude: position.lng, positionAt: now } });
   return NextResponse.json({ success: true });

@@ -119,7 +119,7 @@ export const APPS: NavSection[] = [
     ],
   },
   {
-    id: "axia", icon: "sparkle", label: "Stella", href: "/dashboard", exact: true, requiresPalier: PRO,
+    id: "axia", icon: "sparkle", label: "Stella", href: "/dashboard/axia/journal", requiresPalier: PRO,
     messageVerrou: "Stella, ton assistante personnelle, est disponible à partir du Palier Pro.",
     sub: [
       { label: "Journal des décisions", href: "/dashboard/axia/journal" },

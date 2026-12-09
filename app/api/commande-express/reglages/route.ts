@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requireNiveau } from "@/lib/permissions-server";
 import { lireReglages, nettoyerReglages } from "@/lib/commande-express/reglages";
 import { lireRelances } from "@/lib/commande-express/abandons";
-import { lirePixels } from "@/lib/commande-express/pixels-serveur";
+import { aDesJetons, lirePixels } from "@/lib/commande-express/pixels-serveur";
 
 async function contexte(niveau: "lecture" | "ecriture") {
   const session = await auth();
@@ -36,7 +36,7 @@ export async function GET() {
   const zones = Array.isArray((tenant?.parametresLivraison as any)?.zones) ? (tenant!.parametresLivraison as any).zones.length : 0;
   return NextResponse.json({
     reglages, slug: tenant?.slug, zonesConfigurees: zones,
-    miseEnRoute: { offres, formulaire: !!brut?.formulaire, relances: lireRelances(brut?.relances).actif, pixels: !!(px.metaToken || px.tiktokToken) },
+    miseEnRoute: { offres, formulaire: !!brut?.formulaire, relances: lireRelances(brut?.relances).actif, pixels: aDesJetons(px) },
     stats: Object.fromEntries(parStatut.map((s) => [s.statutConfirmation, s._count._all])),
     recentes: recentes.map((r) => ({ ...r, commande: parId.get(r.commandeId!) ?? null })),
   });

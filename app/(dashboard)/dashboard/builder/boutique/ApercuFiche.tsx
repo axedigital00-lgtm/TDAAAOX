@@ -127,6 +127,7 @@ function ApercuFicheExemple({ config, tenant, device, selection, onChoisir }: Pr
                 commandeWhatsApp: lireReglagesPaiement(tenant?.parametresPaiement).whatsapp, creeLe: tenant?.createdAt ?? null,
                 productPage: (produitId ? ficheDuProduit(config, produitId) : config.productPage) ?? null, layout: config.layout ?? null, boutons: config.boutons ?? null,
                 boutiqueDigitale: config.modeBoutique === "digital",
+                commandeExpress: true, // aperçu : la section suit le choix du panneau, qui applique déjà la règle D1
               }}
             />
           </Suspense>

@@ -714,8 +714,9 @@ export const OPERATIONS: OperationBuilder[] = [
       produit_id: { type: "string", description: "Fiche propre à ce produit (sinon le gabarit commun)" },
       actions: {
         type: "array", minItems: 1, maxItems: 30, items: objet({
-          action: { type: "string", enum: ["ajouter", "supprimer", "deplacer", "afficher", "masquer", "configurer", "styliser", "mise_en_page"] },
+          action: { type: "string", enum: ["ajouter", "supprimer", "deplacer", "afficher", "masquer", "configurer", "styliser", "mise_en_page", "page_longue"] },
           type: { type: "string" }, section: { type: "string" }, index: { type: "integer" }, config: { type: "object" }, style: { type: "object" }, layout: { type: "string" },
+          contenus: { type: "object", description: "page_longue (avec produit_id) : textes par bloc — probleme, cible, mecanisme, chronologie, formule, modeEmploi, faq ; un bloc non fourni reste vide (jamais inventé)" },
         }, ["action"]),
       },
     }, ["actions"]),
@@ -725,7 +726,7 @@ export const OPERATIONS: OperationBuilder[] = [
       const id = a.produit_id ? (d.produits.some((p) => p.id === a.produit_id) ? String(a.produit_id) : introuvable(`Produit « ${a.produit_id} » introuvable.`)) : null;
       let pp = id ? cfg.productPagesParProduit?.[id] ?? cfg.productPage : cfg.productPage;
       for (const x of actions) {
-        try { pp = appliquerActionFiche(pp, x).pp; } catch (e) { invalide(e instanceof Error ? e.message : "action impossible."); }
+        try { pp = appliquerActionFiche(pp, x, { autreMoyenCommande: d.autreMoyenCommande }).pp; } catch (e) { invalide(e instanceof Error ? e.message : "action impossible."); }
       }
       return id ? { ...cfg, productPagesParProduit: { ...cfg.productPagesParProduit, [id]: pp! } } : { ...cfg, productPage: pp };
     },

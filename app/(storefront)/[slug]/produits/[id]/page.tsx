@@ -1,6 +1,8 @@
 export const dynamic = "force-dynamic";
 
-import { ficheDuProduit } from "@/lib/fiche-produit";
+import { commandeExpressSurFiche, ficheDuProduit } from "@/lib/fiche-produit";
+import { lireReglages } from "@/lib/commande-express/reglages";
+import { TYPES_NUMERIQUES } from "@/lib/pricing";
 import { prisma } from "@/lib/prisma";
 import { boutiqueVisible } from "@/lib/tenant";
 import { auth } from "@/lib/auth";
@@ -194,6 +196,9 @@ export default async function ProduitPage({ params }: Props) {
     noteMoyenne,
   };
 
+  // Commande express (Releasit COD) avec son bouton fixe sur cette fiche ? Jamais pour un produit numérique.
+  const expressSurFiche = !TYPES_NUMERIQUES.has(produit.type) && commandeExpressSurFiche(await lireReglages(tenant.id));
+
   const tenantProps = {
     id: tenant.id,
     slug,
@@ -217,6 +222,10 @@ export default async function ProduitPage({ params }: Props) {
     boutons: cfg.boutons ?? null,
     peutDevenirAffilie,
     boutiqueDigitale: cfg.modeBoutique === "digital",
+    // D1 : « Quantité & achat » masquée seulement si la Commande express prend le relais sur cette fiche.
+    commandeExpress: !!fiche?.sections?.some((s) => s.type === "quantity" && !s.actif) && expressSurFiche,
+    // C1 : son bouton fixe suffit, pas de seconde barre d'achat.
+    expressCollant: expressSurFiche,
   };
 
   // Boutique à design : en-tête / pied de page du design (tels que modifiés
@@ -226,7 +235,7 @@ export default async function ProduitPage({ params }: Props) {
   // Releasit COD AXSO (formulaire 1 écran, payé à la livraison) si le marchand l'a activée.
   const express = <CommandeExpressWidget tenant={tenant} produit={{ id: produit.id, nom: produit.nom, type: produit.type, prix: prixAffiche, images: produit.images, variantes: produit.variantes }} />;
   // Données structurées (Google : prix, stock, avis en étoiles, fil d'Ariane).
-  const seo = <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(donneesProduit(tenant, { ...produit, prix: prixAffiche, avis: produit.avis })) }} />;
+  const seo = <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(donneesProduit(tenant, { ...produit, prix: prixAffiche, avis: produit.avis.map((a) => ({ note: a.note, titre: a.titre, commentaire: a.commentaire, auteur: a.client?.nom, date: a.createdAt })) })) }} />;
   if (Habillage) {
     return (
       <Habillage>

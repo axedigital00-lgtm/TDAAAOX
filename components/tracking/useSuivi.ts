@@ -9,12 +9,14 @@ export interface CommandeSuivie {
   adresseExacte?: string; adresseLivraison?: string; ville?: string; mapsLienClient?: string;
   transporteur?: string; numeroSuivi?: string;
   livreurNom?: string; livreurTelephone?: string; livreur?: { nom: string; telephone?: string };
+  parBoutique?: boolean; livreurVehicule?: string;
   livreurPosition?: { lat: number; lng: number; updatedAt?: string };
   latitudeClient?: number; longitudeClient?: number;
   lignes?: { produitId?: string; nom: string; variante?: string; quantite: number; prix?: number; imageUrl?: string }[];
 }
 
-export function useSuivi(url: string, delai: number) {
+// delaiCourse : relecture plus fréquente pendant la livraison (position de celui qui livre).
+export function useSuivi(url: string, delai: number, delaiCourse = delai) {
   const [commande, setCommande] = useState<CommandeSuivie | null>(null);
   const [erreur, setErreur] = useState("");
   const [actualisation, setActualisation] = useState(false);
@@ -28,6 +30,7 @@ export function useSuivi(url: string, delai: number) {
     let occupe = false;
     let fini = false;
     let prochainEssai = 0;
+    let attente = delai;
 
     async function lire() {
       if (occupe || fini || controller.signal.aborted || document.hidden) return;
@@ -57,6 +60,7 @@ export function useSuivi(url: string, delai: number) {
           setVerification(new Date());
           setErreur("");
           fini = ["livree", "annulee"].includes(resultat.statut);
+          attente = resultat.statut === "expediee" ? delaiCourse : delai;
         }
       } catch {
         if (!controller.signal.aborted) setErreur("Actualisation indisponible. Vérifiez votre connexion.");
@@ -64,7 +68,7 @@ export function useSuivi(url: string, delai: number) {
         occupe = false;
         if (!controller.signal.aborted) {
           setActualisation(false);
-          if (!fini) timer = setTimeout(lire, Math.max(delai, prochainEssai - Date.now()));
+          if (!fini) timer = setTimeout(lire, Math.max(attente, prochainEssai - Date.now()));
         }
       }
     }
@@ -75,7 +79,7 @@ export function useSuivi(url: string, delai: number) {
       controller.abort(); clearTimeout(timer);
       document.removeEventListener("visibilitychange", lire);
     };
-  }, [url, delai]);
+  }, [url, delai, delaiCourse]);
 
   return { commande, erreur, actualisation, verification, actualiser };
 }

@@ -21,7 +21,7 @@ export async function BoutiqueNonPubliee({ nomBoutique }: { nomBoutique: string 
           <Link href="/dashboard/builder" className="h-11 flex items-center justify-center rounded-xl bg-[#F5A623] text-[15px] font-semibold text-[#111111] hover:bg-[#E8990F] transition-colors">
             {t("Publier depuis le Constructeur")}
           </Link>
-          <Link href="/dashboard" className="h-11 flex items-center justify-center rounded-xl text-[15px] font-medium text-[#555555] hover:bg-[#F5F5F5] transition-colors">
+          <Link href="/dashboard/accueil" className="h-11 flex items-center justify-center rounded-xl text-[15px] font-medium text-[#555555] hover:bg-[#F5F5F5] transition-colors">
             {t("Retour au tableau de bord")}
           </Link>
         </div>

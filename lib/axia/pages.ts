@@ -2,7 +2,6 @@
 // du dashboard. Sans import serveur : lu aussi par les fenêtres Stella côté client.
 
 export const PAGES_DASHBOARD: Record<string, [chemin: string, nom: string]> = {
-  accueil: ["/dashboard", "Accueil (Stella)"],
   tableau_de_bord: ["/dashboard/accueil", "Tableau de bord"],
   produits: ["/dashboard/produits", "Produits"],
   nouveau_produit: ["/dashboard/produits/nouveau", "Nouveau produit"],

@@ -10,7 +10,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!session) return NextResponse.json({ error: "Non autorisé" }, { status: 401 });
 
   const { id } = await params;
-  const { statut, echecRaison, code } = await req.json().catch(() => ({}));
+  const { statut, echecRaison, code, motifSansCode } = await req.json().catch(() => ({}));
   if (typeof statut !== "string") return NextResponse.json({ error: "statut requis" }, { status: 400 });
   const user = session.user as any;
 
@@ -23,7 +23,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     commandeId: id,
     statut,
     echecRaison,
-    code,
+    code: typeof code === "string" ? code : null,
+    // Seul le marchand (interface) peut s'en servir, et seulement après 5 codes faux (lib/livraison-code.ts).
+    motifSansCode: typeof motifSansCode === "string" ? motifSansCode.slice(0, 300) : null,
     acteur: user?.role === "livreur"
       ? { type: "livreur", userId: user.id }
       : { type: "marchand", tenantId: user?.tenantId, source: "interface" },

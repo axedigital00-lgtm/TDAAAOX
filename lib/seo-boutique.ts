@@ -32,13 +32,16 @@ export const jsonLd = (o: unknown) => JSON.stringify(o).replace(/</g, "\\u003c")
 
 type ProduitSeo = {
   id: string; slug?: string | null; nom: string; description?: string | null; images: string[]; prix: number;
-  stock: number; suivreStock?: boolean; type: string; sku?: string | null; categorie?: string | null; avis?: { note: number }[];
+  stock: number; suivreStock?: boolean; type: string; sku?: string | null; categorie?: string | null;
+  /** Avis réels approuvés de la boutique (jamais les témoignages recopiés dans la fiche : invérifiables). */
+  avis?: { note: number; titre?: string | null; commentaire?: string | null; auteur?: string | null; date?: Date | string }[];
 };
 
 /** Données structurées Product + Offer (+ note moyenne), et fil d'Ariane, pour une fiche produit. */
 export function donneesProduit(t: TenantAdresse & { nomBoutique: string; devise: string }, p: ProduitSeo) {
   const url = adresse(t, cheminProduit(p));
-  const notes = (p.avis ?? []).map((a) => a.note).filter((n) => n >= 1 && n <= 5);
+  const avis = (p.avis ?? []).filter((a) => a.note >= 1 && a.note <= 5);
+  const notes = avis.map((a) => a.note);
   const enStock = p.type !== "physique" || p.suivreStock === false || p.stock > 0;
   const produit = {
     "@context": "https://schema.org", "@type": "Product", name: p.nom, url,
@@ -50,7 +53,14 @@ export function donneesProduit(t: TenantAdresse & { nomBoutique: string; devise:
       availability: enStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       itemCondition: "https://schema.org/NewCondition", seller: { "@type": "Organization", name: t.nomBoutique },
     },
-    ...(notes.length && { aggregateRating: { "@type": "AggregateRating", ratingValue: Math.round((notes.reduce((a, b) => a + b, 0) / notes.length) * 10) / 10, reviewCount: notes.length } }),
+    ...(notes.length && { aggregateRating: { "@type": "AggregateRating", ratingValue: Math.round((notes.reduce((a, b) => a + b, 0) / notes.length) * 10) / 10, reviewCount: notes.length, bestRating: 5, worstRating: 1 } }),
+    // Quelques avis rédigés (Google en lit un échantillon) : note, auteur, date, texte.
+    ...(avis.some((a) => a.commentaire) && { review: avis.filter((a) => a.commentaire).slice(0, 5).map((a) => ({
+      "@type": "Review", reviewRating: { "@type": "Rating", ratingValue: a.note, bestRating: 5, worstRating: 1 },
+      author: { "@type": "Person", name: a.auteur || "Client" },
+      ...(a.date && { datePublished: new Date(a.date).toISOString().slice(0, 10) }),
+      ...(a.titre && { name: texteSeo(a.titre, 110) }), reviewBody: texteSeo(a.commentaire, 500),
+    })) }),
   };
   const ariane = {
     "@context": "https://schema.org", "@type": "BreadcrumbList",

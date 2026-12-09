@@ -112,7 +112,7 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
           prisma.commande.count({ where: { tenantId, statut: { in: ["confirmee", "en_preparation"] }, livreurId: null } }),
           prisma.commande.count({ where: { tenantId, statut: "expediee" } }),
           prisma.commande.count({ where: { tenantId, statut: "livree" } }),
-          prisma.livreur.count({ where: { OR: [{ tenantId }, { tenantId: null }], disponible: true, actif: true } }),
+          prisma.livreur.count({ where: { OR: [{ tenantId }, { tenantId: null, agenceId: null }], disponible: true, actif: true } }),
         ]);
         return {
           succes: true,
@@ -135,7 +135,7 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
 
       case "lister_livreurs_disponibles": {
         const livreurs = await prisma.livreur.findMany({
-          where: { OR: [{ tenantId }, { tenantId: null }], disponible: true, actif: true },
+          where: { OR: [{ tenantId }, { tenantId: null, agenceId: null }], disponible: true, actif: true },
           select: {
             id: true, nom: true, telephone: true, vehicule: true, zone: true,
             latitude: true, longitude: true,

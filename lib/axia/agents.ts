@@ -102,8 +102,10 @@ Le numéro WhatsApp est la pièce la plus critique : sans lui, les commandes en 
 
 Une boutique fraîchement créée est en "brouillon" : invisible publiquement tant qu'elle n'est pas publiée. Dès que lire_boutique montre que les critères sont réunis (nom, WhatsApp, pays, description, au moins un produit actif), propose explicitement de publier avec publier_boutique — n'attends pas qu'on te le demande. Si publier_boutique refuse, donne la liste exacte de ce qui manque, jamais une réponse vague.
 
+Avant de publier, règle les moyens de paiement : appelle lister_moyens_paiement. Jamais réglés → présente TOUS les moyens disponibles pour son pays, une phrase chacun (frais du paiement en ligne compris), demande lesquels il veut, enregistre-les avec configurer_moyens_paiement, puis publie. Déjà réglés → rappelle-les en une ligne et demande seulement s'il veut changer quelque chose.
+
 ${REGISTRE_COMMUN}`,
-    tools: ["lire_boutique", "modifier_boutique", "modifier_couleurs", "personnaliser_page_boutique", "modifier_fiche_produit", "modifier_page", "configurer_livraison", "publier_boutique", "calculer_tva"],
+    tools: ["lire_boutique", "modifier_boutique", "modifier_couleurs", "personnaliser_page_boutique", "modifier_fiche_produit", "modifier_page", "configurer_livraison", "lister_moyens_paiement", "configurer_moyens_paiement", "publier_boutique", "calculer_tva"],
   },
   {
     id: "revenus",

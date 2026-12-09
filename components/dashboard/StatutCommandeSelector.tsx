@@ -1,9 +1,11 @@
 "use client";
 import { useState } from "react";
-import { Loader2, MessageCircle, CheckCircle2, Truck, Check, XCircle } from "lucide-react";
+import { Loader2, MessageCircle, CheckCircle2, Truck, Check, XCircle, ScanLine, Bike } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/I18nProvider";
+import { BarcodeCaptureModal } from "@/components/dashboard/BarcodeCaptureModal";
+import { lireQrCode, MOTIF_MIN } from "@/lib/livraison-code";
 
 // ── Pipeline linéaire simplifié ──────────────────────────────────────────────
 // en_attente → confirmee → expediee → livree  (avec annulee comme sortie à tout moment)
@@ -43,9 +45,16 @@ interface Props {
   statutActuel: string;
   /** Payée en ligne : l'annulation rembourse le client et reprend la vente au portefeuille. */
   payeeEnLigne?: boolean;
+  numero?: string;
+  /** Code de remise envoyé au client : exigé pour marquer livrée (lib/livraison-code.ts). */
+  codeRequis?: boolean;
+  /** 5 codes faux : le marchand peut confirmer en donnant un motif. */
+  codeBloque?: boolean;
+  /** Écran de course quand personne n'est assigné : le marchand livre lui-même. */
+  lienJeLivre?: string | null;
 }
 
-export function StatutCommandeSelector({ commandeId, statutActuel, payeeEnLigne = false }: Props) {
+export function StatutCommandeSelector({ commandeId, statutActuel, payeeEnLigne = false, numero, codeRequis = false, codeBloque = false, lienJeLivre = null }: Props) {
   const t = useT();
   const router = useRouter();
   const [statut, setStatut] = useState(statutActuel);
@@ -53,12 +62,19 @@ export function StatutCommandeSelector({ commandeId, statutActuel, payeeEnLigne 
   const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
   const [notifEnvoyee, setNotifEnvoyee] = useState(false);
   const [confirmerAnnulation, setConfirmerAnnulation] = useState(false);
+  const [remise, setRemise] = useState(false); // panneau code / QR / motif avant « livrée »
+  const [code, setCode] = useState("");
+  const [motif, setMotif] = useState("");
+  const [bloque, setBloque] = useState(codeBloque);
+  const [scanOuvert, setScanOuvert] = useState(false);
 
   const colors = STATUT_COLOR[statut] ?? STATUT_COLOR.en_attente;
   const nextAction = NEXT_ACTION[statut];
 
-  async function changerStatut(nouveau: string) {
+  async function changerStatut(nouveau: string, preuve?: { code?: string; motifSansCode?: string }) {
     if (nouveau === statut) return;
+    // Jamais « livrée » sans le code du client : on le demande d'abord.
+    if (nouveau === "livree" && codeRequis && !preuve) { setRemise(true); return; }
     setLoading(true);
     setWhatsappUrl(null);
     setNotifEnvoyee(false);
@@ -66,11 +82,17 @@ export function StatutCommandeSelector({ commandeId, statutActuel, payeeEnLigne 
       const res = await fetch(`/api/commandes/${commandeId}/statut`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ statut: nouveau }),
+        body: JSON.stringify({ statut: nouveau, ...preuve }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erreur");
+      if (!res.ok) {
+        if (data.code === "code_bloque") { setBloque(true); setRemise(true); }
+        if (data.code === "code_requis") setRemise(true);
+        if (data.code === "code_incorrect") setCode("");
+        throw new Error(data.error || "Erreur");
+      }
       setStatut(nouveau);
+      setRemise(false);
       if (data.envoyeAuto) {
         setNotifEnvoyee(true);
         toast.success(t("{0} · Client notifié WhatsApp ✅", STATUT_LABEL[nouveau]));
@@ -110,6 +132,46 @@ export function StatutCommandeSelector({ commandeId, statutActuel, payeeEnLigne 
             : <nextAction.icon size={13} />}
           {t(nextAction.label)}
         </button>
+      )}
+
+      {/* Preuve de remise : code du client, son QR, ou motif après 5 codes faux */}
+      {remise && !TERMINAL.has(statut) && (
+        <div className="w-full rounded-xl border border-gray-200 p-3 space-y-2">
+          {!bloque ? (
+            <form className="flex flex-wrap items-center gap-2" onSubmit={e => { e.preventDefault(); changerStatut("livree", { code }); }}>
+              <label htmlFor="code-remise" className="w-full text-xs text-gray-600">{t("Code à 4 chiffres reçu par le client (ou scannez son QR)")}</label>
+              <input id="code-remise" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" autoComplete="one-time-code" placeholder="• • • •"
+                className="w-28 rounded-lg border border-gray-300 px-3 py-2 text-center font-mono text-lg tracking-[0.3em]" />
+              <button type="submit" disabled={loading || code.length !== 4} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50" style={{ background: "#111", color: "#fff" }}>
+                {loading ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}{t("Valider")}
+              </button>
+              <button type="button" onClick={() => setScanOuvert(true)} disabled={loading} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm border border-gray-300">
+                <ScanLine size={13} />{t("Scanner le QR du client")}
+              </button>
+            </form>
+          ) : (
+            <form className="space-y-2" onSubmit={e => { e.preventDefault(); changerStatut("livree", { motifSansCode: motif }); }}>
+              <label htmlFor="motif-remise" className="block text-xs text-gray-600">{t("Trop de codes incorrects. Vérifiez avec le client, puis indiquez pourquoi vous confirmez sans code (enregistré dans la chronologie).")}</label>
+              <textarea id="motif-remise" value={motif} onChange={e => setMotif(e.target.value)} rows={2} maxLength={300} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" placeholder={t("Ex. : client joint par téléphone, colis remis en main propre")} />
+              <button type="submit" disabled={loading || motif.trim().length < MOTIF_MIN} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold disabled:opacity-50" style={{ background: "#111", color: "#fff" }}>
+                {loading ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}{t("Confirmer la livraison sans code")}
+              </button>
+            </form>
+          )}
+          <button type="button" onClick={() => setRemise(false)} className="text-xs text-gray-500">{t("Fermer")}</button>
+          <BarcodeCaptureModal open={scanOuvert} onClose={() => setScanOuvert(false)}
+            titre="Scanner le QR du client" aide="Visez le QR affiché sur la page de suivi du client : la livraison est confirmée dès qu'il est reconnu."
+            accepter={texte => lireQrCode(texte, numero) != null}
+            onDetect={texte => { const lu = lireQrCode(texte, numero); if (lu) { setCode(lu); changerStatut("livree", { code: lu }); } }} />
+        </div>
+      )}
+
+      {/* Le marchand livre lui-même par défaut : en livraison sans livreur, l'écran de course est proposé tout de suite. */}
+      {statut === "expediee" && lienJeLivre && (
+        <a href={lienJeLivre} target="_blank" rel="noopener noreferrer"
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold shadow-sm" style={{ background: "#111", color: "#fff" }}>
+          <Bike size={14} />{t("Je livre moi-même")}
+        </a>
       )}
 
       {/* Bouton annuler */}

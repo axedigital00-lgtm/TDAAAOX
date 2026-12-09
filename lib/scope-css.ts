@@ -81,7 +81,7 @@ type CfgDesign = Partial<Pick<Parameters<typeof cssReglagesDesign>[0], "boutons"
 // (l'aperçu tablette/mobile du Constructeur ; toute la page sur la boutique,
 // où l'effet est identique à avant). Les @media non liés à la largeur
 // (prefers-reduced-motion, hover, print…) restent des @media.
-function adapterAuConteneur(css: string): string {
+export function adapterAuConteneur(css: string): string {
   return css
     .replace(/@media\s*([^{]+)\{/gi, (m, cond: string) => {
       const c = cond.trim().replace(/^(only\s+)?(screen|all)\s+and\s+/i, "");

@@ -9,7 +9,7 @@ import { lireReglagesLivraison } from "@/lib/livraison-reglages";
 import { aTraiter, trierFile } from "@/lib/commande-express/confirmation";
 import { appliquerPaliers, schemaOffre } from "@/lib/commande-express/offres";
 import { lireRelances } from "@/lib/commande-express/abandons";
-import { lirePixels } from "@/lib/commande-express/pixels-serveur";
+import { aDesJetons, lirePixels } from "@/lib/commande-express/pixels-serveur";
 import { suggererOffres } from "@/lib/commande-express/suggestions";
 import { listePixels } from "@/lib/pixels";
 
@@ -66,7 +66,7 @@ export const executerOutilReleasit: ToolExecutor = async (nom, args, tenantId) =
         points.push(lireRelances(r?.relances).actif ? "✅ Relances WhatsApp des formulaires abandonnés actives." : "⚠️ Relances des abandons désactivées : activez-les dans l'onglet Abandons.");
         const p = lirePixels(r?.pixelsServeur);
         const pixels = listePixels(t?.metaPixelId).length + listePixels(t?.tiktokPixelId).length;
-        points.push(!pixels ? "⚠️ Aucun pixel Meta ou TikTok : ajoutez-en un dans Marketing → Suivi." : p.metaToken || p.tiktokToken ? "✅ Conversions envoyées aussi depuis le serveur." : "⚠️ Pixels présents mais conversions serveur non configurées (onglet Intégrations) : les publicités perdent une partie des ventes.");
+        points.push(!pixels ? "⚠️ Aucun pixel Meta ou TikTok : ajoutez-en un dans Marketing → Suivi." : aDesJetons(p) ? "✅ Conversions envoyées aussi depuis le serveur." : "⚠️ Pixels présents mais conversions serveur non configurées (onglet Intégrations) : les publicités perdent une partie des ventes.");
         return ok(points.join("\n"));
       }
       case "releasit_suggestions": {

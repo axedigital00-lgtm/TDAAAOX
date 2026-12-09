@@ -21,8 +21,8 @@ import { SettingsSidebar, estRouteParametres, memoriserRetour } from "@/componen
 
 /** Écrans plein cadre : pas de conteneur de page ni de dock Stella. */
 const FULLBLEED_PREFIXES: string[] = ["/dashboard/builder", "/dashboard/themes/creer"];
-/** Pages sans dock Stella : l'accueil (champ Stella intégré, §8.1) et Stella plein écran. */
-const SANS_DOCK = ["/dashboard", "/dashboard/accueil"];
+/** Pages sans dock Stella : l'accueil (champ Stella intégré, §8.1). */
+const SANS_DOCK = ["/dashboard/accueil"];
 
 // Tour d'accueil combiné — UN SEUL tutoriel, affiché une seule fois à la
 // toute première connexion sur une boutique donnée (clé localStorage
@@ -74,8 +74,7 @@ export function DashboardShell({
   const [large, setLarge] = useState(true);
   const toucher = useRef<number | null>(null);
 
-  const estAccueilAxia = pathname === "/dashboard";
-  const fullBleed = estAccueilAxia || FULLBLEED_PREFIXES.some((r) => pathname.startsWith(r));
+  const fullBleed = FULLBLEED_PREFIXES.some((r) => pathname.startsWith(r));
   const dock = !fullBleed && !SANS_DOCK.includes(pathname);
   // Barre d'onglets mobile sur toutes les pages, Stella comprise ; le Constructeur a la sienne.
   const avecOnglets = !pathname.startsWith("/dashboard/builder");
@@ -148,7 +147,7 @@ export function DashboardShell({
         <MobileTopBar onMenu={() => setNavOuverte(true)} boutiqueNom={boutique?.nomBoutique} initiales={initiales(boutique?.nomBoutique)} menuEnHaut={!avecOnglets} />
 
         <main id="axd-contenu" className={`axd-main${fullBleed ? " axd-main--bleed" : ""}`}>
-          {promo && estAccueilAxia && <CompteurPromoDashboard finLe={promo.finLe} maintenant={promo.maintenant} compact />}
+          {promo && pathname === "/dashboard/accueil" && <CompteurPromoDashboard finLe={promo.finLe} maintenant={promo.maintenant} compact />}
           {!fullBleed && !parametres && <MobileRubriques pathname={pathname} permissions={permissions} palier={palier} />}
           {fullBleed ? children : (
             <div key={pathname} className={`axd-content axd-content--legacy ax-page-enter${parametres ? " axd-content--settings" : ""}`}>

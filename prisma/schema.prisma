@@ -312,6 +312,7 @@ model Commande {
   tenantId              String
   clientId              String?
   livreurId             String?
+  agenceId              String? // course confiée à une agence de livraison : elle choisit le livreur parmi les siens
   clientNom             String
   clientEmail           String?
   clientTelephone       String
@@ -367,6 +368,7 @@ model Commande {
   tenant                Tenant                 @relation(fields: [tenantId], references: [id])
   client                Client?                @relation(fields: [clientId], references: [id])
   livreur               Livreur?               @relation(fields: [livreurId], references: [id])
+  agence                FournisseurLogistique? @relation("CommandesAgence", fields: [agenceId], references: [id], onDelete: SetNull)
   lignes                LigneCommande[]
   commission            Commission?
   codePromo             CodePromo?             @relation(fields: [codePromoId], references: [id])
@@ -398,6 +400,7 @@ model Commande {
   @@index([sessionCaisseId])
   @@index([clientId])
   @@index([livreurId])
+  @@index([agenceId])
 }
 
 // =====================
@@ -459,12 +462,18 @@ model Livreur {
 
   user          User             @relation(fields: [userId], references: [id])
   tenant        Tenant?          @relation(fields: [tenantId], references: [id])
+  // Livreur d'agence : rattaché à une agence de livraison (FournisseurLogistique type societe), tenantId null.
+  // Sans boutique ni agence = livreur indépendant (validé par AXSO).
+  agenceId      String?
   commandes     Commande[]
   notifications Notification[]
   reglagesGain  ReglageLivreur[]
   gains         GainLivreur[]
   soldes        SoldeLivreur[]
   retraits      RetraitLivreur[]
+  agence        FournisseurLogistique? @relation("LivreursAgence", fields: [agenceId], references: [id], onDelete: SetNull)
+
+  @@index([agenceId])
 }
 
 // =====================
@@ -725,6 +734,36 @@ model AbonnementPush {
 
   @@unique([endpoint, espace])
   @@index([userId, espace])
+}
+
+// Client d'une commande (souvent sans compte) abonné aux notifications de suivi depuis la page de
+// suivi : lié à la commande, pas à un compte. `chemin` = page de suivi ouverte au clic (même origine
+// que l'abonnement : domaine de la boutique, sous-domaine ou axsoafrica.com/slug). Plus rien
+// n'est envoyé 3 jours après la livraison ou l'annulation (lib/push.ts pousserSuivi).
+model AbonnementSuivi {
+  id         String   @id @default(cuid())
+  commandeId String
+  endpoint   String
+  p256dh     String
+  auth       String
+  chemin     String
+  createdAt  DateTime @default(now())
+
+  @@unique([endpoint, commandeId])
+  @@index([commandeId])
+}
+
+// Journal des notifications de commande déjà envoyées (lib/notifications-commande.ts) : une étape
+// n'est envoyée qu'une fois par destinataire (cle unique), même si un webhook ou un clic est rejoué.
+model NotificationEnvoyee {
+  id           String   @id @default(cuid())
+  commandeId   String
+  etape        String
+  destinataire String
+  cle          String   @unique
+  createdAt    DateTime @default(now())
+
+  @@index([commandeId])
 }
 
 // Boutiques possédées par un compte utilisateur — permet le multi-boutique
@@ -4388,6 +4427,9 @@ model FournisseurLogistique {
   tarifs     RegleTarifFournisseur[]
   historique HistoriqueScore[]
   contrats   ContratTransporteur[]
+  // Agence de livraison (type societe) : ses livreurs et les courses que les boutiques lui confient.
+  livreursAgence Livreur[]  @relation("LivreursAgence")
+  commandesAgence Commande[] @relation("CommandesAgence")
 
   @@index([statutLegal, suspendu, disponible])
   @@index([certifie])

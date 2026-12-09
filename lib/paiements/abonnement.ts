@@ -9,7 +9,7 @@ import { crediterParrainSurAbonnement } from "@/lib/parrainage";
 import { finPromo } from "@/lib/promo";
 import { boutiquesDuCompte } from "@/lib/tenant";
 import { clientPawapay, type ClientPawapay, type EtatDepot } from "./pawapay";
-import { appliquerDepotCommande, convertir } from "./commande-numerique";
+import { appliquerDepotCommande, convertir, libererSequestresLivres } from "./commande-numerique";
 import { preparerDepot, lancerDepot, ErreurMobileMoney } from "./depot-direct";
 import { tauxDuJour } from "@/lib/taux-change";
 
@@ -91,8 +91,9 @@ export async function synchroniserPaiement(id: string, client: ClientPawapay | n
   return appliquerDepot(id, await client.depot(id));
 }
 
-/** Filet de sécurité si un rappel de pawaPay n'arrive pas. */
+/** Filet de sécurité si un rappel de pawaPay n'arrive pas ; libère aussi les ventes physiques livrées restées en séquestre. */
 export async function passePaiements(client: ClientPawapay | null = clientPawapay(), maintenant = new Date()) {
+  await libererSequestresLivres(maintenant).catch((e) => console.error("[pawapay] séquestre", e instanceof Error ? e.message : e));
   if (!client) return { actif: false, verifies: 0 };
   const attente = await prisma.paiementPawapay.findMany({ where: { OR: [{ statut: "cree", createdAt: { lte: new Date(maintenant.getTime() - 2 * 60_000), gte: new Date(maintenant.getTime() - 7 * 86_400_000) } }, { statut: "paye", parrainTraite: false, type: "abonnement" }] }, select: { id: true, statut: true }, take: 100 });
   for (const p of attente) {

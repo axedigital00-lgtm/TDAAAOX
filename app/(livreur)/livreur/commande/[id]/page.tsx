@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, MapPin, Phone, Package, Clock, CheckCircle, Navigation, MessageCircle, XCircle } from "lucide-react";
+import { ArrowLeft, MapPin, Phone, Package, Clock, CheckCircle, Navigation, MessageCircle, XCircle, ScanLine } from "lucide-react";
+import { BarcodeCaptureModal } from "@/components/dashboard/BarcodeCaptureModal";
+import { lireQrCode } from "@/lib/livraison-code";
 import { formatMontant } from "@/lib/utils";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
@@ -44,6 +46,7 @@ export default function CommandeLivreurPage() {
   const [echecOuvert, setEchecOuvert] = useState(false);
   const [codeOuvert, setCodeOuvert] = useState(false);
   const [code, setCode] = useState("");
+  const [scanOuvert, setScanOuvert] = useState(false);
 
   useEffect(() => {
     let courant = true;
@@ -64,11 +67,11 @@ export default function CommandeLivreurPage() {
     return () => { courant = false; window.removeEventListener("axso:position-livreur", position); };
   }, [id]);
 
-  function changerStatut(statut: "expediee" | "livree" | "tentative_echouee", echecRaison?: string) {
+  function changerStatut(statut: "expediee" | "livree" | "tentative_echouee", echecRaison?: string, codeScanne?: string) {
     startTransition(async () => {
       const res = await fetch(`/api/commandes/${id}/statut`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ statut, echecRaison, code: statut === "livree" ? code : undefined }),
+        body: JSON.stringify({ statut, echecRaison, code: statut === "livree" ? codeScanne ?? code : undefined }),
       });
       if (!res.ok) {
         const d = await res.json();
@@ -237,6 +240,14 @@ export default function CommandeLivreurPage() {
                     <CheckCircle size={20} />{isPending ? "…" : t("Valider")}
                   </button>
                 </div>
+                <button type="button" onClick={() => setScanOuvert(true)} disabled={isPending}
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl text-sm font-medium text-white border border-white/15 bg-white/5 disabled:opacity-40">
+                  <ScanLine size={16} />{t("Scanner le QR du client")}
+                </button>
+                <BarcodeCaptureModal open={scanOuvert} onClose={() => setScanOuvert(false)}
+                  titre="Scanner le QR du client" aide="Visez le QR affiché sur la page de suivi du client : la livraison est confirmée dès qu'il est reconnu."
+                  accepter={texte => lireQrCode(texte, commande.numero) != null}
+                  onDetect={texte => { const lu = lireQrCode(texte, commande.numero); if (lu) { setCode(lu); changerStatut("livree", undefined, lu); } }} />
               </form>
             ) : (
               // Commandes parties avant l'ajout du code : confirmation directe

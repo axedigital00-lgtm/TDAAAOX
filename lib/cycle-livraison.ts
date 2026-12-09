@@ -3,19 +3,20 @@
 // les agents IA et les actions autorisées depuis la bulle Stella — mêmes contrôles
 // (transitions, code de remise, périmètre des livreurs, quota) et mêmes effets
 // (WhatsApp, notifications, commission, analytics) quel que soit l'acteur.
-import { pousserLivreur } from "@/lib/push";
 import { randomBytes, randomInt } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { TRANSITIONS_VALIDES, livraisonStatutPour } from "@/lib/commandes";
 import { quotaCommandesAtteint } from "@/lib/abonnement";
 import { notifierMarchand } from "@/lib/notifications-marchand";
-import { notifierClientWhatsApp, notifierLivreurAssigneWhatsApp, notifierLivreurCourseRetiree, notifierLivreurNouvelleCourse } from "@/lib/whatsapp";
+import { envoyerEtapeCommande, type EtapeCommande } from "@/lib/notifications-commande";
 import { PAIEMENT, paiementEnLigneNonRecu, payeeALaLivraison } from "@/lib/commandes";
 import { compterVentes } from "@/lib/stock";
 import { libererCommande, rembourserCommande } from "@/lib/remboursement";
 import { publier } from "@/lib/controle-ia/evenements";
 import { enregistrerGainCourse } from "@/lib/gains-livreur";
+import { deciderCodeLivraison, refusApresEssai, type ActeurCode } from "@/lib/livraison-code";
+import { agenceAcceptable, assignableParAgence, assignableParBoutique } from "@/lib/livraison-perimetre";
 
 // "interface" : le marchand a cliqué lui-même, il reçoit le lien WhatsApp de secours dans la réponse.
 // "axia" : action de Stella (directe ou autorisée dans la bulle), le lien de secours part dans ses notifications.
@@ -31,45 +32,15 @@ export type Resultat<T = {}> =
 
 const QUOTA_ATTEINT = { ok: false as const, status: 403, code: "quota_atteint", error: "Quota de commandes du Palier 0 atteint ce mois-ci — passez à un palier supérieur pour continuer à gérer vos commandes." };
 
-// Au-delà, le livreur ne peut plus confirmer : le marchand vérifie avec le client et confirme lui-même.
-const MAX_ESSAIS_CODE = 5;
 
-// Ce que le marchand voit dans ses notifications quand le livreur agit lui-même.
-const NOTIF_LIVREUR: Record<string, { type: string; titre: (n: string) => string }> = {
-  expediee:          { type: "livraison_demarree", titre: n => `Livraison #${n} démarrée` },
-  livree:            { type: "livraison_terminee", titre: n => `Commande #${n} livrée` },
-  tentative_echouee: { type: "livraison_echec",    titre: n => `Échec de livraison #${n}` },
+// Trace d'une livraison confirmée sans code (motif) : lue par la chronologie de la fiche commande.
+export const TYPE_LIVREE_SANS_CODE = "livraison_sans_code";
+
+// Statut de commande → étape de la matrice des notifications (lib/notifications-commande.ts).
+const ETAPE_STATUT: Record<string, EtapeCommande> = {
+  confirmee: "confirmee", en_preparation: "en_preparation", expediee: "en_livraison",
+  livree: "livree", tentative_echouee: "tentative_echouee", annulee: "annulee",
 };
-
-/**
- * Message WhatsApp non parti automatiquement (boutique sans WhatsApp connecté…) :
- * sans ce relais, seul le marchand qui clique dans l'interface voyait le lien de
- * secours — une action du livreur ou de Stella laissait le destinataire sans rien.
- */
-async function relayerWhatsAppNonEnvoye(p: { tenantId: string; commandeId: string; numero: string; destinataire: string; whatsappUrl: string | null }) {
-  if (!p.whatsappUrl) return;
-  await notifierMarchand({
-    tenantId: p.tenantId,
-    type: "whatsapp_a_envoyer",
-    titre: `WhatsApp à envoyer — #${p.numero}`,
-    message: `L'envoi automatique au ${p.destinataire} n'a pas fonctionné. Touche pour l'envoyer toi-même.`,
-    lien: p.whatsappUrl,
-    commandeId: p.commandeId,
-  });
-}
-
-/** Le livreur perd la course (annulée ou confiée à un autre) : il est prévenu dans son appli et par WhatsApp. */
-async function retirerCourseAuLivreur(livreurId: string, c: { id: string; numero: string; tenantId: string; boutique: string }, motif: "annulee" | "reassignee") {
-  const livreur = await prisma.livreur.findUnique({ where: { id: livreurId }, select: { telephone: true } });
-  await prisma.notification.create({
-    data: {
-      livreurId, type: "course_retiree", commandeId: c.id,
-      titre: motif === "annulee" ? `Commande #${c.numero} annulée` : `Course #${c.numero} retirée`,
-      message: motif === "annulee" ? "La boutique a annulé cette commande : ne la livre pas." : "La boutique a confié cette course à un autre livreur : ne la livre pas.",
-    },
-  }).then((n) => pousserLivreur(livreurId, { ...n, lien: "/livreur", type: "course_retiree" })).catch(() => {});
-  if (livreur?.telephone) await notifierLivreurCourseRetiree({ telephone: livreur.telephone, numero: c.numero, boutique: c.boutique, motif, tenantId: c.tenantId }).catch(() => {});
-}
 
 export async function changerStatutCommande(p: {
   commandeId: string;
@@ -77,6 +48,8 @@ export async function changerStatutCommande(p: {
   acteur: Acteur;
   echecRaison?: string | null;
   code?: string | null;
+  // Après MAX_ESSAIS_CODE codes faux : motif du marchand (interface seulement) pour confirmer sans code.
+  motifSansCode?: string | null;
 }): Promise<Resultat<{ statut: string; numero: string; envoyeAuto: boolean; whatsappUrl: string | null }>> {
   const { commandeId: id, statut, acteur } = p;
   const commande = await prisma.commande.findUnique({
@@ -116,16 +89,20 @@ export async function changerStatutCommande(p: {
     return { ok: false, status: 409, code: "paiement_non_recu", error: "Paiement en ligne non reçu : la commande ne peut pas avancer tant que le client n'a pas payé. Annule-la si elle ne sera pas payée." };
   }
 
-  // Preuve de remise : le livreur doit saisir le code que seul le client a reçu.
-  // Le marchand n'en a pas besoin. Les commandes parties avant l'ajout du code n'en ont pas.
-  if (parLivreur && statut === "livree" && commande.codeLivraison) {
-    const bloque = { ok: false as const, status: 423, code: "code_bloque", error: "Trop de codes incorrects : demandez à la boutique de confirmer la livraison" };
-    if (commande.codeEssais >= MAX_ESSAIS_CODE) return bloque;
-    if (String(p.code ?? "").trim() !== commande.codeLivraison) {
+  // Preuve de remise (lib/livraison-code.ts) : personne, marchand et Stella compris, ne livre sans le code
+  // que seul le client a reçu (saisi ou scanné). Après 5 codes faux, seul le marchand depuis l'interface,
+  // avec un motif. Les commandes parties avant l'ajout du code n'en ont pas.
+  let sansCode = false;
+  if (statut === "livree") {
+    const acteurCode: ActeurCode = parLivreur ? "livreur" : acteur.type === "marchand" && acteur.source === "interface" ? "marchand_interface" : "marchand_axia";
+    const d = deciderCodeLivraison({ attendu: commande.codeLivraison, essais: commande.codeEssais, code: p.code, motif: p.motifSansCode, acteur: acteurCode });
+    if (d.issue === "refuse") return { ok: false, status: d.status, code: d.code, error: d.error };
+    if (d.issue === "incorrect") {
       const { codeEssais } = await prisma.commande.update({ where: { id }, data: { codeEssais: { increment: 1 } }, select: { codeEssais: true } });
-      const restants = Math.max(0, MAX_ESSAIS_CODE - codeEssais);
-      return restants ? { ok: false, status: 400, code: "code_incorrect", error: `Code incorrect — ${restants} essai(s) restant(s)` } : bloque;
+      const r = refusApresEssai(codeEssais, acteurCode);
+      return { ok: false, status: r.status, code: r.code, error: r.error };
     }
+    sansCode = d.force;
   }
 
   // Annuler une commande déjà payée, c'est d'abord la rembourser : si le
@@ -159,6 +136,8 @@ export async function changerStatutCommande(p: {
         statut,
         livraisonStatut: livraisonStatutPour(statut),
         ...(statut === "expediee" ? { expedieeAt: now, codeLivraison } : {}),
+        // Écran de course (/livreur/[token]) : le marchand qui livre lui-même en a besoin dès le départ.
+        ...(statut === "expediee" && !commande.livreurToken ? { livreurToken: randomBytes(20).toString("hex") } : {}),
         ...(statut === "livree" ? { livreeAt: now } : {}),
         // COD : marquer le paiement complété à la livraison
         ...(encaisseeALaLivraison ? { paiementStatut: PAIEMENT.PAYE } : {}),
@@ -192,39 +171,32 @@ export async function changerStatutCommande(p: {
   });
   if (!applique) return { ok: false, status: 409, error: "La commande a changé entre-temps : rechargez la page" };
 
-  if (statut === "annulee" && commande.livreurId) {
-    await retirerCourseAuLivreur(commande.livreurId, { id, numero: commande.numero, tenantId: commande.tenantId, boutique: commande.tenant.nomBoutique }, "annulee");
-  }
   // Bus AXSO CONTROL (automatisations, webhooks) : livrée, et payée si le paiement se faisait à la livraison.
   if (statut === "livree") for (const type of encaisseeALaLivraison ? (["order.fulfilled", "order.paid"] as const) : (["order.fulfilled"] as const)) publier(commande.tenantId, type, { commandeId: id, numero: commande.numero, montant: commande.montantTotal, devise: commande.devise, methode: commande.methodePaiement });
 
-  if (parLivreur && NOTIF_LIVREUR[statut]) {
+  // Journal (chronologie de la fiche commande) + alerte : livraison confirmée sans code par le marchand.
+  if (sansCode) {
     await notifierMarchand({
       tenantId: commande.tenantId,
-      type: NOTIF_LIVREUR[statut].type,
-      titre: NOTIF_LIVREUR[statut].titre(commande.numero),
-      message: `${commande.livreurNom ?? "Le livreur"} · ${commande.clientNom}, ${commande.ville}${statut === "tentative_echouee" && p.echecRaison ? ` · ${p.echecRaison}` : ""}`,
+      type: TYPE_LIVREE_SANS_CODE,
+      titre: `Commande #${commande.numero} confirmée livrée sans code`,
+      message: `Motif : ${String(p.motifSansCode).trim().slice(0, 300)}`,
       lien: `/dashboard/commandes/${id}`,
       commandeId: id,
     });
   }
 
-  // Pas de crédit wallet pour les commandes COD : le client paie le marchand
-  // directement, Axso ne reçoit jamais cet argent (voir lib/wallet.ts).
-  const { envoyeAuto, whatsappUrl } = await notifierClientWhatsApp({
-    telephone: commande.clientTelephone,
-    statut,
-    numero: commande.numero,
-    boutique: commande.tenant.nomBoutique,
-    slug: commande.tenant.slug,
-    trackingToken: commande.trackingToken,
-    tenantId: commande.tenantId,
-    codeLivraison: statut === "expediee" ? codeLivraison : null,
-  });
-
+  // Client, marchand (si l'étape ne vient pas de lui) et livreur (annulation) : matrice unique.
+  // Pas de crédit wallet pour les commandes COD : le client paie le marchand directement (lib/wallet.ts).
   const interfaceMarchand = acteur.type === "marchand" && acteur.source === "interface";
-  if (!envoyeAuto && !interfaceMarchand) {
-    await relayerWhatsAppNonEnvoye({ tenantId: commande.tenantId, commandeId: id, numero: commande.numero, destinataire: "client", whatsappUrl });
+  const envoi = ETAPE_STATUT[statut]
+    ? await envoyerEtapeCommande({ commandeId: id, etape: ETAPE_STATUT[statut], extra: { acteur: parLivreur ? "livreur" : "marchand", raison: p.echecRaison, secours: interfaceMarchand ? "retour" : "relais" } })
+    : null;
+  const envoyeAuto = !!envoi?.clientWhatsappEnvoye, whatsappUrl = envoi?.whatsappClientUrl ?? null;
+
+  // Confirmée sans livreur ni agence : réglage par défaut du marchand (« je livre moi-même » = rien).
+  if (statut === "confirmee" && !commande.livreurId && !commande.agenceId) {
+    await import("@/lib/agences-livraison").then((m) => m.appliquerLivreurParDefaut(id)).catch((e) => console.error("[livraison] livreur par défaut", e?.message));
   }
 
   return { ok: true, statut, numero: commande.numero, envoyeAuto, whatsappUrl: interfaceMarchand ? whatsappUrl : null };
@@ -232,79 +204,94 @@ export async function changerStatutCommande(p: {
 
 export async function assignerLivreurCommande(p: {
   commandeId: string;
-  tenantId: string;
+  // Qui assigne : la boutique de la commande (marchand, Stella), ou l'agence à qui elle a confié la course.
+  tenantId?: string | null;
+  agenceId?: string | null;
   livreurId: string | null;
-  source: "interface" | "axia";
+  source: "interface" | "axia" | "agence";
 }): Promise<Resultat<{ numero: string; livreurNom: string | null; whatsappLivreurUrl: string | null; whatsappClientUrl: string | null }>> {
   const commande = await prisma.commande.findUnique({
     where: { id: p.commandeId },
     include: { tenant: { select: { nomBoutique: true, slug: true } } },
   });
-  if (!commande || commande.tenantId !== p.tenantId) return { ok: false, status: 404, error: "Commande introuvable" };
-  if (await quotaCommandesAtteint(p.tenantId)) return QUOTA_ATTEINT;
+  const parAgence = !!p.agenceId;
+  if (!commande || (parAgence ? commande.agenceId !== p.agenceId : commande.tenantId !== p.tenantId)) return { ok: false, status: 404, error: "Commande introuvable" };
+  if (await quotaCommandesAtteint(commande.tenantId)) return QUOTA_ATTEINT;
   if (["livree", "annulee"].includes(commande.statut)) {
     return { ok: false, status: 400, error: "Commande déjà livrée ou annulée : impossible de changer de livreur" };
   }
 
   let livreur: { id: string; nom: string; telephone: string } | null = null;
   if (p.livreurId) {
-    // Livreurs de la boutique ou indépendants (tenantId null) — jamais le livreur privé d'une autre boutique
-    livreur = await prisma.livreur.findFirst({
-      where: { id: p.livreurId, actif: true, OR: [{ tenantId: p.tenantId }, { tenantId: null }] },
-      select: { id: true, nom: true, telephone: true },
-    });
-    if (!livreur) return { ok: false, status: 404, error: "Livreur introuvable, inactif ou rattaché à une autre boutique" };
+    // Périmètre (lib/livraison-perimetre.ts) : la boutique → ses livreurs et les indépendants validés ;
+    // l'agence → ses livreurs. Jamais le livreur privé d'une autre boutique ni celui d'une agence en direct.
+    const l = await prisma.livreur.findUnique({ where: { id: p.livreurId }, select: { id: true, nom: true, telephone: true, tenantId: true, agenceId: true, actif: true } });
+    if (!l || !(parAgence ? assignableParAgence(l, p.agenceId!) : assignableParBoutique(l, commande.tenantId))) {
+      return { ok: false, status: 404, error: parAgence ? "Livreur introuvable, suspendu ou hors de votre agence" : "Livreur introuvable, inactif ou rattaché à une autre boutique" };
+    }
+    livreur = { id: l.id, nom: l.nom, telephone: l.telephone };
   }
 
   // Nouveau livreur (ou retrait) : nouveau lien livreur, l'ancien cesse de fonctionner.
+  // Le marchand qui choisit lui-même reprend la course à l'agence (prévenue).
   const changement = (livreur?.id ?? null) !== commande.livreurId;
+  const repriseAgence = !parAgence && commande.agenceId;
   await prisma.commande.update({
     where: { id: commande.id },
     data: {
       livreurId: livreur?.id ?? null, livreurNom: livreur?.nom ?? null, livreurTelephone: livreur?.telephone ?? null,
+      ...(repriseAgence ? { agenceId: null } : {}),
       ...(changement && commande.livreurToken ? { livreurToken: randomBytes(20).toString("hex"), livreurPosition: Prisma.DbNull } : {}),
     },
   });
+  if (repriseAgence) await import("@/lib/agences-livraison").then((m) => m.prevenirAgence(commande.agenceId!, { titre: `Course #${commande.numero} reprise`, message: `${commande.tenant.nomBoutique} livre cette commande autrement : ne l'assignez plus.`, type: "course_retiree" })).catch(() => {});
 
+  // Ancien livreur prévenu (course retirée) ; client prévenu du retrait seulement s'il n'y a pas de remplaçant,
+  // sinon il reçoit « X livrera votre commande ». Liens de secours dans la réponse si le marchand a cliqué.
+  const secours = p.source === "interface" ? "retour" as const : "relais" as const;
+  const acteur = parAgence ? "agence" as const : "marchand" as const;
   if (changement && commande.livreurId) {
-    await retirerCourseAuLivreur(commande.livreurId, { id: commande.id, numero: commande.numero, tenantId: commande.tenantId, boutique: commande.tenant.nomBoutique }, "reassignee");
+    await envoyerEtapeCommande({ commandeId: commande.id, etape: "livreur_retire", extra: { acteur, livreurId: commande.livreurId, remplace: !!livreur, secours } });
   }
-
   let whatsappLivreurUrl: string | null = null;
   let whatsappClientUrl: string | null = null;
-  if (livreur && livreur.id !== commande.livreurId) {
-    await prisma.notification.create({
-      data: {
-        livreurId: livreur.id,
-        type: "nouvelle_commande",
-        titre: "Nouvelle livraison assignée",
-        message: `Commande #${commande.numero} — ${commande.adresseLivraison}, ${commande.ville}`,
-        commandeId: commande.id,
-      },
-    }).then((n) => pousserLivreur(livreur.id, { ...n, lien: "/livreur", type: "nouvelle_livraison" })).catch(() => {});
-
-    const versLivreur = await notifierLivreurNouvelleCourse({
-      telephone: livreur.telephone, numero: commande.numero, boutique: commande.tenant.nomBoutique,
-      adresse: commande.adresseLivraison, ville: commande.ville, commandeId: commande.id, tenantId: commande.tenantId,
-    }).catch(() => ({ envoyeAuto: false, whatsappUrl: null }));
-    const versClient = commande.clientTelephone
-      ? await notifierLivreurAssigneWhatsApp({
-          telephone: commande.clientTelephone, numero: commande.numero, boutique: commande.tenant.nomBoutique,
-          slug: commande.tenant.slug, trackingToken: commande.trackingToken, livreurNom: livreur.nom, tenantId: commande.tenantId,
-        }).catch(() => ({ envoyeAuto: false, whatsappUrl: null }))
-      : { envoyeAuto: true, whatsappUrl: null };
-
-    if (p.source === "interface") {
-      whatsappLivreurUrl = versLivreur.envoyeAuto ? null : versLivreur.whatsappUrl;
-      whatsappClientUrl = versClient.envoyeAuto ? null : versClient.whatsappUrl;
-    } else {
-      const base = { tenantId: commande.tenantId, commandeId: commande.id, numero: commande.numero };
-      if (!versLivreur.envoyeAuto) await relayerWhatsAppNonEnvoye({ ...base, destinataire: "livreur", whatsappUrl: versLivreur.whatsappUrl });
-      if (!versClient.envoyeAuto) await relayerWhatsAppNonEnvoye({ ...base, destinataire: "client", whatsappUrl: versClient.whatsappUrl });
-    }
+  if (livreur && changement) {
+    const envoi = await envoyerEtapeCommande({ commandeId: commande.id, etape: "livreur_assigne", extra: { acteur, secours } });
+    whatsappLivreurUrl = envoi.whatsappLivreurUrl;
+    whatsappClientUrl = envoi.whatsappClientUrl;
   }
 
   return { ok: true, numero: commande.numero, livreurNom: livreur?.nom ?? null, whatsappLivreurUrl, whatsappClientUrl };
+}
+
+/**
+ * La boutique confie la course à une agence de livraison : l'agence choisira le livreur parmi les siens
+ * (assignerLivreurCommande avec agenceId). Le livreur déjà assigné est retiré (nouveau lien, prévenu) ;
+ * le client garde le même suivi, le même code et les mêmes notifications à l'assignation par l'agence.
+ */
+export async function confierCommandeAgence(p: { commandeId: string; tenantId: string; agenceId: string }): Promise<Resultat<{ numero: string; agenceNom: string }>> {
+  const commande = await prisma.commande.findUnique({ where: { id: p.commandeId }, include: { tenant: { select: { nomBoutique: true } } } });
+  if (!commande || commande.tenantId !== p.tenantId) return { ok: false, status: 404, error: "Commande introuvable" };
+  if (await quotaCommandesAtteint(commande.tenantId)) return QUOTA_ATTEINT;
+  if (["livree", "annulee"].includes(commande.statut)) return { ok: false, status: 400, error: "Commande déjà livrée ou annulée : impossible de changer de livreur" };
+  const agence = await prisma.fournisseurLogistique.findUnique({ where: { id: p.agenceId }, select: { id: true, nom: true, type: true, statutLegal: true, suspendu: true } });
+  if (!agence || !agenceAcceptable(agence)) return { ok: false, status: 404, error: "Agence introuvable, non vérifiée ou suspendue" };
+  if (commande.agenceId === agence.id) return { ok: true, numero: commande.numero, agenceNom: agence.nom };
+
+  await prisma.commande.update({
+    where: { id: commande.id },
+    data: {
+      agenceId: agence.id, livreurId: null, livreurNom: null, livreurTelephone: null,
+      ...(commande.livreurId && commande.livreurToken ? { livreurToken: randomBytes(20).toString("hex"), livreurPosition: Prisma.DbNull } : {}),
+    },
+  });
+  if (commande.livreurId) {
+    await envoyerEtapeCommande({ commandeId: commande.id, etape: "livreur_retire", extra: { acteur: "marchand", livreurId: commande.livreurId, remplace: true, secours: "relais" } });
+  }
+  const { prevenirAgence } = await import("@/lib/agences-livraison");
+  if (commande.agenceId) await prevenirAgence(commande.agenceId, { titre: `Course #${commande.numero} reprise`, message: `${commande.tenant.nomBoutique} a confié cette commande à une autre agence.`, type: "course_retiree" }).catch(() => {});
+  await prevenirAgence(agence.id, { titre: `Nouvelle course #${commande.numero}`, message: `${commande.tenant.nomBoutique} · ${commande.ville} : choisissez un livreur.`, type: "nouvelle_livraison" }).catch(() => {});
+  return { ok: true, numero: commande.numero, agenceNom: agence.nom };
 }
 
 /**

@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { BellRing, X } from "lucide-react";
 import { useT } from "@/components/I18nProvider";
 
-type Espace = "dashboard" | "admin" | "livreur";
+type Espace = "dashboard" | "admin" | "livreur" | "agence";
 type Etat = "chargement" | "absent" | "ios" | "refuse" | "inactif" | "actif";
 
 function cleEnOctets(b64: string) {
@@ -47,7 +47,7 @@ export const ouvrirReglagePush = () => window.dispatchEvent(new Event("axso:push
 
 // Jamais par-dessus la navigation : au-dessus de la barre du bas sur mobile (tableau de bord), à droite
 // de la barre latérale sur ordinateur — sinon l'encart couvrait le menu, le profil et la langue.
-const DECALAGE: Record<Espace, string> = { dashboard: "bottom-24 md:bottom-4 md:left-[268px]", admin: "bottom-4 lg:left-[256px]", livreur: "bottom-4" };
+const DECALAGE: Record<Espace, string> = { dashboard: "bottom-24 md:bottom-4 md:left-[268px]", admin: "bottom-4 lg:left-[256px]", livreur: "bottom-4", agence: "bottom-24 md:bottom-4 md:left-[256px]" };
 
 export function ActivationPush({ espace }: { espace: Espace }) {
   const t = useT();

@@ -1,7 +1,7 @@
 // NOTIFICATIONS PUSH (Web Push, clés VAPID) : chaque notification d'Axso part aussi vers les
 // appareils abonnés et s'affiche comme une notification du téléphone ou de l'ordinateur, même
-// onglet ou appli fermés (affichage : public/sw.js). Trois espaces : dashboard (boutiques du
-// compte), admin (Command Center), livreur. Envoi au mieux : un service de push en panne ne
+// onglet ou appli fermés (affichage : public/sw.js). Espaces : dashboard (boutiques du
+// compte), admin (Command Center), livreur, agence (agences de livraison). Envoi au mieux : un service de push en panne ne
 // bloque jamais l'action qui notifie ; un appareil désabonné (404/410) est oublié.
 // Volume : le son est celui des notifications de l'appareil (réglé par l'utilisateur) ; aucune
 // page web ne peut forcer le volume du système. On demande la priorité haute (réveil immédiat).
@@ -11,11 +11,11 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { estRoleAdmin, peutVoir } from "@/lib/command-center/rbac";
 
-export type Espace = "dashboard" | "admin" | "livreur";
-export const ESPACES: Espace[] = ["dashboard", "admin", "livreur"];
+export type Espace = "dashboard" | "admin" | "livreur" | "agence";
+export const ESPACES: Espace[] = ["dashboard", "admin", "livreur", "agence"];
 export interface MessagePush { titre: string; message: string; lien?: string | null; type?: string }
 
-const ACCUEIL: Record<Espace, string> = { dashboard: "/dashboard", admin: "/admin", livreur: "/livreur" };
+const ACCUEIL: Record<Espace, string> = { dashboard: "/dashboard/accueil", admin: "/admin", livreur: "/livreur", agence: "/agence" };
 // Restent à l'écran jusqu'à ce qu'on les touche : ce qui demande une action rapide.
 const URGENTS = new Set(["nouvelle_commande", "commande_whatsapp", "escalade_humain", "nouvel_inscrit", "course_retiree", "nouvelle_livraison", "retrait_a_valider"]);
 
@@ -83,6 +83,46 @@ export const pousserAdmins = (m: MessagePush) =>
 export async function pousserLivreur(livreurId: string, m: MessagePush): Promise<Bilan> {
   const l = await prisma.livreur.findUnique({ where: { id: livreurId }, select: { userId: true } }).catch(() => null);
   return l ? envoyer({ espace: "livreur", userId: l.userId }, m) : { envoyes: 0, echecs: 0 };
+}
+
+/** Agence de livraison : son propriétaire et les membres de son équipe (espace /agence). */
+export async function pousserAgence(agenceId: string, m: MessagePush): Promise<Bilan> {
+  const f = await prisma.fournisseurLogistique.findUnique({ where: { id: agenceId }, select: { proprietaireId: true, membres: { select: { userId: true } } } }).catch(() => null);
+  return f ? envoyer({ espace: "agence", userId: { in: [...new Set([f.proprietaireId, ...f.membres.map((x) => x.userId)])] } }, m) : { envoyes: 0, echecs: 0 };
+}
+
+// Après la livraison ou l'annulation, le client n'est plus prévenu au-delà de ce délai (remboursement compris).
+const FIN_SUIVI_MS = 3 * 86_400_000;
+
+/**
+ * Client d'une commande abonné depuis la page de suivi (AbonnementSuivi, sans compte). Le clic ouvre
+ * la page de suivi enregistrée à l'abonnement. 3 jours après livrée/annulée : abonnements oubliés.
+ */
+export async function pousserSuivi(commandeId: string, m: MessagePush): Promise<Bilan> {
+  const bilan = { envoyes: 0, echecs: 0 };
+  if (!configurer()) return bilan;
+  try {
+    const c = await prisma.commande.findUnique({ where: { id: commandeId }, select: { statut: true, livreeAt: true, updatedAt: true } });
+    const fin = c?.statut === "livree" ? c.livreeAt ?? c.updatedAt : c?.statut === "annulee" ? c.updatedAt : null;
+    if (!c || (fin && Date.now() - fin.getTime() > FIN_SUIVI_MS)) {
+      await prisma.abonnementSuivi.deleteMany({ where: { commandeId } });
+      return bilan;
+    }
+    const abonnes = await prisma.abonnementSuivi.findMany({ where: { commandeId }, take: 20 });
+    await Promise.all(abonnes.map(async (a) => {
+      try {
+        await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, chargeUtile({ ...m, lien: a.chemin }, "dashboard"), { TTL: 86_400, urgency: "high", timeout: 8000 });
+        bilan.envoyes++;
+      } catch (e: any) {
+        bilan.echecs++;
+        if (e?.statusCode === 404 || e?.statusCode === 410 || e?.statusCode === 403) await prisma.abonnementSuivi.delete({ where: { id: a.id } }).catch(() => {});
+        else console.warn(JSON.stringify({ evt: "push_suivi_echec", statut: e?.statusCode ?? null }));
+      }
+    }));
+  } catch (e: any) {
+    console.warn(JSON.stringify({ evt: "push_suivi_echec", message: String(e?.message ?? e).slice(0, 150) }));
+  }
+  return bilan;
 }
 
 /**

@@ -298,7 +298,7 @@ export function BoutiqueBuilder(p: Props) {
       {/* ── Barre du haut : fixe, identique quel que soit le design ── */}
       <header className="axc-barre h-[60px] flex-shrink-0 grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-3 bg-white border-b border-[#E5E5E5]">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Link href="/dashboard" title={tr("Quitter le constructeur")} aria-label={tr("Quitter le constructeur")}
+          <Link href="/dashboard/accueil" title={tr("Quitter le constructeur")} aria-label={tr("Quitter le constructeur")}
             className="w-10 h-10 flex items-center justify-center rounded-lg text-[#555555] hover:text-[#111111] hover:bg-[#F5F5F5] transition-colors">
             <LogOut size={20} className="rotate-180" />
           </Link>

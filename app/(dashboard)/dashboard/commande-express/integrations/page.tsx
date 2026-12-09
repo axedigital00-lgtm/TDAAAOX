@@ -8,12 +8,23 @@ import { Page, PageHeader, Card, Badge, Button, Banner } from "@/components/dash
 import { OngletsCommandeExpress } from "@/components/dashboard/commande-express/OngletsApp";
 import { useT } from "@/components/I18nProvider";
 
-type Etat = { metaPixels: string[]; tiktokPixels: string[]; metaConfigure: boolean; tiktokConfigure: boolean; metaTestCode: string; modePurchase: "creation" | "confirmation" };
+// Un jeton par pixel (Meta et TikTok donnent un jeton par pixel) ; le jeton commun sert de repli. Les jetons
+// ne reviennent jamais du serveur : seulement « propre », « commun » ou rien.
+type Reseau = "meta" | "tiktok";
+type EtatReseau = { pixels: { id: string; jeton: "propre" | "commun" | null }[]; commun: boolean };
+type Etat = { meta: EtatReseau; tiktok: EtatReseau; metaTestCode: string; modePurchase: "creation" | "confirmation" };
+const RESEAUX = [
+  { id: "meta", nom: "Meta (Facebook, Instagram)", aide: "Jeton d'accès de l'API Conversions (Gestionnaire d'événements → votre pixel → Paramètres)" },
+  { id: "tiktok", nom: "TikTok", aide: "Jeton d'accès de l'Events API (TikTok Events Manager → votre pixel → Paramètres)" },
+] as const;
 
 export default function IntegrationsPage() {
   const t = useT();
   const [e, setE] = useState<Etat | null>(null);
-  const [meta, setMeta] = useState(""), [tiktok, setTiktok] = useState(""), [code, setCode] = useState("");
+  // Saisies en cours, clé « reseau:pixel » ou « reseau:* » pour le jeton commun.
+  const [saisies, setSaisies] = useState<Record<string, string>>({}), [code, setCode] = useState("");
+  const saisie = (cle: string) => saisies[cle] ?? "";
+  const saisir = (cle: string, v: string) => setSaisies((s) => ({ ...s, [cle]: v }));
   const [envoi, setEnvoi] = useState(false);
   const charger = useCallback(() => fetch("/api/commande-express/integrations").then((r) => (r.ok ? r.json() : null)).then((x) => { if (x) { setE(x); setCode(x.metaTestCode); } }), []);
   useEffect(() => { charger(); }, [charger]);
@@ -28,12 +39,16 @@ export default function IntegrationsPage() {
     } catch (err) { toast.error(t(err instanceof Error ? err.message : "Enregistrement impossible")); return null; }
     finally { setEnvoi(false); if (ok) await charger(); }
   };
-  const enregistrer = async (maj: Record<string, string>) => {
+  const enregistrer = async (maj: Record<string, unknown>, cle?: string) => {
     const x = await appel({ method: "PATCH", body: JSON.stringify(maj) }, "ok");
-    if (x) { toast.success(t("Intégration enregistrée")); setMeta(""); setTiktok(""); }
+    if (x) { toast.success(t("Intégration enregistrée")); if (cle) saisir(cle, ""); }
   };
-  const tester = async () => {
-    const x = await appel({ method: "POST" }, "");
+  // Jeton commun (pixel « * ») ou jeton d'un pixel ; « - » le retire.
+  const enregistrerJeton = (reseau: Reseau, pixel: string, valeur: string) => enregistrer(pixel === "*"
+    ? { [reseau === "meta" ? "metaToken" : "tiktokToken"]: valeur }
+    : { [reseau === "meta" ? "metaJetons" : "tiktokJetons"]: { [pixel]: valeur } }, `${reseau}:${pixel}`);
+  const tester = async (seul?: { reseau: Reseau; pixel: string }) => {
+    const x = await appel({ method: "POST", ...(seul && { body: JSON.stringify(seul) }) }, "");
     if (!x) return;
     const r = Object.entries(x.resultats as Record<string, { ok: boolean; detail?: string }>);
     const ko = r.filter(([, v]) => !v.ok);
@@ -64,21 +79,48 @@ export default function IntegrationsPage() {
           </div>
         </Card>
 
-        {([["meta", "Meta (Facebook, Instagram)", e.metaPixels, e.metaConfigure, meta, setMeta, "Jeton d'accès de l'API Conversions (Gestionnaire d'événements → Paramètres)"], ["tiktok", "TikTok", e.tiktokPixels, e.tiktokConfigure, tiktok, setTiktok, "Jeton d'accès de l'Events API (TikTok Events Manager → Paramètres)"]] as const).map(([id, nom, pixels, configure, valeur, setValeur, aide]) => (
-          <Card key={id} title={nom} actions={<Badge tone={configure && pixels.length ? "success" : "neutral"}>{t(configure && pixels.length ? "Connecté" : "Non connecté")}</Badge>}>
-            <div style={{ display: "grid", gap: 10 }}>
-              <div style={{ fontSize: 13.5 }}>{pixels.length ? <><span className="axd-muted">{t("Pixel(s)")} :</span> {pixels.join(", ")}</> : <span className="axd-muted">{t("Aucun pixel : ajoutez-le d'abord dans")} <Link href="/dashboard/marketing/tracking">{t("Marketing → Suivi")}</Link>.</span>}</div>
-              <label style={{ display: "grid", gap: 6 }}><span style={{ fontWeight: 600, fontSize: 13.5 }}>{t(aide)}</span>
-                <input className="axd-input" type="password" autoComplete="off" placeholder={t(configure ? "Jeton enregistré (laisser vide pour le garder)" : "Collez le jeton ici")} value={valeur} onChange={(x) => setValeur(x.target.value)} /></label>
-              {id === "meta" && <label style={{ display: "grid", gap: 6 }}><span style={{ fontWeight: 600, fontSize: 13.5 }}>{t("Code de test (facultatif, ex. TEST12345)")}</span>
-                <input className="axd-input" maxLength={40} value={code} onChange={(x) => setCode(x.target.value)} /></label>}
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <Button variant="primary" disabled={envoi} onClick={() => enregistrer(id === "meta" ? { metaToken: meta, metaTestCode: code } : { tiktokToken: tiktok })}>{t("Enregistrer")}</Button>
-                {configure && <Button variant="plain" disabled={envoi} onClick={() => { if (confirm(t("Retirer ce jeton ?"))) enregistrer(id === "meta" ? { metaToken: "-" } : { tiktokToken: "-" }); }}>{t("Retirer le jeton")}</Button>}
+        {RESEAUX.map(({ id, nom, aide }) => {
+          const r = e[id], relies = r.pixels.filter((p) => p.jeton).length;
+          return (
+            <Card key={id} title={nom} actions={<Badge tone={relies ? "success" : "neutral"}>{relies ? `${relies}/${r.pixels.length} ${t("connecté(s)")}` : t("Non connecté")}</Badge>}>
+              <div style={{ display: "grid", gap: 12 }}>
+                {!r.pixels.length && <div style={{ fontSize: 13.5 }} className="axd-muted">{t("Aucun pixel : ajoutez-le d'abord dans")} <Link href="/dashboard/marketing/tracking">{t("Marketing → Suivi")}</Link>.</div>}
+                {r.pixels.length > 0 && <span style={{ fontWeight: 600, fontSize: 13.5 }}>{t(aide)}</span>}
+                {r.pixels.map((p) => {
+                  const cle = `${id}:${p.id}`;
+                  return (
+                    <div key={p.id} style={{ display: "grid", gap: 8, padding: 10, borderRadius: 10, border: "1px solid var(--color-border-secondary)" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                        <span style={{ fontFamily: "monospace", fontSize: 13.5 }}>{p.id}</span>
+                        <Badge tone={p.jeton ? "success" : "neutral"}>{t(p.jeton === "propre" ? "Jeton configuré" : p.jeton === "commun" ? "Jeton commun" : "Sans jeton")}</Badge>
+                      </div>
+                      <input className="axd-input" type="password" autoComplete="off" aria-label={`${t("Jeton du pixel")} ${p.id}`} placeholder={t(p.jeton === "propre" ? "Jeton enregistré (laisser vide pour le garder)" : "Collez le jeton de ce pixel")} value={saisie(cle)} onChange={(x) => saisir(cle, x.target.value)} />
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <Button variant="primary" disabled={envoi || !saisie(cle).trim()} onClick={() => enregistrerJeton(id, p.id, saisie(cle))}>{t("Enregistrer")}</Button>
+                        <Button disabled={envoi || !p.jeton} onClick={() => tester({ reseau: id, pixel: p.id })}>{t("Tester")}</Button>
+                        {p.jeton === "propre" && <Button variant="plain" disabled={envoi} onClick={() => { if (confirm(t("Retirer ce jeton ?"))) enregistrerJeton(id, p.id, "-"); }}>{t("Retirer le jeton")}</Button>}
+                      </div>
+                    </div>
+                  );
+                })}
+                {(r.pixels.length > 1 || r.commun) && (
+                  <label style={{ display: "grid", gap: 6 }}><span style={{ fontWeight: 600, fontSize: 13.5 }}>{t("Jeton commun (facultatif) : utilisé pour les pixels sans jeton propre")}</span>
+                    <input className="axd-input" type="password" autoComplete="off" placeholder={t(r.commun ? "Jeton enregistré (laisser vide pour le garder)" : "Ex. jeton d'un utilisateur système qui gère plusieurs pixels")} value={saisie(`${id}:*`)} onChange={(x) => saisir(`${id}:*`, x.target.value)} />
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <Button disabled={envoi || !saisie(`${id}:*`).trim()} onClick={() => enregistrerJeton(id, "*", saisie(`${id}:*`))}>{t("Enregistrer le jeton commun")}</Button>
+                      {r.commun && <Button variant="plain" disabled={envoi} onClick={() => { if (confirm(t("Retirer ce jeton ?"))) enregistrerJeton(id, "*", "-"); }}>{t("Retirer le jeton commun")}</Button>}
+                    </div>
+                  </label>
+                )}
+                {id === "meta" && <label style={{ display: "grid", gap: 6 }}><span style={{ fontWeight: 600, fontSize: 13.5 }}>{t("Code de test (facultatif, ex. TEST12345)")}</span>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <input className="axd-input" style={{ flex: "1 1 180px" }} maxLength={40} value={code} onChange={(x) => setCode(x.target.value)} />
+                    <Button disabled={envoi || code === e.metaTestCode} onClick={() => enregistrer({ metaTestCode: code })}>{t("Enregistrer")}</Button>
+                  </div></label>}
               </div>
-            </div>
-          </Card>
-        ))}
+            </Card>
+          );
+        })}
 
         <Card title="Google Sheets">
           <div style={{ display: "grid", gap: 10 }}>
@@ -89,8 +131,8 @@ export default function IntegrationsPage() {
 
         <Card title={t("Vérifier")}>
           <div style={{ display: "grid", gap: 8 }}>
-            <p className="axd-muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Envoie un achat d'essai (1 FCFA, n° TEST-…) à chaque plateforme connectée. Avec un code de test Meta, il apparaît dans l'onglet « Tester les événements ».")}</p>
-            <div><Button disabled={envoi || !(e.metaConfigure || e.tiktokConfigure)} onClick={tester}>{t("Envoyer un événement de test")}</Button></div>
+            <p className="axd-muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Envoie un achat d'essai (1 FCFA, n° TEST-…) à chaque pixel connecté. Avec un code de test Meta, il apparaît dans l'onglet « Tester les événements ».")}</p>
+            <div><Button disabled={envoi || ![...e.meta.pixels, ...e.tiktok.pixels].some((p) => p.jeton)} onClick={() => tester()}>{t("Envoyer un événement de test")}</Button></div>
           </div>
         </Card>
       </div>

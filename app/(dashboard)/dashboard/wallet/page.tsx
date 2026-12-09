@@ -92,6 +92,9 @@ function TxIcon({ type }: { type: string }) {
   );
 }
 
+// Vente physique payée en ligne : en séquestre jusqu'à la livraison (date repère 2100, lib/paiements/commande-numerique.ts).
+const aLaLivraison = (le: string) => new Date(le).getFullYear() >= 2100;
+
 export default function WalletPage() {
   const tr = useT();
   const [wallet, setWallet] = useState<WalletData | null>(null);
@@ -160,8 +163,10 @@ export default function WalletPage() {
     : !(montant >= MINIMUM_RETRAIT) ? tr("Le minimum de retrait est de {0}.", fmt(MINIMUM_RETRAIT, devise))
     : montant > solde ? tr("Ce montant dépasse votre solde disponible ({0}).", fmt(solde, devise))
       + ((wallet?.enAttente ?? 0) > 0 && wallet?.liberations?.[0]
-        ? " " + tr("{0} sont encore en séquestre, libérés à partir du {1}.", fmt(wallet.enAttente!, devise),
-            new Date(wallet.liberations[0].le).toLocaleString(tr.loc, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))
+        ? " " + (aLaLivraison(wallet.liberations[0].le)
+          ? tr("{0} sont encore en séquestre, libérés à la livraison des commandes payées en ligne.", fmt(wallet.enAttente!, devise))
+          : tr("{0} sont encore en séquestre, libérés à partir du {1}.", fmt(wallet.enAttente!, devise),
+            new Date(wallet.liberations[0].le).toLocaleString(tr.loc, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })))
         : "")
     : null;
   // Même normalisation que le serveur : indicatif du pays de la boutique.
@@ -232,7 +237,7 @@ export default function WalletPage() {
                   <p className="text-[12.5px] opacity-80 mt-2 flex items-center gap-1.5">
                     <Clock size={12} />
                     {tr("En attente (séquestre) : {0}", fmt(wallet!.enAttente!, devise))}
-                    {wallet?.liberations?.[0] && <> · {tr("libéré le {0}", new Date(wallet.liberations[0].le).toLocaleString(tr.loc, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}{wallet.liberations.length > 1 && ` (+${wallet.liberations.length - 1})`}</>}
+                    {wallet?.liberations?.[0] && <> · {aLaLivraison(wallet.liberations[0].le) ? tr("libéré à la livraison") : tr("libéré le {0}", new Date(wallet.liberations[0].le).toLocaleString(tr.loc, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}{wallet.liberations.length > 1 && ` (+${wallet.liberations.length - 1})`}</>}
                   </p>
                 )}
               </div>
