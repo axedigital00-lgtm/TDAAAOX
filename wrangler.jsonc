@@ -10,7 +10,9 @@
   "routes": [
     { "pattern": "axsoafrica.com/*", "zone_name": "axsoafrica.com" },
     { "pattern": "www.axsoafrica.com/*", "zone_name": "axsoafrica.com" },
-    { "pattern": "*.axsoafrica.com/*", "zone_name": "axsoafrica.com" }
+    { "pattern": "*.axsoafrica.com/*", "zone_name": "axsoafrica.com" },
+    // Domaines des marchands (Cloudflare for SaaS) : leurs hostnames ne correspondent à aucune route ci-dessus.
+    { "pattern": "*/*", "zone_name": "axsoafrica.com" }
   ],
   "vars": { "AXSO_RUNTIME": "workers", "AUTH_TRUST_HOST": "true" },
   "assets": { "binding": "ASSETS" },

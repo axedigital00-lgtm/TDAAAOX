@@ -106,6 +106,11 @@ export async function proxy(request: NextRequest) {
     !hostname.startsWith("localhost") && !/^127\.0\.0\.1(:\d+)?$/.test(hostname) && !/^\[::1\](:\d+)?$/.test(hostname) &&
     !estDomaineVercel && !hostname.endsWith(".workers.dev");
 
+  // www.domaine-du-marchand.com → domaine-du-marchand.com (adresse principale unique).
+  if (estDomainePropre && hostname.startsWith("www.")) {
+    return NextResponse.redirect(`https://${hostname.slice(4)}${pathname}${request.nextUrl.search}`, 308);
+  }
+
   if (estSousDomaine || estDomainePropre) {
     // Domaine propre : le nom de domaine n'est PAS le slug — recherche en base
     // (boutique publiée dont customDomain = ce domaine, cache 60 s, voir lib/domaines.ts).

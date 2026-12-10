@@ -83,8 +83,11 @@ async function enregistrerAchat(paiementId: string) {
   try {
     const preuve = createHmac("sha256", process.env.AUTH_SECRET!).update(JSON.stringify(["domaine", achat.tenantId, achat.domaine])).digest("hex");
     if (process.env.CF_SAAS_TARGET) await pointerVersAxso(achat.domaine, process.env.CF_SAAS_TARGET, preuve);
-    const ajout = await ajouterDomaineVercel(achat.domaine);
-    if (!ajout.ok) throw new Error(ajout.erreur);
+    // www aussi (pointé par pointerVersAxso) : sans hostname déclaré, il finirait en erreur Cloudflare ; proxy.ts le renvoie vers le domaine nu.
+    for (const nom of [achat.domaine, `www.${achat.domaine}`]) {
+      const ajout = await ajouterDomaineVercel(nom);
+      if (!ajout.ok) throw new Error(ajout.erreur);
+    }
     await prisma.tenant.update({ where: { id: achat.tenantId }, data: { customDomain: achat.domaine, domaineActifAt: null } });
     if (t) oublierDomaine(t.slug, t.customDomain);
   } catch (e) {

@@ -100,7 +100,7 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
   {
     name: "poser_questions_fiche",
     tier: "palier1",
-    description: "Affiche au marchand un mini-formulaire (une seule salve) avec ce que tu ne peux pas deviner pour créer ses fiches produit : prix (TOUJOURS demandé, jamais pré-rempli), stock (facultatif), valeurs de variantes réellement disponibles (pré-cochées d'après tes propositions), regroupement des photos s'il est ambigu. 2 à 5 questions par produit. Sa réponse revient comme un message « Mes réponses : … ». N'appelle aucun autre outil dans la même réponse.",
+    description: "Affiche au marchand un mini-formulaire (une seule salve) avec ce que tu ne peux pas deviner pour créer ses fiches produit : prix (demandé seulement s'il n'est ni dans son message ni dans le catalogue ; jamais inventé), stock (facultatif), valeurs de variantes réellement disponibles (pré-cochées d'après tes propositions), regroupement des photos s'il est ambigu. 2 à 5 questions par produit. Sa réponse revient comme un message « Mes réponses : … ». N'appelle aucun autre outil dans la même réponse.",
     parameters: {
       type: "object" as const,
       properties: {
@@ -175,11 +175,13 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
   },
   {
     name: "lister_produits",
-    description: "Liste les produits du catalogue avec leur statut",
+    description: "Liste les produits du catalogue, EN VENTE ET BROUILLONS, avec prix, prix barré, stock, statut et ventes. Filtre par nom avec recherche. À appeler avant de demander au marchand le prix, le stock ou l'existence d'un produit.",
     parameters: {
       type: "object" as const,
       properties: {
-        limite: { type: "number" },
+        limite: { type: "number", description: "30 par défaut, 100 au maximum" },
+        recherche: { type: "string", description: "Partie du nom du produit (sans tenir compte des majuscules)" },
+        en_vente_seulement: { type: "boolean", description: "Exclure les brouillons" },
         sans_image_seulement: { type: "boolean", description: "Lister uniquement les produits sans image" },
       },
       required: [],
@@ -1386,16 +1388,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
       }
 
       case "lister_produits": {
-        const where: any = { tenantId, actif: true };
-        if (args.sans_image_seulement) where.images = { isEmpty: true };
-        const produits = await prisma.produit.findMany({
-          where, take: args.limite ?? 15, orderBy: { createdAt: "desc" },
-          select: { id: true, nom: true, prix: true, categorie: true, images: true, ventes: true, stock: true, description: true },
-        });
-        const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { devise: true } });
-        const dev3 = tenant?.devise ?? "XAF";
-        const lines = produits.map(p => `- [${p.id}] ${p.nom} | ${p.prix} ${dev3} | stock: ${p.stock} | ventes: ${p.ventes} | image: ${p.images?.length ? "oui" : "non"}`).join("\n");
-        return { succes: true, resultat: `${produits.length} produit(s) (${dev3}):\n${lines || "aucun"}` };
+        return { succes: true, resultat: await catalogueTexte(tenantId, args) };
       }
 
       case "enrichir_produit": {
@@ -2405,5 +2398,25 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
 };
 
 /** Point d'entrée des outils Stella : les actions sensibles attendent l'accord du marchand. */
+/** Catalogue lisible par Stella (en vente et brouillons) : outil lister_produits et aperçu de la boutique dans son contexte. */
+export async function catalogueTexte(tenantId: string, args: { limite?: number; recherche?: string; en_vente_seulement?: boolean; sans_image_seulement?: boolean } = {}) {
+  const where: any = { tenantId };
+  if (args.en_vente_seulement) where.actif = true;
+  if (args.sans_image_seulement) where.images = { isEmpty: true };
+  if (args.recherche?.trim()) where.nom = { contains: args.recherche.trim(), mode: "insensitive" };
+  const take = Math.min(Math.max(Number(args.limite) || 30, 1), 100);
+  const [produits, total, tenant] = await Promise.all([
+    prisma.produit.findMany({
+      where, take, orderBy: [{ actif: "desc" }, { ventes: "desc" }, { createdAt: "desc" }],
+      select: { id: true, nom: true, prix: true, prixCompare: true, categorie: true, type: true, images: true, ventes: true, stock: true, suivreStock: true, actif: true },
+    }),
+    prisma.produit.count({ where }),
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { devise: true } }),
+  ]);
+  const devise = tenant?.devise ?? "XAF";
+  const lignes = produits.map((p) => `- [${p.id}] ${p.nom} | ${p.prix} ${devise}${p.prixCompare ? ` (barré ${p.prixCompare})` : ""} | ${p.actif ? "en vente" : "brouillon"} | ${p.type}${p.categorie ? ` | ${p.categorie}` : ""} | stock: ${p.suivreStock ? p.stock : "non suivi"} | ventes: ${p.ventes} | image: ${p.images?.length ? "oui" : "non"}`);
+  return `${total} produit(s)${total > produits.length ? `, ${produits.length} affichés (affine avec recherche)` : ""} — prix en ${devise} :\n${lignes.join("\n") || "aucun"}`;
+}
+
 export const executeAxiaTool: ToolExecutor = async (nom, args, tenantId) =>
   estSensible(nom, args) ? demanderConfirmation(tenantId, nom, args) : executerOutilDirect(nom, args, tenantId);
