@@ -352,6 +352,9 @@ button.axd-row { width: 100%; text-align: left; background: none; border-left: 0
 .axd-store-av { width: 20px; height: 20px; border-radius: 5px; background: var(--color-brand); color: var(--color-brand-ink); display: grid; place-items: center; font: 700 11px/1 var(--font-admin); flex: none; }
 .axd-bell { position: relative; color: var(--color-nav-icon); background: none; border: 0; cursor: pointer; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; }
 .axd-bell:hover { color: #fff; }
+.axd-nav-cloche { display: none; width: 100%; background: none; border: 0; cursor: pointer; text-align: left; }
+.axd-nav-cloche__ic { position: relative; display: grid; color: var(--color-nav-icon); }
+.axd-nav-cloche__ic b { position: absolute; top: -5px; right: -8px; background: var(--color-notification); color: #fff; font: 600 10px/14px var(--font-admin); border-radius: 7px; padding: 0 4px; }
 .axd-bell b { position: absolute; top: -4px; right: -6px; background: var(--color-notification); color: #fff; font: 600 10px/14px var(--font-admin); border-radius: 7px; padding: 0 4px; }
 /* En fixe : la barre latérale (overflow: hidden, plus étroite que le panneau) le rognait. */
 .axd-nav-pop { position: fixed; left: 12px; bottom: 60px; width: 260px; max-height: calc(100dvh - 80px); z-index: var(--z-modal); }
@@ -439,6 +442,8 @@ button.axd-row { width: 100%; text-align: left; background: none; border-left: 0
   .axd-shell[data-nav="rail"] .axd-nav:not(:hover):not(:focus-within) .axd-logo { width: 30px; overflow: hidden; }
   .axd-shell[data-nav="rail"] .axd-nav:not(:hover):not(:focus-within) .axd-logo img { max-width: none; }
   .axd-nav__pin[aria-pressed="true"] { color: #fff; }
+  .axd-shell[data-nav="rail"] .axd-nav-cloche { display: flex; }
+  .axd-shell[data-nav="rail"] .axd-store-chip .axd-bell { display: none; }
   .axd-shell[data-axia] .axd-dock { display: none; }
 }
 @media (min-width: 1000px) {

@@ -141,6 +141,12 @@ export function Sidebar({ boutiqueNom, boutiqueUrl, nom = "", email = "", palier
       </nav>
 
       <div className="axd-nav__bottom" ref={pied}>
+        {/* Barre repliée : la cloche passe au-dessus des Paramètres (celle de la pastille boutique est masquée). */}
+        <button type="button" className="axd-nav-item axd-nav-cloche" onClick={() => setPanneau((p) => (p === "notifs" ? null : "notifs"))}
+          aria-expanded={panneau === "notifs"} aria-label={t("Notifications")}>
+          <span className="axd-nav-cloche__ic"><Icon name="bell" size={20} />{notifs.nonLues > 0 && <b>{notifs.nonLues > 9 ? "9+" : notifs.nonLues}</b>}</span>
+          <span className="axd-nav-item__label">{t("Notifications")}</span>
+        </button>
         {lien(SETTINGS, <><Icon name="gear" size={20} /><span className="axd-nav-item__label">{t(SETTINGS.label)}</span></>, "axd-nav-item", active?.id === SETTINGS.id)}
         <div className="axd-store-chip">
           <button type="button" className="axd-store-chip__main" onClick={() => setPanneau((p) => (p === "compte" ? null : "compte"))}
