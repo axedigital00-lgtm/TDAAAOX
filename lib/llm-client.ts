@@ -55,7 +55,8 @@ export interface CompletionWithToolsResult {
 const GEMINI_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
 const GEMINI_TTS_MODEL = "gemini-3.1-flash-tts-preview";
 // Secours texte (API compatible OpenAI) : Nemotron chez NVIDIA, ou DeepSeek si sa clé est présente.
-const NVIDIA_KEY = () => process.env.NVIDIA_API_KEY || process.env.NVIDIA_KEY_DEEPSEEK;
+// NVIDIA_KEY_GLM d'abord : au 11/12 les deux autres clés NVIDIA répondent 403 « Authorization failed ».
+const NVIDIA_KEY = () => process.env.NVIDIA_KEY_GLM || process.env.NVIDIA_API_KEY || process.env.NVIDIA_KEY_DEEPSEEK;
 const NEMOTRON = "nvidia/nemotron-3.5-super-vl-120b-a12b";
 function secours() {
   if (process.env.DEEPSEEK_API_KEY) return { cle: process.env.DEEPSEEK_API_KEY, url: "https://api.deepseek.com", modele: "deepseek-chat" };
