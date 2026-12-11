@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROSÉE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--couleur-fond:#fff7f9;--couleur-texte:#2d1622;--couleur-accent:#c2456e;--couleur-surface:#fbe9ef;--police-titre:'Plus Jakarta Sans',sans-serif;--police-corps:'Plus Jakarta Sans',sans-serif;--doux:color-mix(in srgb,var(--couleur-texte) 62%,transparent);--trait:color-mix(in srgb,var(--couleur-texte) 10%,transparent);--prune:color-mix(in srgb,var(--couleur-accent) 42%,var(--couleur-texte));--carte:color-mix(in srgb,var(--couleur-fond) 30%,#fff);--ombre:0 10px 30px -12px color-mix(in srgb,var(--couleur-accent) 30%,transparent),0 2px 6px -2px color-mix(in srgb,var(--couleur-texte) 10%,transparent);--r:22px;--w:1200px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--couleur-fond);color:var(--couleur-texte);font-family:var(--police-corps);font-size:16px;line-height:1.55;overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,h4{font-family:var(--police-titre);font-weight:700;letter-spacing:-.025em;line-height:1.1;text-wrap:balance}
+.view{display:none}.view.active{display:block}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 20px}
+svg{flex:none}
+::selection{background:var(--couleur-accent);color:var(--couleur-fond)}
+
+/* Boutons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;font-family:var(--police-titre);font-weight:700;font-size:15px;border:1.5px solid var(--couleur-texte);background:transparent;color:var(--couleur-texte);cursor:pointer;transition:background .25s,color .25s,border-color .25s}
+.btn:hover{background:var(--couleur-texte);color:var(--couleur-fond)}
+.btn-primary{background:var(--couleur-accent);border-color:var(--couleur-accent);color:var(--couleur-fond);padding:0 6px 0 22px}
+.btn-primary::after{content:"\2192";display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--couleur-fond);color:var(--couleur-accent);font-size:17px;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.btn-primary:hover{background:var(--prune);border-color:var(--prune)}
+.btn-primary:hover::after{transform:translateX(3px)}
+.btn-light{background:var(--couleur-fond);border-color:var(--couleur-fond);color:var(--couleur-texte)}
+.btn-light:hover{background:var(--couleur-texte);border-color:var(--couleur-texte);color:var(--couleur-fond)}
+.link{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:15px;color:var(--couleur-accent);white-space:nowrap}
+.link::after{content:"\2192";transition:transform .3s}
+.link:hover::after{transform:translateX(4px)}
+.eyebrow{display:inline-flex;align-items:center;align-self:flex-start;padding:5px 12px;border-radius:999px;background:color-mix(in srgb,var(--couleur-fond) 20%,transparent);color:var(--couleur-fond);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.kicker{display:block;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--couleur-accent);margin-bottom:10px}
+
+/* En-tête */
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--couleur-fond) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--trait)}
+.bar{display:flex;flex-wrap:nowrap;align-items:center;gap:24px;max-width:var(--w);margin:0 auto;padding:12px 20px}
+.brand{display:flex;flex-direction:column;min-width:0;flex:0 1 auto}
+.logo{font-family:var(--police-titre);font-weight:800;font-size:22px;letter-spacing:-.03em;line-height:1.15;display:inline-flex;align-items:center;gap:10px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.logo::before{content:"";flex:none;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--couleur-fond) 70%,transparent) 0 18%,transparent 19%),linear-gradient(135deg,var(--couleur-accent),var(--prune))}
+.brand-tag{font-size:12px;font-weight:500;color:var(--doux);padding-left:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header nav{display:flex;gap:6px;margin:0 auto}
+header nav a{font-size:15px;font-weight:600;color:var(--doux);padding:9px 16px;border-radius:999px;transition:color .2s,background .2s}
+header nav a:hover{color:var(--couleur-texte);background:var(--couleur-surface)}
+.actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}
+.actions a{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--carte);box-shadow:var(--ombre);cursor:pointer;transition:background .2s,color .2s}
+.actions a:hover{background:var(--couleur-surface)}
+.actions a span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.actions .cart-btn{background:var(--couleur-accent);color:var(--couleur-fond)}
+.actions .cart-btn:hover{background:var(--prune)}
+
+/* Recherche */
+.searchrow{display:flex;gap:10px;align-items:center;padding:16px 0 14px}
+.searchbar{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:52px;padding:0 20px;border-radius:999px;background:var(--carte);box-shadow:var(--ombre);color:var(--doux);font-size:15px;cursor:pointer;overflow:hidden;white-space:nowrap}
+.searchbar svg{color:var(--couleur-texte)}
+.searchbar span::after{content:" un soin, un parfum, une marque…"}
+.filter-btn{flex:none;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--carte);box-shadow:var(--ombre)}
+.filter-btn:hover{background:var(--couleur-surface)}
+
+/* Bannière */
+.hero{padding:0 0 4px}
+.hero-card{position:relative;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:stretch;min-height:420px;border-radius:32px;overflow:hidden;color:var(--couleur-fond);background:radial-gradient(120% 90% at 85% 10%,color-mix(in srgb,var(--couleur-accent) 70%,#fff) 0,transparent 55%),linear-gradient(120deg,var(--couleur-accent) 0%,var(--prune) 100%)}
+.hero-txt{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:16px;padding:48px 20px 56px 52px;min-width:0}
+.hero h1{font-size:clamp(34px,4.6vw,60px);font-weight:800;letter-spacing:-.04em;line-height:1;overflow-wrap:anywhere;max-width:12ch}
+.hero p{font-size:17px;color:color-mix(in srgb,var(--couleur-fond) 86%,transparent);max-width:28em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.hero-cta .btn-primary{background:var(--couleur-fond);border-color:var(--couleur-fond);color:var(--couleur-texte)}
+.hero-cta .btn-primary::after{background:var(--couleur-accent);color:var(--couleur-fond)}
+.hero-cta .btn-primary:hover{background:var(--couleur-surface);border-color:var(--couleur-surface)}
+.hero-media{position:relative;min-width:0}
+.hero-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero-media::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,color-mix(in srgb,var(--couleur-accent) 55%,transparent),transparent 40%);pointer-events:none}
+.dots{position:absolute;left:50%;bottom:18px;z-index:2;display:flex;gap:6px;transform:translateX(-50%)}
+.dots i{width:8px;height:8px;border-radius:999px;background:color-mix(in srgb,var(--couleur-fond) 55%,transparent)}
+.dots i:first-child{width:22px;background:var(--couleur-fond)}
+
+/* Sections */
+.sec{padding:44px 0 0}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.sec-head h2{font-size:clamp(22px,2.4vw,30px)}
+.sec-head p{color:var(--doux);font-size:15px;max-width:30em}
+
+/* Catégories en bulles */
+.cats,.rail{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;scrollbar-width:none;padding:6px 2px 10px}
+.cats::-webkit-scrollbar,.rail::-webkit-scrollbar{display:none}
+.cat{flex:0 0 auto;width:96px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.cat-media{width:84px;height:84px;border-radius:50%;overflow:hidden;background:var(--carte);box-shadow:var(--ombre);border:3px solid var(--carte);transition:border-color .25s,transform .25s}
+.cat-media img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.cat-label span{font-size:13px;font-weight:600;line-height:1.25}
+.cat:first-child .cat-media{border-color:var(--couleur-accent)}
+
+/* Cartes produit */
+.product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pcard{position:relative;display:flex;flex-direction:column;background:var(--carte);border-radius:var(--r);box-shadow:var(--ombre);padding:10px;transition:transform .3s,box-shadow .3s}
+.pcard-media{position:relative;aspect-ratio:1/1;background:var(--couleur-surface);border-radius:16px;overflow:hidden;margin-bottom:12px}
+.pcard-media img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.pcard-badge{position:absolute;left:8px;top:8px;z-index:1;padding:4px 10px;border-radius:999px;background:var(--couleur-accent);color:var(--couleur-fond);font-size:11px;font-weight:700}
+.pcard-body{display:flex;flex-direction:column;gap:8px;flex:1;padding:0 4px 4px}
+.pcard-name{font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pcard-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:auto}
+.pcard-prices{display:flex;flex-direction:column;min-width:0}
+.pcard-old{font-size:12px;color:var(--doux)}
+.pcard-price{font-size:16px;font-weight:800;letter-spacing:-.01em;color:var(--couleur-texte)}
+.pcard-add{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--couleur-accent);color:var(--couleur-fond);font-size:22px;font-weight:500;line-height:1;transition:background .25s,transform .25s}
+.featured-foot{display:flex;justify-content:center;margin-top:28px}
+
+/* Bannière promo */
+.promo-card{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:stretch;border-radius:28px;overflow:hidden;background:linear-gradient(110deg,var(--couleur-surface) 0%,color-mix(in srgb,var(--couleur-accent) 22%,var(--couleur-fond)) 100%)}
+.promo-txt{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:12px;padding:40px 20px 40px 44px;min-width:0}
+.promo-txt h2{font-size:clamp(24px,3vw,38px);max-width:14ch}
+.promo-txt p{color:var(--doux);font-size:15px;max-width:28em}
+.promo-media{position:relative;min-height:260px}
+.promo-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.promo-pastille{position:absolute;right:20px;top:20px;z-index:1;display:grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--couleur-accent);color:var(--couleur-fond);font-size:12px;font-weight:800;line-height:1.15;text-align:center;box-shadow:0 0 0 6px color-mix(in srgb,var(--couleur-fond) 70%,transparent)}
+
+/* Garanties */
+.benefits-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.benefit{display:flex;align-items:center;gap:12px;background:var(--carte);border-radius:18px;box-shadow:var(--ombre);padding:16px}
+.benefit-ico{flex:none;width:44px;height:44px;border-radius:50%;background:var(--couleur-surface);color:var(--couleur-accent);display:grid;place-items:center}
+.benefit h3{font-size:14px;font-weight:700;line-height:1.25}
+.benefit p{font-size:12px;color:var(--doux);line-height:1.35}
+
+/* Rituels */
+.use{flex:0 0 calc((100% - 48px)/4);scroll-snap-align:start;position:relative;border-radius:var(--r);overflow:hidden;color:var(--couleur-fond);background:var(--prune)}
+.use-media{aspect-ratio:3/4;overflow:hidden}
+.use-media img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.use-media::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,color-mix(in srgb,var(--prune) 85%,transparent),transparent 55%)}
+.use-txt{position:absolute;left:0;right:0;bottom:0;padding:20px}
+.use-k{display:inline-block;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--couleur-fond) 22%,transparent);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+.use-txt h3{font-size:19px;max-width:13ch}
+
+/* FAQ */
+.faq-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:40px;align-items:start}
+.faq-grid h2{font-size:clamp(24px,2.8vw,34px)}
+.faq-aside p{color:var(--doux);margin:12px 0 20px;max-width:24em}
+.faq-list{display:grid;gap:10px}
+.faq-list details{background:var(--carte);border-radius:18px;box-shadow:var(--ombre);padding:0 20px}
+.faq-list summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0;font-size:16px;font-weight:700}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary::after{content:"+";flex:none;width:32px;height:32px;border-radius:50%;background:var(--couleur-surface);color:var(--couleur-accent);display:grid;place-items:center;font-size:20px;font-weight:500;transition:transform .3s,background .3s,color .3s}
+.faq-list details[open] summary::after{transform:rotate(45deg);background:var(--couleur-accent);color:var(--couleur-fond)}
+.faq-list details p{color:var(--doux);font-size:15px;padding:0 0 18px}
+
+/* Newsletter */
+.newsletter{padding:44px 0 56px}
+.news-card{position:relative;overflow:hidden;display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center;padding:44px;border-radius:28px;color:var(--couleur-fond);background:linear-gradient(120deg,var(--couleur-accent),var(--prune))}
+.news-card::after{content:"";position:absolute;right:-90px;top:-90px;width:260px;height:260px;border-radius:50%;background:color-mix(in srgb,var(--couleur-fond) 12%,transparent)}
+.news-card h2{font-size:clamp(24px,3vw,36px)}
+.news-card p{color:color-mix(in srgb,var(--couleur-fond) 84%,transparent);margin-top:8px}
+.news-form{position:relative;z-index:1;display:flex;gap:6px;background:var(--couleur-fond);border-radius:999px;padding:5px}
+.news-form input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:15px;color:var(--couleur-texte);padding:0 16px;min-height:46px;outline:none}
+.news-form .btn{background:var(--couleur-accent);border-color:var(--couleur-accent);color:var(--couleur-fond);padding:0 18px}
+.news-form .btn:hover{background:var(--couleur-texte);border-color:var(--couleur-texte)}
+.news-note{position:relative;z-index:1;font-size:13px;margin-top:10px;color:color-mix(in srgb,var(--couleur-fond) 78%,transparent)}
+
+/* Catalogue */
+.plp-head{max-width:var(--w);margin:0 auto;padding:36px 20px 4px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.plp-head h1{font-size:clamp(30px,4vw,48px);font-weight:800;letter-spacing:-.04em}
+.plp-head span{font-weight:600;color:var(--doux);padding-bottom:6px}
+.plp{max-width:var(--w);margin:0 auto;padding:18px 20px 0}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin-bottom:18px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:999px;background:var(--carte);box-shadow:var(--ombre);font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+.chip:hover{background:var(--couleur-surface)}
+.chip.active{background:var(--couleur-accent);color:var(--couleur-fond)}
+.plp-help{padding:48px 0 64px}
+.help-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.help-item{display:flex;gap:14px;align-items:flex-start;padding:20px;background:var(--carte);border-radius:18px;box-shadow:var(--ombre)}
+.help-item svg{color:var(--couleur-accent);margin-top:2px}
+.help-item h3{font-size:16px;margin-bottom:4px}
+.help-item p{font-size:14px;color:var(--doux)}
+.help-title{font-size:clamp(22px,2.6vw,30px);margin-bottom:18px}
+
+.page-vide{max-width:var(--w);margin:0 auto;padding:80px 20px}
+.page-vide h1{font-size:44px}
+
+/* Pied de page */
+footer{background:var(--couleur-texte);color:var(--couleur-fond);border-radius:32px 32px 0 0}
+.foot{max-width:var(--w);margin:0 auto;padding:56px 20px 28px}
+.foot-top{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:32px;padding-bottom:40px;border-bottom:1px solid color-mix(in srgb,var(--couleur-fond) 14%,transparent)}
+.foot-brand{font-weight:800;font-size:32px;letter-spacing:-.04em;line-height:1}
+.foot-top p{color:color-mix(in srgb,var(--couleur-fond) 62%,transparent);font-size:15px;margin-top:12px;max-width:24em}
+.foot-col h4{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb,var(--couleur-fond) 55%,transparent);margin-bottom:14px}
+.foot-col ul{list-style:none;display:grid;gap:4px}
+.foot-col li{color:color-mix(in srgb,var(--couleur-fond) 80%,transparent);font-size:15px;padding:3px 0}
+.foot-col a{display:inline-block;padding:3px 0;font-size:15px;color:color-mix(in srgb,var(--couleur-fond) 80%,transparent);transition:color .2s}
+.foot-col a:hover{color:var(--couleur-fond)}
+.foot-bottom{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-top:22px;font-size:14px;color:color-mix(in srgb,var(--couleur-fond) 55%,transparent)}
+.foot-bottom small{font-size:14px}
+.pay{display:flex;gap:8px;flex-wrap:wrap}
+.pay span{border:1px solid color-mix(in srgb,var(--couleur-fond) 22%,transparent);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;color:color-mix(in srgb,var(--couleur-fond) 78%,transparent)}
+
+/* Barre d'onglets (téléphone) */
+.tabbar{display:none}
+
+/* Survol */
+@media (hover:hover){
+  .pcard:hover{transform:translateY(-4px)}
+  .pcard:hover .pcard-media img,.use:hover .use-media img{transform:scale(1.06)}
+  .pcard:hover .pcard-add{background:var(--prune);transform:rotate(90deg)}
+  .cat:hover .cat-media{border-color:var(--couleur-accent);transform:translateY(-3px)}
+}
+
+/* Tablette */
+@media (max-width:1080px){
+  .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .benefits-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .use{flex-basis:calc((100% - 32px)/2.6)}
+  .faq-grid,.news-card{grid-template-columns:minmax(0,1fr)}
+  .faq-grid{gap:20px}
+  .foot-top{grid-template-columns:1fr 1fr}
+  .help-strip{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:900px){
+  header nav{display:none}
+}
+/* Mobile */
+@media (max-width:760px){
+  body{padding-bottom:92px}
+  .wrap{padding:0 16px}
+  .bar{gap:10px;padding:10px 16px}
+  .logo{font-size:19px;gap:8px}
+  .logo::before{width:26px;height:26px}
+  .brand-tag{font-size:11px;padding-left:34px}
+  .actions{gap:6px}
+  .actions a{width:40px;height:40px}
+  .actions a svg{width:19px;height:19px}
+  .searchrow{padding:12px 0 12px;gap:8px}
+  .searchbar{min-height:48px;padding:0 16px;font-size:14px}
+  .searchbar span::after{content:" un soin, un parfum…"}
+  .filter-btn{width:48px;height:48px}
+  .hero-card{grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);min-height:236px;border-radius:24px}
+  .hero-txt{padding:22px 4px 36px 20px;gap:10px}
+  .eyebrow{font-size:10px;padding:4px 10px}
+  .hero h1{font-size:clamp(24px,7.4vw,32px)}
+  .hero p{font-size:13px;line-height:1.45}
+  .hero-cta{margin-top:2px}
+  .hero-cta .btn{min-height:40px;font-size:13px;padding:0 4px 0 14px;gap:8px}
+  .hero-cta .btn-primary::after{width:30px;height:30px;font-size:14px}
+  .hero-media::before{background:linear-gradient(90deg,color-mix(in srgb,var(--couleur-accent) 75%,transparent),transparent 60%)}
+  .dots{bottom:12px}
+  .sec{padding:30px 0 0}
+  .sec-head{margin-bottom:12px}
+  .sec-head h2{font-size:20px}
+  .sec-head p{display:none}
+  .cats,.rail{gap:12px;margin:0 -16px;padding:4px 16px 10px;scroll-padding-inline:16px}
+  .cat{width:74px;gap:8px}
+  .cat-media{width:66px;height:66px}
+  .cat-label span{font-size:12px}
+  .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .pcard{padding:8px;border-radius:18px}
+  .pcard-media{border-radius:13px;margin-bottom:10px}
+  .pcard-body{padding:0 2px 2px;gap:6px}
+  .pcard-name{font-size:14px}
+  .pcard-price{font-size:14px}
+  .pcard-add{width:32px;height:32px;font-size:20px}
+  .promo-card{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);border-radius:22px}
+  .promo-txt{padding:22px 6px 22px 20px;gap:8px}
+  .promo-txt h2{font-size:19px}
+  .promo-txt p{font-size:13px}
+  .promo-txt .btn{min-height:38px;font-size:13px;padding:0 14px}
+  .promo-media{min-height:0}
+  .promo-pastille{width:58px;height:58px;font-size:9px;right:10px;top:10px;box-shadow:0 0 0 4px color-mix(in srgb,var(--couleur-fond) 70%,transparent)}
+  .benefits-grid{gap:10px}
+  .benefit{flex-direction:column;align-items:center;text-align:center;gap:8px;padding:14px 10px}
+  .benefit-ico{width:40px;height:40px}
+  .benefit h3{font-size:13px}
+  .use{flex:0 0 62%}
+  .use-txt{padding:16px}
+  .use-txt h3{font-size:17px}
+  .faq-list summary{font-size:15px;padding:16px 0}
+  .newsletter{padding:30px 0 40px}
+  .news-card{padding:28px 20px;gap:18px;border-radius:22px}
+  .plp-head{padding:24px 16px 0}
+  .plp{padding:14px 16px 0}
+  .filters{margin:0 -16px 14px;padding:4px 16px 10px}
+  .plp-help{padding:36px 0 44px}
+  footer{border-radius:24px 24px 0 0}
+  .foot{padding:40px 16px 24px}
+  .foot-top{gap:28px 18px}
+  .foot-top .foot-col:first-child{grid-column:1/-1}
+  .tabbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;padding:8px 6px;border-radius:24px;background:var(--carte);box-shadow:0 12px 32px -10px color-mix(in srgb,var(--couleur-texte) 30%,transparent),0 0 0 1px var(--trait)}
+  .tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:48px;justify-content:center;font-size:11px;font-weight:600;color:var(--doux)}
+  .tabbar .tab-cart{position:relative;top:-18px;justify-self:center;width:60px;height:60px;min-height:0;border-radius:50%;background:linear-gradient(135deg,var(--couleur-accent),var(--prune));color:var(--couleur-fond);box-shadow:0 10px 22px -6px color-mix(in srgb,var(--couleur-accent) 70%,transparent),0 0 0 5px var(--couleur-fond)}
+  .tabbar .tab-cart span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media (max-width:360px){
+  .brand-tag{display:none}
+  .actions a{width:38px;height:38px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none;animation:none;scroll-behavior:auto}
+  .pcard-media img,.use-media img{transform:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <a class="logo" data-axso-nom href="#" onclick="go('home')">ROSÉE</a>
+      <small class="brand-tag">Beauté, soins &amp; bien-être</small>
+    </div>
+    <nav>
+      <a href="#" onclick="go('home')">Accueil</a>
+      <a href="#" onclick="go('boutique')">Boutique</a>
+      <a href="#" onclick="go('apropos')">À propos</a>
+      <a href="#" onclick="go('contact')">Contact</a>
+    </nav>
+    <div class="actions">
+      <a><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Rechercher</span></a>
+      <a href="#" onclick="go('compte')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Mon compte</span></a>
+      <a href="#" class="cart-btn" onclick="go('panier')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Panier</span></a>
+    </div>
+  </div>
+</header>
+
+<div class="view active" id="view-home">
+  <section class="hero">
+    <div class="wrap">
+      <div class="searchrow">
+        <a class="searchbar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Rechercher</span></a>
+        <a href="#" class="filter-btn" onclick="go('boutique')" aria-label="Filtrer le catalogue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a>
+      </div>
+      <div class="hero-card">
+        <div class="hero-txt">
+          <span class="eyebrow">Nouveautés beauté</span>
+          <h1>Ta routine, en toute douceur.</h1>
+          <p>Soins visage, cheveux, corps et parfums choisis avec soin, livrés chez toi.</p>
+          <div class="hero-cta">
+            <a href="#" class="btn btn-primary" onclick="go('boutique')">Découvrir</a>
+          </div>
+        </div>
+        <div class="hero-media">
+          <img src="https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&w=1400&q=80" alt="Portrait d'une femme à la peau lumineuse sur fond rose poudré">
+        </div>
+        <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="categories sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Nos univers</h2>
+        <a href="#" class="link" onclick="go('boutique')">Voir tout</a>
+      </div>
+      <div class="cats">
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1576426863848-c21f53c60b19?auto=format&fit=crop&w=300&q=80" alt="Flacon de sérum pour le visage" loading="lazy"></div><div class="cat-label"><span>Visage</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1567721913486-6585f069b332?auto=format&fit=crop&w=300&q=80" alt="Masque cheveux nourrissant" loading="lazy"></div><div class="cat-label"><span>Cheveux</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=300&q=80" alt="Lait pour le corps" loading="lazy"></div><div class="cat-label"><span>Corps</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1622618991746-fe6004db3a47?auto=format&fit=crop&w=300&q=80" alt="Flacons de parfum dorés" loading="lazy"></div><div class="cat-label"><span>Parfums</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=300&q=80" alt="Pinceaux, rouge à lèvres et poudre" loading="lazy"></div><div class="cat-label"><span>Maquillage</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&w=300&q=80" alt="Massage du dos avec une huile" loading="lazy"></div><div class="cat-label"><span>Bien-être</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=300&q=80" alt="Huile de soin naturelle" loading="lazy"></div><div class="cat-label"><span>Naturel</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1612817288484-6f916006741a?auto=format&fit=crop&w=300&q=80" alt="Coffret de soins" loading="lazy"></div><div class="cat-label"><span>Coffrets</span></div></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="featured sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Les essentiels beauté</h2>
+        <a href="#" class="link" onclick="go('boutique')">Voir tout</a>
+      </div>
+      <div id="homeGrid" class="product-grid">
+        <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">Nouveau</span><img src="https://images.unsplash.com/photo-1576426863848-c21f53c60b19?auto=format&fit=crop&w=600&q=80" alt="Sérum éclat" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Sérum éclat</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">14 500 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+        <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">-20 %</span><img src="https://images.unsplash.com/photo-1599305090598-fe179d501227?auto=format&fit=crop&w=600&q=80" alt="Crème veloutée" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Crème veloutée</h3><div class="pcard-foot"><div class="pcard-prices"><s class="pcard-old">11 000 FCFA</s><span class="pcard-price">8 800 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+        <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=600&q=80" alt="Huile précieuse" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Huile précieuse</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">9 500 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+        <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1625093742435-6fa192b6fb10?auto=format&fit=crop&w=600&q=80" alt="Rouge à lèvres satiné" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Rouge à lèvres satiné</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">6 000 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+      </div>
+      <div class="featured-foot"><a href="#" class="btn" onclick="go('boutique')">Voir toute la boutique</a></div>
+    </div>
+  </section>
+
+  <section class="promo sec">
+    <div class="wrap">
+      <div class="promo-card">
+        <div class="promo-txt">
+          <span class="kicker">Commande sereine</span>
+          <h2>Tu paies à la livraison, si tu préfères.</h2>
+          <p>Mobile Money, carte ou paiement à la réception selon ta zone.</p>
+          <a href="#" class="btn btn-primary" onclick="go('boutique')">Commander</a>
+        </div>
+        <div class="promo-media">
+          <img src="https://images.unsplash.com/photo-1619451334792-150fd785ee74?auto=format&fit=crop&w=900&q=80" alt="Mains tenant un pot de crème ouvert" loading="lazy">
+          <span class="promo-pastille">Paiement<br>à la<br>livraison</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="benefits sec">
+    <div class="wrap">
+      <div class="benefits-grid">
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></div><div><h3>Paiement sécurisé</h3><p>Mobile Money ou carte</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg></div><div><h3>Livraison</h3><p>Paiement à la livraison possible</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9 10h6M9 13h4"/></svg></div><div><h3>Conseils beauté</h3><p>Écris-nous sur WhatsApp</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg></div><div><h3>Commande simple</h3><p>En quelques clics</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="usages sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Une routine pour chaque envie</h2>
+        <a href="#" class="link" onclick="go('boutique')">Voir tout</a>
+      </div>
+      <div class="rail">
+        <a href="#" class="use" onclick="go('boutique')"><div class="use-media"><img src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=700&q=80" alt="Portrait d'une femme au teint lumineux" loading="lazy"></div><div class="use-txt"><span class="use-k">Visage</span><h3>Un teint frais au quotidien</h3></div></a>
+        <a href="#" class="use" onclick="go('boutique')"><div class="use-media"><img src="https://images.unsplash.com/photo-1589156280159-27698a70f29e?auto=format&fit=crop&w=700&q=80" alt="Femme aux cheveux crépus de profil" loading="lazy"></div><div class="use-txt"><span class="use-k">Cheveux</span><h3>Des boucles nourries</h3></div></a>
+        <a href="#" class="use" onclick="go('boutique')"><div class="use-media"><img src="https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&w=700&q=80" alt="Massage du dos avec une huile pour le corps" loading="lazy"></div><div class="use-txt"><span class="use-k">Corps</span><h3>Un moment rien qu'à toi</h3></div></a>
+        <a href="#" class="use" onclick="go('boutique')"><div class="use-media"><img src="https://images.unsplash.com/photo-1622618991746-fe6004db3a47?auto=format&fit=crop&w=700&q=80" alt="Flacons de parfum dorés dans la lumière" loading="lazy"></div><div class="use-txt"><span class="use-k">Parfums</span><h3>Une signature qui te ressemble</h3></div></a>
+        <a href="#" class="use" onclick="go('boutique')"><div class="use-media"><img src="https://images.unsplash.com/photo-1643185450492-6ba77dea00f6?auto=format&fit=crop&w=700&q=80" alt="Poudrier ouvert reflétant un visage" loading="lazy"></div><div class="use-txt"><span class="use-k">Maquillage</span><h3>La touche finale</h3></div></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq sec">
+    <div class="wrap">
+      <div class="faq-grid">
+        <div class="faq-aside">
+          <h2>Questions fréquentes</h2>
+          <p>Tu ne trouves pas ta réponse ? Écris-nous sur WhatsApp.</p>
+          <a href="#" class="btn" onclick="go('contact')">Nous contacter</a>
+        </div>
+        <div class="faq-list">
+          <details open><summary>Comment choisir le soin adapté à ma peau ?</summary><p>Décris-nous ton type de peau ou de cheveux et ce que tu recherches sur WhatsApp : on t'oriente vers les produits qui te conviennent.</p></details>
+          <details><summary>Comment passer commande ?</summary><p>Ajoute le produit à ton panier, renseigne ton nom, ton numéro et ton adresse, puis valide. Tu reçois ensuite la confirmation de ta commande.</p></details>
+          <details><summary>Quels sont les moyens de paiement ?</summary><p>Tu peux payer en ligne par Mobile Money ou carte, ou régler à la livraison lorsque cette option est proposée pour ta zone.</p></details>
+          <details><summary>Puis-je être conseillée avant d'acheter ?</summary><p>Oui. Pose-nous tes questions sur la composition ou l'utilisation d'un produit, on te répond avant ta commande.</p></details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="newsletter">
+    <div class="wrap">
+      <div class="news-card">
+        <div>
+          <h2>Reste informée.</h2>
+          <p>Reçois les nouveautés et les arrivages avant tout le monde.</p>
+        </div>
+        <div>
+          <div class="news-form"><input type="email" placeholder="Ton adresse e-mail" aria-label="Adresse e-mail"><a href="#" class="btn" onclick="go('home')">S'inscrire</a></div>
+          <p class="news-note">Pas de spam. Désinscription en un clic.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="view" id="view-boutique">
+  <section class="plp-head"><h1>Toute la collection</h1><span id="plpCount">8 produits</span></section>
+  <section class="plp"><div class="filters"><span class="chip active" data-cat="all">Tout</span><span class="chip" data-cat="visage">Visage</span><span class="chip" data-cat="cheveux">Cheveux</span><span class="chip" data-cat="corps">Corps</span><span class="chip" data-cat="parfums">Parfums</span><span class="chip" data-cat="maquillage">Maquillage</span></div><div id="plpGrid" class="product-grid">
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">Nouveau</span><img src="https://images.unsplash.com/photo-1576426863848-c21f53c60b19?auto=format&fit=crop&w=600&q=80" alt="Sérum éclat" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Sérum éclat</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">14 500 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">-20 %</span><img src="https://images.unsplash.com/photo-1599305090598-fe179d501227?auto=format&fit=crop&w=600&q=80" alt="Crème veloutée" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Crème veloutée</h3><div class="pcard-foot"><div class="pcard-prices"><s class="pcard-old">11 000 FCFA</s><span class="pcard-price">8 800 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=600&q=80" alt="Huile précieuse" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Huile précieuse</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">9 500 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1625093742435-6fa192b6fb10?auto=format&fit=crop&w=600&q=80" alt="Rouge à lèvres satiné" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Rouge à lèvres satiné</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">6 000 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1567721913486-6585f069b332?auto=format&fit=crop&w=600&q=80" alt="Masque cheveux nourrissant" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Masque cheveux nourrissant</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">7 500 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=600&q=80" alt="Lait corps fondant" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Lait corps fondant</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">6 500 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1631729371254-42c2892f0e6e?auto=format&fit=crop&w=600&q=80" alt="Gel nettoyant doux" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Gel nettoyant doux</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">5 500 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1612817288484-6f916006741a?auto=format&fit=crop&w=600&q=80" alt="Coffret découverte" loading="lazy"></div><div class="pcard-body"><h3 class="pcard-name">Coffret découverte</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">22 000 FCFA</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>
+  </div></section>
+  <section class="plp-help">
+    <div class="wrap">
+      <h2 class="help-title">Acheter en toute simplicité.</h2>
+      <div class="help-strip">
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg><div><h3>Un doute sur un soin ?</h3><p>Une question ? Écris-nous sur WhatsApp.</p></div></div>
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg><div><h3>Paiement à la livraison</h3><p>Paiement à la livraison possible.</p></div></div>
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><div><h3>Paiement sécurisé</h3><p>Commande en quelques clics, paiement protégé.</p></div></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="view" id="view-produit"><section class="page-vide"><h1>Produit</h1></section></div>
+<div class="view" id="view-panier"><section class="page-vide"><h1>Panier</h1></section></div>
+<div class="view" id="view-commande"><section class="page-vide"><h1>Commande</h1></section></div>
+<div class="view" id="view-confirmation"><section class="page-vide"><h1>Merci</h1></section></div>
+
+<footer>
+  <div class="foot">
+    <div class="foot-top">
+      <div class="foot-col">
+        <span class="foot-brand" data-axso-nom>ROSÉE</span>
+        <p>Soins visage, cheveux, corps et parfums pour prendre soin de toi au quotidien.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Boutique</h4>
+        <ul>
+          <li><a href="#" onclick="go('boutique')">Boutique</a></li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>La maison</h4>
+        <ul>
+          <li><a href="#" onclick="go('apropos')">À propos</a></li>
+          <li><a href="#" onclick="go('contact')">Contact</a></li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>Aide</h4>
+        <ul>
+          <li>Commande en quelques clics</li>
+          <li>Paiement à la livraison possible</li>
+          <li>Une question ? Écris-nous sur WhatsApp</li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <p><span>© 2026</span> <span data-axso-nom>ROSÉE</span></p>
+      <small>Confidentialité — Conditions générales</small>
+      <div class="pay"><span>Mobile Money</span><span>Carte bancaire</span><span>À la livraison</span></div>
+    </div>
+  </div>
+</footer>
+<div class="tabbar">
+  <a href="#" onclick="go('home')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Accueil</a>
+  <a href="#" onclick="go('boutique')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Boutique</a>
+  <a href="#" class="tab-cart" onclick="go('panier')"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Panier</span></a>
+  <a href="#" onclick="go('contact')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg>Contact</a>
+  <a href="#" onclick="go('compte')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Compte</a>
+</div>
+<script>function go(v){document.querySelectorAll('.view').forEach(function(e){e.classList.toggle('active',e.id==='view-'+v)});window.scrollTo(0,0)}</script>
+</body>
+</html>

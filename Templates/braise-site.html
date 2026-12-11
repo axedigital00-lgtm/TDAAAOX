@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRAISE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--couleur-fond:#fbf3ea;--couleur-texte:#2a1412;--couleur-accent:#d62828;--couleur-surface:#f3e4d4;--police-titre:'Anton',sans-serif;--police-corps:'Inter',sans-serif;--carte:#ffffff;--doux:color-mix(in srgb,var(--couleur-texte) 62%,transparent);--trait:color-mix(in srgb,var(--couleur-texte) 10%,transparent);--bordeaux:color-mix(in srgb,var(--couleur-accent) 52%,#1a0004);--ombre:0 10px 28px -12px color-mix(in srgb,var(--couleur-texte) 28%,transparent);--r:24px;--w:1200px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--couleur-fond);color:var(--couleur-texte);font-family:var(--police-corps);font-size:16px;line-height:1.55;overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,h4{font-family:var(--police-titre);font-weight:400;letter-spacing:.005em;line-height:1.02;text-wrap:balance}
+.view{display:none}.view.active{display:block}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 20px}
+svg{flex:none}
+
+/* Boutons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;font-weight:700;font-size:15px;border:1.5px solid var(--couleur-texte);background:transparent;color:var(--couleur-texte);transition:background .25s,color .25s,border-color .25s,transform .25s}
+.btn:hover{background:var(--couleur-texte);color:var(--couleur-fond)}
+.btn-primary{background:var(--couleur-accent);border-color:var(--couleur-accent);color:#fff;padding-right:8px}
+.btn-primary:hover{background:var(--couleur-texte);border-color:var(--couleur-texte);color:#fff}
+.btn-primary::after{content:"\2192";display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;color:var(--couleur-accent);font-size:17px;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.btn-primary:hover::after{transform:translateX(3px)}
+.btn-light{background:#fff;border-color:#fff;color:var(--couleur-accent)}
+.btn-light:hover{background:var(--couleur-texte);border-color:var(--couleur-texte);color:#fff}
+.link{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;color:var(--couleur-accent);white-space:nowrap}
+.link::after{content:"\2192";transition:transform .3s}
+.link:hover::after{transform:translateX(4px)}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:color-mix(in srgb,#fff 16%,transparent);padding:6px 12px;border-radius:999px}
+.kicker{display:block;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--couleur-accent);margin-bottom:10px}
+::selection{background:var(--couleur-accent);color:#fff}
+
+/* En-tête : une seule ligne, jamais de retour */
+header{background:var(--couleur-fond);position:relative;z-index:20}
+.bar{display:flex;flex-wrap:nowrap;align-items:center;gap:24px;max-width:var(--w);margin:0 auto;padding:16px 20px}
+.brand{display:flex;flex-direction:column;min-width:0;flex:0 1 auto}
+.logo{font-family:var(--police-titre);font-size:30px;line-height:1;letter-spacing:.02em;color:var(--couleur-accent);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand-sub{font-size:12px;font-weight:500;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+header nav{display:flex;gap:6px;margin:0 auto;padding:5px;border-radius:999px;background:var(--carte);box-shadow:var(--ombre)}
+header nav a{font-size:14px;font-weight:600;padding:9px 18px;border-radius:999px;color:var(--doux);transition:background .2s,color .2s;white-space:nowrap}
+header nav a:hover{background:var(--couleur-surface);color:var(--couleur-texte)}
+header nav a:first-child{background:var(--couleur-accent);color:#fff}
+.actions{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin-left:auto}
+.actions a{position:relative;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:var(--carte);box-shadow:var(--ombre);cursor:pointer;transition:transform .2s,background .2s,color .2s}
+.actions a:hover{transform:translateY(-2px);color:var(--couleur-accent)}
+.actions a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.actions .cart-btn{background:var(--couleur-accent);color:#fff}
+.actions .cart-btn:hover{color:#fff;background:var(--couleur-texte)}
+/* Bouton menu posé par la plateforme sur téléphone : rond, comme les autres */
+header [data-axs-menu-btn]{width:46px!important;height:46px!important;margin:0!important;border-radius:50%!important;background:var(--carte)!important;box-shadow:var(--ombre)}
+
+/* Recherche */
+.search-sec{padding:4px 0 0}
+.search-row{display:flex;gap:12px;align-items:center}
+.search{flex:1;min-width:0;display:flex;align-items:center;gap:12px;height:54px;padding:0 20px;border-radius:999px;background:var(--carte);box-shadow:var(--ombre);color:var(--doux)}
+.search input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:15px;color:var(--couleur-texte);outline:none}
+.search input::placeholder{color:var(--doux)}
+.filter-btn{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--carte);box-shadow:var(--ombre);transition:color .2s}
+.filter-btn:hover{color:var(--couleur-accent)}
+
+/* Bannière */
+.hero{padding:18px 0 0}
+.hero-rail{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;scroll-marker-group:after;border-radius:32px}
+.hero-rail::-webkit-scrollbar{display:none}
+.slide{position:relative;flex:0 0 100%;scroll-snap-align:start;min-height:440px;border-radius:32px;overflow:hidden;color:#fff;background:radial-gradient(120% 140% at 85% 30%,var(--couleur-accent) 0%,var(--bordeaux) 70%);display:flex;align-items:center}
+.slide img{position:absolute;right:0;top:0;width:56%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(to right,transparent,#000 32%);mask-image:linear-gradient(to right,transparent,#000 32%)}
+.slide-txt{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:18px;padding:56px;max-width:56%}
+.slide h1,.slide h2{font-size:clamp(34px,5.6vw,76px);text-transform:uppercase;line-height:.95;overflow-wrap:anywhere}
+.slide p{font-size:17px;color:color-mix(in srgb,#fff 84%,transparent);max-width:26em}
+.hero-rail::scroll-marker-group{display:flex;justify-content:center;gap:8px;padding-top:14px}
+.slide::scroll-marker{content:"";width:8px;height:8px;border-radius:999px;background:color-mix(in srgb,var(--couleur-texte) 22%,transparent);transition:width .3s,background .3s}
+.slide::scroll-marker:target-current{width:24px;background:var(--couleur-accent)}
+
+/* Sections */
+.sec{padding:52px 0 0}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.sec-head h2{font-size:clamp(26px,3vw,38px);text-transform:uppercase}
+
+/* Catégories en bulles */
+.cats,.rail{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;scrollbar-width:none;padding:4px 2px 8px}
+.cats::-webkit-scrollbar,.rail::-webkit-scrollbar{display:none}
+.cat{flex:0 0 auto;width:104px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.cat-media{width:96px;height:96px;border-radius:50%;overflow:hidden;background:var(--carte);box-shadow:var(--ombre);border:3px solid var(--carte);transition:border-color .25s,transform .25s}
+.cat-media img{width:100%;height:100%;object-fit:cover}
+.cat-label span{font-size:14px;font-weight:600}
+.cat:first-child .cat-media{border-color:var(--couleur-accent)}
+.cat:first-child .cat-label span{color:var(--couleur-accent);font-weight:700}
+
+/* Cartes produit */
+.product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pcard{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px 10px 14px;background:var(--carte);border-radius:var(--r);box-shadow:var(--ombre);transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+.pcard-media{position:relative;aspect-ratio:1/1;background:var(--couleur-surface);border-radius:18px;overflow:hidden;margin-bottom:6px}
+.pcard-media img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.pcard-media::after{content:"";position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a1412' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'/%3E%3C/svg%3E") center/18px no-repeat;box-shadow:0 4px 10px -4px rgba(0,0,0,.3)}
+.pcard-name{font-family:var(--police-corps);font-size:16px;font-weight:700;letter-spacing:-.01em;line-height:1.25;padding:0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pcard-price{font-size:17px;font-weight:800;color:var(--couleur-texte);padding:0 52px 0 4px;margin-top:auto}
+.pcard-cta{position:absolute;right:12px;bottom:12px;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--couleur-accent);color:#fff;font-size:24px;font-weight:500;line-height:1;transition:transform .25s,background .25s}
+.featured-foot{display:flex;justify-content:center;margin-top:32px}
+
+/* Bannière promo */
+.promo-card{position:relative;display:grid;grid-template-columns:1.1fr 1fr;align-items:center;border-radius:32px;overflow:hidden;background:linear-gradient(110deg,var(--couleur-surface) 0%,var(--couleur-surface) 45%,color-mix(in srgb,var(--couleur-accent) 18%,var(--couleur-surface)) 100%);min-height:260px}
+.promo-txt{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:44px 48px}
+.promo-txt h2{font-size:clamp(28px,3.6vw,46px);text-transform:uppercase}
+.promo-txt p{color:var(--doux);max-width:28em}
+.promo-media{position:relative;align-self:stretch;min-height:220px}
+.promo-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(to right,transparent,#000 30%);mask-image:linear-gradient(to right,transparent,#000 30%)}
+.promo-badge{position:absolute;right:24px;top:24px;z-index:1;display:grid;place-items:center;text-align:center;width:96px;height:96px;border-radius:50%;background:var(--couleur-accent);color:#fff;font-family:var(--police-titre);font-size:19px;line-height:1;text-transform:uppercase;box-shadow:0 0 0 6px color-mix(in srgb,#fff 70%,transparent);transform:rotate(-8deg)}
+
+/* Garanties */
+.benefits-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.benefit{display:flex;align-items:center;gap:14px;background:var(--carte);border-radius:var(--r);padding:18px;box-shadow:var(--ombre)}
+.benefit-ico{flex:none;width:48px;height:48px;border-radius:50%;background:color-mix(in srgb,var(--couleur-accent) 12%,#fff);color:var(--couleur-accent);display:grid;place-items:center}
+.benefit h3{font-family:var(--police-corps);font-size:15px;font-weight:700;line-height:1.2}
+.benefit p{font-size:13px;color:var(--doux);line-height:1.35;margin-top:2px}
+
+/* FAQ */
+.faq-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:48px;align-items:start}
+.faq-grid h2{font-size:clamp(28px,3.4vw,44px);text-transform:uppercase}
+.faq-aside p{color:var(--doux);margin:14px 0 22px;max-width:24em}
+.faq-list{display:grid;gap:10px}
+.faq-list details{background:var(--carte);border-radius:20px;box-shadow:var(--ombre);padding:0 22px}
+.faq-list summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0;font-size:16px;font-weight:700}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary::after{content:"+";flex:none;width:32px;height:32px;border-radius:50%;background:var(--couleur-surface);display:grid;place-items:center;font-size:20px;font-weight:500;transition:transform .3s,background .3s,color .3s}
+.faq-list details[open] summary::after{transform:rotate(45deg);background:var(--couleur-accent);color:#fff}
+.faq-list details p{color:var(--doux);padding:0 0 18px;max-width:40em}
+@supports (interpolate-size:allow-keywords){
+  .faq-list{interpolate-size:allow-keywords}
+  .faq-list details::details-content{height:0;overflow:hidden;transition:height .45s cubic-bezier(.2,.7,.2,1),content-visibility .45s allow-discrete}
+  .faq-list details[open]::details-content{height:auto}
+}
+.home-end{height:72px}
+
+/* Catalogue */
+.plp-head{max-width:var(--w);margin:0 auto;padding:40px 20px 4px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.plp-head h1{font-size:clamp(38px,5vw,64px);text-transform:uppercase}
+.plp-head span{font-weight:600;color:var(--doux);padding-bottom:8px}
+.plp{max-width:var(--w);margin:0 auto;padding:20px 20px 0}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;margin-bottom:24px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;background:var(--carte);box-shadow:var(--ombre);font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+.chip:hover{color:var(--couleur-accent)}
+.chip.active{background:var(--couleur-accent);color:#fff}
+.plp-help{padding:64px 0 80px}
+.help-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.help-item{display:flex;gap:14px;align-items:flex-start;padding:22px;background:var(--carte);border-radius:var(--r);box-shadow:var(--ombre)}
+.help-item svg{color:var(--couleur-accent);margin-top:2px}
+.help-item h3{font-family:var(--police-corps);font-size:16px;font-weight:700;line-height:1.2;margin-bottom:4px}
+.help-item p{font-size:14px;color:var(--doux)}
+.help-title{font-size:clamp(26px,3vw,36px);text-transform:uppercase;margin-bottom:22px}
+
+.page-vide{max-width:var(--w);margin:0 auto;padding:100px 20px}
+.page-vide h1{font-size:56px;text-transform:uppercase}
+
+/* Pied de page */
+footer{background:var(--bordeaux);color:#fff}
+.foot{max-width:var(--w);margin:0 auto;padding:64px 20px 28px}
+.foot-top{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:36px;padding-bottom:44px;border-bottom:1px solid color-mix(in srgb,#fff 18%,transparent)}
+.foot-brand{font-family:var(--police-titre);font-size:42px;line-height:1;text-transform:uppercase;overflow-wrap:anywhere}
+.foot-top p{color:color-mix(in srgb,#fff 70%,transparent);font-size:15px;margin-top:14px;max-width:24em}
+.foot-col h4{font-family:var(--police-corps);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,#fff 60%,transparent);margin-bottom:16px}
+.foot-col ul{list-style:none;display:grid;gap:4px}
+.foot-col li{color:color-mix(in srgb,#fff 85%,transparent);font-size:15px;padding:4px 0}
+.foot-col a{display:inline-block;padding:4px 0;font-size:15px;color:color-mix(in srgb,#fff 85%,transparent);transition:color .2s}
+.foot-col a:hover{color:#fff}
+.foot-bottom{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-top:24px;font-size:14px;color:color-mix(in srgb,#fff 60%,transparent)}
+.foot-bottom small{font-size:14px}
+.pay{display:flex;gap:8px;flex-wrap:wrap}
+.pay span{border:1px solid color-mix(in srgb,#fff 26%,transparent);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;color:color-mix(in srgb,#fff 85%,transparent)}
+
+/* Barre d'onglets (téléphone) */
+.tabbar{display:none}
+
+/* Survol */
+@media (hover:hover){
+  .pcard:hover{transform:translateY(-4px)}
+  .pcard:hover .pcard-media img{transform:scale(1.06)}
+  .pcard:hover .pcard-cta{transform:rotate(90deg);background:var(--couleur-texte)}
+  .cat:hover .cat-media{border-color:var(--couleur-accent);transform:translateY(-3px)}
+}
+
+
+/* Tablette */
+@media (max-width:1080px){
+  .bar{gap:16px}
+  header nav a{padding:9px 12px}
+  .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .benefits-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .faq-grid{grid-template-columns:minmax(0,1fr);gap:28px}
+  .foot-top{grid-template-columns:1fr 1fr}
+  .help-strip{grid-template-columns:minmax(0,1fr)}
+}
+/* Téléphone */
+@media (max-width:760px){
+  .wrap{padding:0 16px}
+  .bar{gap:10px;padding:12px 16px}
+  .logo{font-size:24px}
+  .brand-sub{font-size:11px}
+  header nav{display:none}
+  .actions{gap:8px}
+  .actions a,header [data-axs-menu-btn]{width:42px!important;height:42px!important}
+  .actions .search-btn{display:none}
+  .search{height:50px;padding:0 16px}
+  .filter-btn{width:50px;height:50px}
+  .hero{padding:14px 0 0}
+  .hero-rail,.slide{border-radius:26px}
+  .slide{min-height:230px}
+  .slide img{width:58%}
+  .slide-txt{padding:26px 20px;gap:12px;max-width:66%}
+  .slide h1,.slide h2{font-size:clamp(26px,8.4vw,36px)}
+  .slide p{font-size:13px;line-height:1.4}
+  .slide .eyebrow{font-size:10px;padding:5px 10px}
+  .slide .btn{min-height:42px;font-size:14px;padding:0 6px 0 16px}
+  .slide .btn-primary::after{width:30px;height:30px}
+  .sec{padding:36px 0 0}
+  .sec-head{margin-bottom:16px}
+  .sec-head h2{font-size:24px}
+  .cats,.rail{gap:12px;margin:0 -16px;padding:4px 16px 8px;scroll-padding-inline:16px}
+  .cat{width:74px;gap:8px}
+  .cat-media{width:68px;height:68px}
+  .cat-label span{font-size:12px}
+  .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .pcard{padding:8px 8px 12px;border-radius:20px}
+  .pcard-media{border-radius:14px}
+  .pcard-media::after{width:30px;height:30px;top:8px;right:8px;background-size:16px}
+  .pcard-name{font-size:14px}
+  .pcard-price{font-size:15px;padding-right:44px}
+  .pcard-cta{width:34px;height:34px;font-size:21px;right:10px;bottom:10px}
+  .promo-card{grid-template-columns:minmax(0,1fr);border-radius:26px}
+  .promo-txt{padding:28px 22px 8px}
+  .promo-media{min-height:180px}
+  .promo-media img{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 30%);mask-image:linear-gradient(to bottom,transparent,#000 30%)}
+  .promo-badge{width:78px;height:78px;font-size:15px;top:auto;bottom:18px;right:18px}
+  .benefits-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .benefit{flex-direction:column;align-items:flex-start;gap:10px;padding:16px}
+  .benefit-ico{width:42px;height:42px}
+  .faq-list summary{font-size:15px}
+  .plp-head{padding:28px 16px 0}
+  .plp{padding:16px 16px 0}
+  .filters{margin:0 -16px 18px;padding:4px 16px 8px}
+  .plp-help{padding:48px 0 56px}
+  .foot{padding:48px 16px 120px}
+  .foot-top{grid-template-columns:1fr 1fr;gap:28px 18px}
+  .foot-top .foot-col:first-child{grid-column:1/-1}
+  .tabbar{display:flex;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;align-items:flex-end;justify-content:space-around;height:66px;padding:0 6px 8px;border-radius:24px;background:var(--carte);box-shadow:0 12px 36px -10px color-mix(in srgb,var(--couleur-texte) 40%,transparent)}
+  .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--doux)}
+  .tabbar a:first-child{color:var(--couleur-accent)}
+  .tabbar .tab-main{flex:none;width:68px;color:var(--couleur-texte)}
+  .tabbar .tab-main i{display:grid;place-items:center;width:58px;height:58px;margin-top:-30px;border-radius:50%;background:var(--couleur-accent);color:#fff;box-shadow:0 0 0 5px var(--couleur-fond),0 10px 20px -6px color-mix(in srgb,var(--couleur-accent) 70%,transparent)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none;animation:none;scroll-behavior:auto}
+  .pcard-media img{transform:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <a class="logo" data-axso-nom href="#" onclick="go('home')">BRAISE</a>
+      <small class="brand-sub">Chaud, croustillant, livré chez toi</small>
+    </div>
+    <nav>
+      <a href="#" onclick="go('home')">Accueil</a>
+      <a href="#" onclick="go('boutique')">Boutique</a>
+      <a href="#" onclick="go('apropos')">À propos</a>
+      <a href="#" onclick="go('contact')">Contact</a>
+    </nav>
+    <div class="actions">
+      <a class="search-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Rechercher</span></a>
+      <a href="#" onclick="go('compte')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Mon compte</span></a>
+      <a href="#" class="cart-btn" onclick="go('panier')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Panier</span></a>
+    </div>
+  </div>
+</header>
+
+<div class="view active" id="view-home">
+  <section class="search-sec">
+    <div class="wrap">
+      <div class="search-row">
+        <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Un burger, un menu, une boisson…" aria-label="Rechercher un produit"></label>
+        <a href="#" class="filter-btn" onclick="go('boutique')" aria-label="Filtrer la carte"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-rail">
+        <div class="slide">
+          <img src="https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?auto=format&fit=crop&w=1400&q=80" alt="Morceaux de poulet frit croustillant servis avec une sauce">
+          <div class="slide-txt">
+            <span class="eyebrow">Offre du moment</span>
+            <h1>Chaud. Croustillant. Irrésistible.</h1>
+            <p>Burgers, poulet, menus et boissons préparés à la commande.</p>
+            <a href="#" class="btn btn-primary" onclick="go('boutique')">Commander</a>
+          </div>
+        </div>
+        <div class="slide">
+          <img src="https://images.unsplash.com/photo-1561758033-d89a9ad46330?auto=format&fit=crop&w=1400&q=80" alt="Burger garni accompagné de frites" loading="lazy">
+          <div class="slide-txt">
+            <span class="eyebrow">Menus</span>
+            <h2>Le menu complet, livré chaud.</h2>
+            <p>Un plat, un accompagnement, une boisson : tout est prêt en quelques clics.</p>
+            <a href="#" class="btn btn-primary" onclick="go('boutique')">Voir les menus</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="categories sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Nos catégories</h2>
+        <a href="#" class="link" onclick="go('boutique')">Voir tout</a>
+      </div>
+      <div class="cats">
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1594212699903-ec8a3eca50f5?auto=format&fit=crop&w=300&h=300&q=80" alt="Burger et frites servis ensemble" loading="lazy"></div><div class="cat-label"><span>Menus</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&h=300&q=80" alt="Burger double au fromage" loading="lazy"></div><div class="cat-label"><span>Burgers</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=300&h=300&q=80" alt="Filets de poulet panés et sauce" loading="lazy"></div><div class="cat-label"><span>Poulet</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=300&h=300&q=80" alt="Corbeille de frites" loading="lazy"></div><div class="cat-label"><span>Snacks</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1581636625402-29b2a704ef13?auto=format&fit=crop&w=300&h=300&q=80" alt="Verre de boisson fraîche avec glaçons" loading="lazy"></div><div class="cat-label"><span>Boissons</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=300&h=300&q=80" alt="Cornet de glace" loading="lazy"></div><div class="cat-label"><span>Desserts</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1599490659213-e2b9527bd087?auto=format&fit=crop&w=300&h=300&q=80" alt="Chips croustillantes" loading="lazy"></div><div class="cat-label"><span>Épicerie</span></div></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="featured sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Meilleures ventes</h2>
+        <a href="#" class="link" onclick="go('boutique')">Voir tout</a>
+      </div>
+      <div id="homeGrid" class="product-grid">
+        <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?auto=format&fit=crop&w=600&q=80" alt="Seau de poulet croustillant" loading="lazy"></div><h3 class="pcard-name">Seau de poulet croustillant</h3><span class="pcard-price">7 500 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+        <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80" alt="Burger double fromage" loading="lazy"></div><h3 class="pcard-name">Burger double fromage</h3><span class="pcard-price">4 500 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+        <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=600&q=80" alt="Ailes de poulet épicées" loading="lazy"></div><h3 class="pcard-name">Ailes de poulet épicées</h3><span class="pcard-price">3 500 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+        <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80" alt="Milkshake chocolat biscuit" loading="lazy"></div><h3 class="pcard-name">Milkshake chocolat biscuit</h3><span class="pcard-price">2 000 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="promo sec">
+    <div class="wrap">
+      <div class="promo-card">
+        <div class="promo-txt">
+          <span class="kicker">Commande express</span>
+          <h2>Ton menu, livré chaud.</h2>
+          <p>Commande en quelques clics et paie à la livraison ou par Mobile Money.</p>
+          <a href="#" class="btn btn-primary" onclick="go('boutique')">Commander</a>
+        </div>
+        <div class="promo-media">
+          <img src="https://images.unsplash.com/photo-1606755962773-d324e0a13086?auto=format&fit=crop&w=1000&q=80" alt="Burger au poulet garni de sauce" loading="lazy">
+          <span class="promo-badge">Livré chaud</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="benefits sec">
+    <div class="wrap">
+      <div class="benefits-grid">
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><div><h3>Paiement sécurisé</h3><p>Mobile Money ou carte</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></div><div><h3>Livraison</h3><p>Paiement à la livraison possible</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9 10h6M9 13h4"/></svg></div><div><h3>Assistance</h3><p>Une question ? Écris-nous sur WhatsApp</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg></div><div><h3>Qualité</h3><p>Préparé avec soin à chaque commande</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq sec">
+    <div class="wrap">
+      <div class="faq-grid">
+        <div class="faq-aside">
+          <h2>Questions fréquentes</h2>
+          <p>Tu ne trouves pas ta réponse ? Écris-nous sur WhatsApp.</p>
+          <a href="#" class="btn" onclick="go('contact')">Nous contacter</a>
+        </div>
+        <div class="faq-list">
+          <details open><summary>Comment passer commande ?</summary><p>Choisis tes produits, renseigne ton nom, ton numéro et ton adresse, puis valide. Tu reçois ensuite la confirmation de ta commande.</p></details>
+          <details><summary>Quels sont les moyens de paiement ?</summary><p>Tu peux payer en ligne par Mobile Money ou carte, de façon sécurisée, ou régler à la livraison lorsque cette option est proposée pour ta zone.</p></details>
+          <details><summary>Puis-je préciser une demande pour ma commande ?</summary><p>Oui. Une sauce, une boisson ou une allergie à signaler ? Indique-le lors de la commande ou écris-nous sur WhatsApp.</p></details>
+          <details><summary>Où livrez-vous ?</summary><p>Indique ton adresse au moment de la commande : on te confirme la livraison pour ta zone.</p></details>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="home-end"></div>
+</div>
+
+<div class="view" id="view-boutique">
+  <section class="plp-head"><h1>Notre carte</h1><span id="plpCount">8 produits</span></section>
+  <section class="plp"><div class="filters"><span class="chip active" data-cat="all">Tout</span><span class="chip" data-cat="menus">Menus</span><span class="chip" data-cat="burgers">Burgers</span><span class="chip" data-cat="poulet">Poulet</span><span class="chip" data-cat="boissons">Boissons</span><span class="chip" data-cat="desserts">Desserts</span></div><div id="plpGrid" class="product-grid">
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?auto=format&fit=crop&w=600&q=80" alt="Seau de poulet croustillant" loading="lazy"></div><h3 class="pcard-name">Seau de poulet croustillant</h3><span class="pcard-price">7 500 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80" alt="Burger double fromage" loading="lazy"></div><h3 class="pcard-name">Burger double fromage</h3><span class="pcard-price">4 500 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1567620832903-9fc6debc209f?auto=format&fit=crop&w=600&q=80" alt="Ailes de poulet épicées" loading="lazy"></div><h3 class="pcard-name">Ailes de poulet épicées</h3><span class="pcard-price">3 500 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80" alt="Milkshake chocolat biscuit" loading="lazy"></div><h3 class="pcard-name">Milkshake chocolat biscuit</h3><span class="pcard-price">2 000 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1630384060421-cb20d0e0649d?auto=format&fit=crop&w=600&q=80" alt="Grande portion de frites" loading="lazy"></div><h3 class="pcard-name">Grande portion de frites</h3><span class="pcard-price">1 500 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=600&q=80" alt="Wraps au poulet et crudités" loading="lazy"></div><h3 class="pcard-name">Wraps au poulet et crudités</h3><span class="pcard-price">3 000 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=600&q=80" alt="Jus d'orange frais" loading="lazy"></div><h3 class="pcard-name">Jus d'orange frais</h3><span class="pcard-price">1 000 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=600&q=80" alt="Beignets glacés" loading="lazy"></div><h3 class="pcard-name">Beignets glacés</h3><span class="pcard-price">1 500 FCFA</span><span class="pcard-cta" aria-hidden="true">+</span></a>
+  </div></section>
+  <section class="plp-help">
+    <div class="wrap">
+      <h2 class="help-title">Commander en toute simplicité</h2>
+      <div class="help-strip">
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg><div><h3>Une demande particulière ?</h3><p>Une question ? Écris-nous sur WhatsApp.</p></div></div>
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg><div><h3>Paiement à la livraison</h3><p>Paiement à la livraison possible.</p></div></div>
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><div><h3>Paiement sécurisé</h3><p>Commande en quelques clics, paiement protégé.</p></div></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="view" id="view-produit"><section class="page-vide"><h1>Produit</h1></section></div>
+<div class="view" id="view-panier"><section class="page-vide"><h1>Panier</h1></section></div>
+<div class="view" id="view-commande"><section class="page-vide"><h1>Commande</h1></section></div>
+<div class="view" id="view-confirmation"><section class="page-vide"><h1>Merci</h1></section></div>
+
+<footer>
+  <div class="foot">
+    <div class="foot-top">
+      <div class="foot-col">
+        <span class="foot-brand" data-axso-nom>BRAISE</span>
+        <p>Burgers, poulet, menus, boissons et desserts préparés à la commande.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Boutique</h4>
+        <ul>
+          <li><a href="#" onclick="go('boutique')">Boutique</a></li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>La maison</h4>
+        <ul>
+          <li><a href="#" onclick="go('apropos')">À propos</a></li>
+          <li><a href="#" onclick="go('contact')">Contact</a></li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>Aide</h4>
+        <ul>
+          <li>Commande en quelques clics</li>
+          <li>Paiement à la livraison possible</li>
+          <li>Une question ? Écris-nous sur WhatsApp</li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <p><span>© 2026</span> <span data-axso-nom>BRAISE</span></p>
+      <small>Confidentialité — Conditions générales</small>
+      <div class="pay"><span>Mobile money</span><span>Carte bancaire</span><span>À la livraison</span></div>
+    </div>
+  </div>
+</footer>
+<div class="tabbar">
+  <a href="#" onclick="go('home')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>Accueil</a>
+  <a href="#" onclick="go('boutique')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>Catégories</a>
+  <a href="#" class="tab-main" onclick="go('boutique')"><i><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></i>Commander</a>
+  <a href="#" onclick="go('contact')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg>Contact</a>
+  <a href="#" onclick="go('compte')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profil</a>
+</div>
+<script>function go(v){document.querySelectorAll('.view').forEach(function(e){e.classList.toggle('active',e.id==='view-'+v)});window.scrollTo(0,0)}</script>
+</body>
+</html>

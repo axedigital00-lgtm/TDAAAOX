@@ -37,7 +37,7 @@ test("accueil des 18 designs : nom, accroche et description du marchand, plus au
 
 test("thèmes premium : toutes les sections gardées, bannière au nom du marchand, aucun chiffre ni promesse", () => {
   const premium = MANIFESTE_LIBRAIRIE.filter((e) => e.accueilComplet);
-  assert.equal(premium.length, 8);
+  assert.equal(premium.length, 12);
   for (const e of premium) {
     const brut = readFileSync(path.join(process.cwd(), "Templates", e.fichier), "utf8");
     const vues = extraireVuesLibrairie({ htmlBrut: brut, slug: "awa" })!;

@@ -2,6 +2,9 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { CadreSuivi } from "@/components/tracking/SuiviCommande";
+import dynamic from "next/dynamic";
+// Carte avec le trajet jusqu'au client (Leaflet : navigateur seulement), comme dans l'appli livreur.
+const MapLivraison = dynamic(() => import("@/components/livreur/MapLivraison").then((m) => m.MapLivraison), { ssr: false });
 import { Bike, MapPin, Navigation, Radio, Square, XCircle, CheckCircle, Phone, MessageCircle, ScanLine } from "lucide-react";
 import { useT } from "@/components/I18nProvider";
 import { BarcodeCaptureModal } from "@/components/dashboard/BarcodeCaptureModal";
@@ -176,6 +179,8 @@ function CourseLivreur({ token }: { token: string }) {
       {commande && <span>{commande.numero} · {commande.clientNom}</span>}</div></header>
     {erreur || !commande ? <section role="status" className="axs-suivi-card">{t(erreur || "Chargement du suivi…")}</section> :
       <div className="axs-suivi-grid axs-course"><div className="axs-suivi-column">
+        {commande.statut === "expediee" && <MapLivraison adresse={commande.adresseExacte || commande.adresseLivraison || ""} ville={commande.ville || ""}
+          latitude={commande.latitudeClient} longitude={commande.longitudeClient} livreurLat={lastPos?.lat} livreurLng={lastPos?.lng} />}
         <section className="axs-suivi-card"><h2><MapPin size={18}/>{t("Adresse de livraison")}</h2>
           <p>{[commande.adresseExacte || commande.adresseLivraison || t("À préciser"), commande.ville].filter(Boolean).join(", ")}</p>
           {destination && <a className="axs-suivi-action" href={destination} target="_blank" rel="noreferrer"><Navigation size={16}/>{t("Itinéraire GPS")}</a>}

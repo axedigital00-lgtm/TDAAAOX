@@ -40,6 +40,17 @@ const paysParDefaut = (...codes: (string | null | undefined)[]) =>
   codes.map((c) => PAYS_OPTIONS.find((p) => p.code === c)?.nom).find(Boolean) ?? PAYS_OPTIONS.find((p) => p.code === "CM")!.nom;
 
 // ─── Guide GPS par navigateur ─────────────────────────────────────────────────
+// Client déjà venu : ses coordonnées (gardées sur SON appareil, par boutique, après une commande réussie)
+// préremplissent le formulaire suivant. Rien n'est envoyé ailleurs ; il peut tout modifier.
+type ClientMemorise = Partial<{ nom: string; telephone: string; adresse: string; ville: string; pays: string; email: string; adresseExacte: string; zone: string }>;
+const cleClient = (slug: string) => `axso_client_${slug}`;
+function lireClient(slug: string): ClientMemorise {
+  try { return JSON.parse(localStorage.getItem(cleClient(slug)) || "{}") || {}; } catch { return {}; }
+}
+function memoriserClient(slug: string, infos: ClientMemorise) {
+  try { localStorage.setItem(cleClient(slug), JSON.stringify({ ...lireClient(slug), ...Object.fromEntries(Object.entries(infos).filter(([, v]) => typeof v === "string" && v.trim())) })); } catch { /* stockage indisponible */ }
+}
+
 function GpsStep({ label, steps }: { label: string; steps: string[] }) {
   const t = useT();
   return (
@@ -154,6 +165,12 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
   const [fraisLivraison, setFraisLivraison] = useState<number | null>(null);
   const [delaiLivraison, setDelaiLivraison] = useState("");
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  useEffect(() => {
+    const c = lireClient(slug);
+    setForm((f) => ({ ...f, nom: f.nom || c.nom || "", telephone: f.telephone || c.telephone || "", adresse: f.adresse || c.adresse || "", ville: f.ville || c.ville || "", email: f.email || c.email || "", pays: c.pays || f.pays }));
+    if (c.adresseExacte) setAdresseExacte((v) => v || c.adresseExacte!);
+    if (c.zone) setZone((v) => v || c.zone!);
+  }, [slug]);
   // Les quartiers du marchand ne concernent que les livraisons dans le pays de la boutique.
   const zonesActives = codePays(form.pays) === paysBoutique ? zones : [];
   const zoneChoisie = zonesActives.length ? zone : "";
@@ -327,6 +344,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
       trackSnapchatEvent("PURCHASE", { price: total, currency: devise });
       if (typeof window !== "undefined") (window as any).dataLayer?.push({ event: "purchase", value: total, currency: devise, num_items: items.length });
       oublierRef();
+      memoriserClient(slug, { ...form, adresseExacte, zone });
       viderPanier();
       setDone(data);
       onCommandee?.();
@@ -807,6 +825,7 @@ function CheckoutNumerique({ theme, slug, devise, tenantId, items, total, codePr
   const article = items[0];
   const [pays, setPays] = useState<{ code: string; devise: string; operateurs: string[] }[] | null>(null);
   const [form, setForm] = useState({ nom: "", email: "", telephone: "", pays: "" });
+  useEffect(() => { const c = lireClient(slug); setForm((f) => ({ ...f, nom: f.nom || c.nom || "", email: f.email || c.email || "" })); }, [slug]);
   const indicatif = INDICATIFS[form.pays] ?? "";
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -841,6 +860,7 @@ function CheckoutNumerique({ theme, slug, devise, tenantId, items, total, codePr
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.id) throw new Error(d.error || t("Paiement indisponible pour le moment"));
       trackPixelEvent("AddPaymentInfo", { value: total, currency: devise, content_ids: [article.produitId] });
+      memoriserClient(slug, { nom: form.nom, email: form.email });
       window.location.href = `/${slug}/paiement?id=${encodeURIComponent(d.id)}`;
     } catch (err: any) {
       setErreur(err.message);

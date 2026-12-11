@@ -72,6 +72,39 @@ export const MANIFESTE_LIBRAIRIE: EntreeLibrairie[] = [
     polices: { titre: "space-grotesk", corps: "inter" },
     ambiance: ["tech", "épuré", "lumineux"],
   },
+  // Modèles « appli mobile » (déc. 2026) : recherche, bannière arrondie, catégories en bulles, barre d'onglets en bas.
+  {
+    fichier: "orbite-site.html", nom: "ORBITE", categories: ["tech"], accueilComplet: true,
+    carteTemplate: `<a href="{{LIEN}}" class="pcard"><div class="pcard-media"><img src="{{IMAGE}}" alt="{{NOM}}"></div><h3 class="pcard-name">{{NOM}}</h3><div class="pcard-foot"><span class="pcard-price">{{PRIX}}</span><span class="pcard-add" aria-hidden="true">+</span></div></a>`,
+    selecteurVisuelPdp: ".pcard-media",
+    couleurs: { fond: "#f3f6fd", accent: "#0b63f6", texte: "#0a1633", surface: "#e6edfb" },
+    polices: { titre: "plus-jakarta-sans", corps: "plus-jakarta-sans" },
+    ambiance: ["appli mobile", "tech", "lumineux"],
+  },
+  {
+    fichier: "braise-site.html", nom: "BRAISE", categories: ["food"], accueilComplet: true,
+    carteTemplate: `<a href="{{LIEN}}" class="pcard"><div class="pcard-media"><img src="{{IMAGE}}" alt="{{NOM}}"></div><h3 class="pcard-name">{{NOM}}</h3><span class="pcard-price">{{PRIX}}</span><span class="pcard-cta" aria-hidden="true">+</span></a>`,
+    selecteurVisuelPdp: ".pcard-media",
+    couleurs: { fond: "#fbf3ea", accent: "#d62828", texte: "#2a1412", surface: "#f3e4d4" },
+    polices: { titre: "anton", corps: "inter" },
+    ambiance: ["gourmand", "énergique", "appli mobile"],
+  },
+  {
+    fichier: "rosee-site.html", nom: "ROSÉE", categories: ["beauty", "health"], accueilComplet: true,
+    carteTemplate: `<a href="{{LIEN}}" class="pcard"><div class="pcard-media"><img src="{{IMAGE}}" alt="{{NOM}}"></div><div class="pcard-body"><h3 class="pcard-name">{{NOM}}</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">{{PRIX}}</span></div><span class="pcard-add" aria-hidden="true">+</span></div></div></a>`,
+    selecteurVisuelPdp: ".pcard-media",
+    couleurs: { fond: "#fff7f9", accent: "#c2456e", texte: "#2d1622", surface: "#fbe9ef" },
+    polices: { titre: "plus-jakarta-sans", corps: "plus-jakarta-sans" },
+    ambiance: ["appli mobile", "doux", "rosé"],
+  },
+  {
+    fichier: "kola-site.html", nom: "KOLA", categories: ["fashion"], accueilComplet: true,
+    carteTemplate: `<a href="{{LIEN}}" class="pcard"><div class="pcard-media"><img src="{{IMAGE}}" alt="{{NOM}}"></div><h3 class="pcard-name">{{NOM}}</h3><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">{{PRIX}}</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>`,
+    selecteurVisuelPdp: ".pcard-media",
+    couleurs: { fond: "#ffffff", accent: "#12a150", texte: "#0f1a14", surface: "#f1f6f2" },
+    polices: { titre: "plus-jakarta-sans", corps: "inter" },
+    ambiance: ["appli mobile", "vif", "moderne"],
+  },
   {
     fichier: "carat-site.html", nom: "CARAT", categories: ["jewelry"], accueilComplet: true,
     carteTemplate: `<a href="{{LIEN}}" class="pcard"><div class="pcard-media"><img src="{{IMAGE}}" alt="{{NOM}}"></div><h3 class="pcard-name">{{NOM}}</h3><span class="pcard-price">{{PRIX}}</span></a>`,
@@ -313,13 +346,13 @@ export function choisir4Themes(vente: string, planThemeId?: string, digital = fa
   // Thèmes premium uniquement (nov. 2026) : le 1er est celui du secteur, les 3 autres des styles voisins.
   const L = (...n: string[]) => n.map((x) => `${x}-site.html`);
   const parCat: Record<string, string[]> = {
-    fashion:     L("lisiere", "carat", "eclat", "marche"),
+    fashion:     L("lisiere", "kola", "carat", "eclat"),
     books:       L("savoir", "demeure", "lisiere", "marche"),
     jewelry:     L("carat", "lisiere", "eclat", "demeure"),
-    beauty:      L("eclat", "carat", "lisiere", "demeure"),
+    beauty:      L("eclat", "rosee", "carat", "lisiere"),
     sport:       L("marche", "volt", "lisiere", "savoir"),
-    tech:        L("volt", "marche", "savoir", "carat"),
-    food:        L("saveur", "marche", "demeure", "eclat"),
+    tech:        L("volt", "orbite", "marche", "savoir"),
+    food:        L("saveur", "braise", "marche", "demeure"),
     artisan:     L("demeure", "lisiere", "carat", "saveur"),
     home:        L("demeure", "eclat", "saveur", "marche"),
     services:    L("savoir", "volt", "demeure", "lisiere"),

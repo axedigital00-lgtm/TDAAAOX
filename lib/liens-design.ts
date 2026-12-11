@@ -113,7 +113,8 @@ function retirerPanier(racine: El, slug: string) {
   }
 }
 
-const SELECTEUR_PANIER = (slug: string) => `header a[href="/${slug}/panier"], header [onclick="go('panier')"]`;
+// header : en-tête ; .tabbar : barre d'onglets du bas des modèles « appli » (ROSÉE, ORBITE, BRAISE, KOLA).
+const SELECTEUR_PANIER = (slug: string) => ["header", ".tabbar"].map((z) => `${z} a[href="/${slug}/panier"], ${z} [onclick="go('panier')"]`).join(", ");
 
 // Mode d'achat « panier » (lib/mode-achat.ts) : le bouton Panier de l'en-tête reste, vers la page
 // panier ; components/storefront/Panier.tsx l'ouvre en panier latéral et y affiche le nombre d'articles.
