@@ -23,8 +23,8 @@ test("le vendeur reçoit son prix, livraison en entier, même dans une commande 
   assert.ok(Math.abs(tauxCommande([{ prix: 10000, quantite: 1, type: "licence" }], 0.1)) < 1e-9);
 });
 
-test("vente numérique : Axso garde 10 % (frais pawaPay compris), le marchand 90 %", () => {
-  assert.deepEqual(repartitionNumerique(10000, "XAF"), { axso: 1000, vendeur: 9000 });
-  assert.deepEqual(repartitionNumerique(999, "XAF"), { axso: 100, vendeur: 899 });
-  assert.deepEqual(repartitionNumerique(19.99, "USD"), { axso: 2, vendeur: 17.99 });
+test("vente numérique : Axso garde 13 % (frais pawaPay compris), le marchand 87 %", () => {
+  assert.deepEqual(repartitionNumerique(10000, "XAF"), { axso: 1300, vendeur: 8700 });
+  assert.deepEqual(repartitionNumerique(999, "XAF"), { axso: 130, vendeur: 869 });
+  assert.deepEqual(repartitionNumerique(19.99, "USD"), { axso: 2.6, vendeur: 17.39 });
 });

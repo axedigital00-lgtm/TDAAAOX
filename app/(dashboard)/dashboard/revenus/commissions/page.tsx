@@ -37,7 +37,7 @@ export default async function CommissionsPage() {
       <div>
         <h1 className="text-2xl font-bold text-gray-900 font-[family-name:var(--merchant-font)]">{t("Commissions")}</h1>
         <p className="text-gray-400 text-sm mt-1">
-          {t("Payé en ligne : +10 % (produit physique) ou +13 % (produit numérique), ajoutés au prix payé par le client, jamais retirés de votre prix. Paiement à la livraison : rien.")}
+          {t("Produit physique payé en ligne : +10 % ajoutés au prix payé par le client, jamais retirés de votre prix. Produit numérique : AXSO prélève 13 % (frais de paiement compris). Paiement à la livraison : rien.")}
         </p>
       </div>
 
@@ -65,7 +65,7 @@ export default async function CommissionsPage() {
         <p className="text-[#B45309] text-sm font-semibold">{t("Comment ça marche ?")}</p>
         <div className="grid sm:grid-cols-3 gap-3 text-xs">
           {[
-            { step: "1. Prix payé en ligne", desc: "Le client paie votre prix + 10 % (7 % Axso, 3 % de frais de paiement), ou + 13 % pour un produit numérique (10 % Axso, 3 % de frais de paiement)." },
+            { step: "1. Prix payé en ligne", desc: "Produit physique : le client paie votre prix + 10 % (frais de paiement compris). Produit numérique : le client paie votre prix, AXSO prélève 13 % (frais de paiement compris) et vous recevez 87 %." },
             { step: "2. Paiement en ligne", desc: "Dès que le paiement est confirmé, votre wallet est crédité de votre prix, en entier." },
             { step: "3. Paiement à la livraison", desc: "Le client paie votre prix, en espèces : aucune commission, rien n'est prélevé sur votre wallet." },
           ].map((s) => (

@@ -18,8 +18,8 @@ export function PolitiquePrix({ prix, type }: { prix: string | number; type: str
       <div>
         {numerique ? (
           <p>{p > 0
-            ? tr("Payé en ligne par Mobile Money : le client paie {0}. AXSO garde 10 % (frais de paiement compris), vous recevez {1}, retirable 24 h après la vente.", fmt(p), fmt(repartitionNumerique(p, devise).vendeur))
-            : tr("Produit numérique : payé en ligne par Mobile Money. Le client paie votre prix ; AXSO garde 10 %, frais de paiement compris.")}</p>
+            ? tr("Payé en ligne par Mobile Money : le client paie {0}. AXSO garde 13 % (frais de paiement compris), vous recevez {1}, retirable 24 h après la vente.", fmt(p), fmt(repartitionNumerique(p, devise).vendeur))
+            : tr("Produit numérique : payé en ligne par Mobile Money. Le client paie votre prix ; AXSO garde 13 %, frais de paiement compris.")}</p>
         ) : (
           <p>{p > 0
             ? tr("Payé à la livraison : le client paie {0}, sans commission. Vous recevez {0}.", fmt(p))

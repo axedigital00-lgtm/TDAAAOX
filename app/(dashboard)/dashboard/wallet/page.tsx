@@ -316,7 +316,7 @@ export default function WalletPage() {
             <Info size={15} className="text-[#F5A623] mt-0.5 flex-shrink-0" />
             <p className="text-[12.5px] text-[#92400E] leading-relaxed">
               <strong>{tr("Comment fonctionne le Wallet Axso ?")}</strong><br />
-              {tr("Chaque vente payée en ligne reste")}{" "}<strong>{tr("24 h en séquestre")}</strong>{" "}{tr("(protection acheteur) : elle apparaît tout de suite en attente, puis passe sur votre solde disponible, retirable. Un remboursement pendant ce délai reprend d'abord l'argent en attente. Le client paie votre prix ; Axso prélève 10 % sur chaque vente de produit numérique, frais de paiement compris, et vous recevez 90 %.")}
+              {tr("Chaque vente payée en ligne reste")}{" "}<strong>{tr("24 h en séquestre")}</strong>{" "}{tr("(protection acheteur) : elle apparaît tout de suite en attente, puis passe sur votre solde disponible, retirable. Un remboursement pendant ce délai reprend d'abord l'argent en attente. Le client paie votre prix ; Axso prélève 13 % sur chaque vente de produit numérique, frais de paiement compris, et vous recevez 87 %.")}
             </p>
           </div>
 

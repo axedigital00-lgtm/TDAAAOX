@@ -27,6 +27,16 @@ export const payeeALaLivraison = (c: { methodePaiement: string; paiementStatut: 
 // Commande comme les autres (stock, retours, factures, analytics) sur le canal
 // "pos" — c'est LE marqueur des ventes de caisse (l'ancien, le client fictif
 // "pos@local", ne sert plus qu'à reconnaître les ventes d'avant le POS 2.0).
+/**
+ * Chiffre d'affaires du marchand pour une commande : le prix de ses produits, moins la réduction ;
+ * sans les frais de livraison ni la majoration Axso ajoutée au paiement en ligne (Commande.tauxCommission).
+ */
+export function caMarchand(c: { montantSousTotal: number; montantReduction?: number | null; tauxCommission?: number | null; methodePaiement?: string | null }): number {
+  const produits = Math.max(0, c.montantSousTotal - (c.montantReduction ?? 0));
+  const majoration = METHODES_EN_LIGNE.includes(c.methodePaiement ?? "") ? c.tauxCommission ?? 0 : 0;
+  return Math.round(produits / (1 + majoration));
+}
+
 export const CANAL = {
   EN_LIGNE: "en_ligne",
   POS: "pos",

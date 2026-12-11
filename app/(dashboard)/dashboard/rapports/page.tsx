@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { exigerModule } from "@/lib/permissions-server";
 import { prisma } from "@/lib/prisma";
-import { PAIEMENT } from "@/lib/commandes";
+import { PAIEMENT, caMarchand } from "@/lib/commandes";
 import { redirect } from "next/navigation";
 import { formatMontant } from "@/lib/utils";
 import Link from "next/link";
@@ -56,13 +56,13 @@ export default async function RapportsPage({ searchParams }: { searchParams: Pro
     statutDistribution,
     lignesPeriode,
   ] = await Promise.all([
-    prisma.commande.aggregate({
+    prisma.commande.findMany({
       where: { tenantId, createdAt: { gte: debutPeriode }, paiementStatut: PAIEMENT.PAYE },
-      _sum: { montantTotal: true }, _count: true,
+      select: { montantSousTotal: true, montantReduction: true, tauxCommission: true, methodePaiement: true },
     }),
-    prisma.commande.aggregate({
+    prisma.commande.findMany({
       where: { tenantId, createdAt: { gte: debutPrecedente, lt: debutPeriode }, paiementStatut: PAIEMENT.PAYE },
-      _sum: { montantTotal: true }, _count: true,
+      select: { montantSousTotal: true, montantReduction: true, tauxCommission: true, methodePaiement: true },
     }),
     prisma.client.count({ where: { tenantId, createdAt: { gte: debutPeriode } } }),
     prisma.client.count({ where: { tenantId, createdAt: { gte: debutPrecedente, lt: debutPeriode } } }),
@@ -77,10 +77,10 @@ export default async function RapportsPage({ searchParams }: { searchParams: Pro
     }),
   ]);
 
-  const revenus = aggPeriode._sum.montantTotal ?? 0;
-  const revenusPrecedents = aggPrecedente._sum.montantTotal ?? 0;
-  const commandes = aggPeriode._count;
-  const commandesPrecedentes = aggPrecedente._count;
+  const revenus = aggPeriode.reduce((t, c) => t + caMarchand(c), 0); // prix des produits : sans livraison ni majoration Axso
+  const revenusPrecedents = aggPrecedente.reduce((t, c) => t + caMarchand(c), 0);
+  const commandes = aggPeriode.length;
+  const commandesPrecedentes = aggPrecedente.length;
   const panierMoyen = commandes > 0 ? revenus / commandes : 0;
   const panierMoyenPrecedent = commandesPrecedentes > 0 ? revenusPrecedents / commandesPrecedentes : 0;
 

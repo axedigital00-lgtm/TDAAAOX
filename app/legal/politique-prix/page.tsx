@@ -8,18 +8,18 @@ export const metadata: Metadata = {
 
 // Reflète lib/pricing.ts (prixClient, COMMISSION_NUMERIQUE, repartitionNumerique) : à modifier ensemble.
 const CAS = [
-  { nom: "Produit numérique", detail: "Payé en ligne par Mobile Money", majoration: "10 %", axso: "10 %", paiement: "inclus", exemple: "10 000 F → le client paie 10 000 F, vous recevez 9 000 F" },
+  { nom: "Produit numérique", detail: "Payé en ligne par Mobile Money", majoration: "aucune", axso: "13 %", paiement: "inclus", exemple: "10 000 F → le client paie 10 000 F, vous recevez 8 700 F" },
   { nom: "Produit physique payé à la livraison", detail: "En espèces, directement au marchand", majoration: "0 %", axso: "0 %", paiement: "0 %", exemple: "10 000 F → le client paie 10 000 F" },
 ];
 
 const SECTIONS = [
   {
     titre: "1. Le client paie le prix que vous fixez",
-    contenu: "Le prix que vous saisissez est exactement celui que paie votre client : AXSO n'ajoute rien. Sur une vente de produit numérique, AXSO prélève une commission de 10 %, qui couvre aussi les frais du prestataire de paiement. Sur une vente payée à la livraison, AXSO ne prélève rien.",
+    contenu: "Le prix que vous saisissez est exactement celui que paie votre client : AXSO n'ajoute rien. Sur une vente de produit numérique, AXSO prélève une commission de 13 %, qui couvre aussi les frais du prestataire de paiement. Sur une vente payée à la livraison, AXSO ne prélève rien.",
   },
   {
     titre: "2. Produits numériques",
-    contenu: "Un produit numérique (fichier à télécharger, formation, licence, pack, événement en ligne) se paie en ligne par Mobile Money sur AXSO, depuis de nombreux pays africains. Dès que le paiement est confirmé, votre client reçoit son accès par e-mail, et vous êtes crédité de 90 % du montant payé. AXSO garde 10 %, frais de paiement compris. Exemple : pour un produit à 10 000 F, le client paie 10 000 F et vous recevez 9 000 F.",
+    contenu: "Un produit numérique (fichier à télécharger, formation, licence, pack, événement en ligne) se paie en ligne par Mobile Money sur AXSO, depuis de nombreux pays africains. Dès que le paiement est confirmé, votre client reçoit son accès par e-mail, et vous êtes crédité de 87 % du montant payé. AXSO garde 13 %, frais de paiement compris. Exemple : pour un produit à 10 000 F, le client paie 10 000 F et vous recevez 8 700 F.",
   },
   {
     titre: "3. Produits physiques",

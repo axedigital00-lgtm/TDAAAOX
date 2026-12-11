@@ -1,6 +1,7 @@
 // Accueil (MASTERPROMPT §8.1), sans en-tête de page : barre de KPI sur 30 jours,
 // salutation, champ Stella, actions à traiter et fil de recommandations.
 // Les analyses détaillées vivent dans Analyses de données.
+import { caMarchand } from "@/lib/commandes";
 import { Traduit } from "@/components/dashboard/design-system/components/Traduit";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -37,7 +38,7 @@ export default async function AccueilPage() {
 
   const [tenant, cmd60, visites60, aTraiter, aEncaisser, live, totalCommandes, programmeAffiliation, lignes14] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { devise: true, nomBoutique: true, slug: true, customDomain: true, domaineActifAt: true } }),
-    prisma.commande.findMany({ where: { tenantId, createdAt: { gte: debut60 }, statut: { not: "annulee" } }, select: { createdAt: true, montantTotal: true, paiementStatut: true } }),
+    prisma.commande.findMany({ where: { tenantId, createdAt: { gte: debut60 }, statut: { not: "annulee" } }, select: { createdAt: true, montantTotal: true, montantSousTotal: true, montantReduction: true, tauxCommission: true, methodePaiement: true, paiementStatut: true } }),
     prisma.analytics.findMany({ where: { tenantId, type: "page_view", date: { gte: debut60 } }, select: { date: true, valeur: true } }),
     prisma.commande.count({ where: { tenantId, statut: { in: ["en_attente", "confirmee"] } } }),
     prisma.commande.count({ where: { tenantId, paiementStatut: "pending", methodePaiement: { notIn: ["notchpay", "en_attente"] }, statut: { notIn: ["annulee", "en_attente"] } } }),
@@ -55,7 +56,7 @@ export default async function AccueilPage() {
   const cmd30 = cmd60.filter((c) => c.createdAt >= debut30), cmdPrec = cmd60.filter((c) => c.createdAt < debut30);
   const vis30 = visites60.filter((v) => v.date >= debut30), visPrec = visites60.filter((v) => v.date < debut30);
   const somme = (l: { valeur: number }[]) => l.reduce((t, v) => t + v.valeur, 0);
-  const ventes = (l: typeof cmd60) => l.filter((c) => c.paiementStatut === "completed").reduce((t, c) => t + c.montantTotal, 0);
+  const ventes = (l: typeof cmd60) => l.filter((c) => c.paiementStatut === "completed").reduce((t, c) => t + caMarchand(c), 0); // prix des produits : sans livraison ni majoration Axso
   const nbVisites = somme(vis30), nbVisitesPrec = somme(visPrec);
   const conversion = nbVisites ? (cmd30.length / nbVisites) * 100 : null;
   const conversionPrec = nbVisitesPrec ? (cmdPrec.length / nbVisitesPrec) * 100 : null;

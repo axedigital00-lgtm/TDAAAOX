@@ -3,7 +3,7 @@
 //    prix relus en base, commande « en attente », preparerPaiementCommande puis lancerPaiementCommande
 //    (le client valide sur son téléphone ; seule la marque AXSO est visible : lib/paiements/depot-direct.ts).
 // 2. appliquerDepotCommande : seul le statut relu chez pawaPay marque la commande payée.
-//    - Numérique : marchand crédité de 90 % (retirable après SEQUESTRE_NUMERIQUE_HEURES), Axso garde 10 %
+//    - Numérique : marchand crédité de 87 % (retirable après SEQUESTRE_NUMERIQUE_HEURES), Axso garde 13 %
 //      (frais pawaPay compris), et l'accès au produit part tout seul (livrerCommandeDigitale).
 //    - Physique : marchand crédité de son prix (partVendeur), Axso garde la majoration en ligne ; la part du
 //      marchand reste en séquestre (SEQUESTRE_LIVRAISON) jusqu'à la livraison confirmée (libererSequestreCommande).

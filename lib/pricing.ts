@@ -2,12 +2,12 @@ import { AVEC_CENTIMES } from "./changement-devise";
 
 // POLITIQUE DE PRIX (depuis le 25/11/2026) :
 // - produit numérique, payé en ligne par pawaPay : le client paie le prix fixé par le marchand ;
-//   Axso prélève COMMISSION_NUMERIQUE (10 %, frais pawaPay compris), le marchand reçoit 90 % ;
+//   Axso prélève COMMISSION_NUMERIQUE (13 %, frais pawaPay compris), le marchand reçoit 87 % ;
 // - physique payé À LA LIVRAISON, en espèces au marchand : rien n'est ajouté ni prélevé ;
 // - physique payé EN LIGNE (Mobile Money) : +MAJORATION_EN_LIGNE (10 %) ajoutée au prix, le marchand reçoit son prix ;
 // - dropshipping payé en ligne (hors service pour l'instant) : +`taux` ajouté au prix.
 // Texte public : page /legal/politique-prix.
-export const COMMISSION_NUMERIQUE = 0.10;
+export const COMMISSION_NUMERIQUE = 0.13;
 export const TYPES_NUMERIQUES = new Set(["digital", "fichier", "formation", "licence", "bundle", "evenement", "bootcamp", "service", "abonnement", "parcours"]);
 
 /** Produit physique payé EN LIGNE (Mobile Money) : +10 % ajoutés au prix du marchand, figés dans Commande.tauxCommission. */
@@ -23,7 +23,7 @@ export function prixClient(prixVendeur: number, tauxCommission: number, typeProd
   return Math.round(prixVendeur * (1 + tauxProduit(tauxCommission, typeProduit)));
 }
 
-/** Vente numérique payée : part d'Axso (10 %, frais pawaPay compris) et part du marchand. Arrondi à l'unité de la devise. */
+/** Vente numérique payée : part d'Axso (13 %, frais pawaPay compris) et part du marchand. Arrondi à l'unité de la devise. */
 export function repartitionNumerique(montantPaye: number, devise: string) {
   const pas = AVEC_CENTIMES.has(devise) ? 100 : 1;
   const axso = Math.round(montantPaye * COMMISSION_NUMERIQUE * pas) / pas;
