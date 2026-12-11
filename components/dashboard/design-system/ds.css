@@ -353,7 +353,8 @@ button.axd-row { width: 100%; text-align: left; background: none; border-left: 0
 .axd-bell { position: relative; color: var(--color-nav-icon); background: none; border: 0; cursor: pointer; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; }
 .axd-bell:hover { color: #fff; }
 .axd-bell b { position: absolute; top: -4px; right: -6px; background: var(--color-notification); color: #fff; font: 600 10px/14px var(--font-admin); border-radius: 7px; padding: 0 4px; }
-.axd-nav-pop { position: absolute; left: 0; bottom: calc(100% + 6px); width: 260px; z-index: var(--z-modal); }
+/* En fixe : la barre latérale (overflow: hidden, plus étroite que le panneau) le rognait. */
+.axd-nav-pop { position: fixed; left: 12px; bottom: 60px; width: 260px; max-height: calc(100dvh - 80px); z-index: var(--z-modal); }
 .axd-notif-pop { width: 340px; max-height: 70vh; overflow: auto; padding: 0; }
 .axd-notif { display: flex; gap: 10px; padding: 10px var(--space-300); border-top: 1px solid var(--color-border-secondary); color: var(--color-text); text-decoration: none; cursor: pointer; }
 .axd-notif:hover { background: var(--color-surface-secondary); }
