@@ -339,9 +339,11 @@ export function MonCompteClient({ habille = false, lien }: { habille?: boolean; 
                   <div className="flex flex-wrap items-center gap-3 mt-3 pt-3 border-t border-[#F0F0F0]">
                     {c.retours?.[0] && <span className="text-[11px] font-semibold text-[#555]">{t(STATUT_RETOUR[c.retours[0].statut] ?? c.retours[0].statut)}</span>}
                     {c.retourPossible && <FormulaireRetour commandeId={c.id} slug={slug} onFait={() => { const j = localStorage.getItem(`axso_buyer_token_${slug}`); if (j) loadData(j); }} />}
-                    {c.facture && (
-                      <span className="text-[11px] text-[#888]">{t("Facture")}{" "}{c.facture.numero}</span>
-                    )}
+                    {c.facture && (c.trackingToken ? (
+                      <a href={`/${slug}/facture/${c.trackingToken}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 hover:bg-gray-50">
+                        <Download size={11} />{" "}{t("Facture")}{" "}<span className="text-[11px] font-normal text-[#888]">{c.facture.numero}</span>
+                      </a>
+                    ) : <span className="text-[11px] text-[#888]">{t("Facture")}{" "}{c.facture.numero}</span>)}
                     {c.trackingToken && (
                       <Link href={`/${slug}/tracking/${c.trackingToken}`} className="ml-auto inline-flex min-h-10 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-gray-900 hover:bg-gray-50">
                         <Eye size={11} />{" "}{t("Suivre")}

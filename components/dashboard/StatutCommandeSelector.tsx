@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, MessageCircle, CheckCircle2, Truck, Check, XCircle, ScanLine, Bike } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -58,6 +58,17 @@ export function StatutCommandeSelector({ commandeId, statutActuel, payeeEnLigne 
   const t = useT();
   const router = useRouter();
   const [statut, setStatut] = useState(statutActuel);
+  // Statut changé ailleurs (écran « Je livre moi-même », livreur, agence) : la page se relit
+  // au retour sur l'onglet, et toutes les 15 s tant qu'une course est en cours.
+  useEffect(() => setStatut(statutActuel), [statutActuel]);
+  useEffect(() => {
+    if (["livree", "annulee"].includes(statut)) return;
+    const relire = () => { if (!document.hidden) router.refresh(); };
+    const id = statut === "expediee" ? setInterval(relire, 15_000) : undefined;
+    document.addEventListener("visibilitychange", relire);
+    window.addEventListener("focus", relire);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", relire); window.removeEventListener("focus", relire); };
+  }, [statut, router]);
   const [loading, setLoading] = useState(false);
   const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
   const [notifEnvoyee, setNotifEnvoyee] = useState(false);

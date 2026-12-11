@@ -12,7 +12,7 @@ const L = (m: ModuleKey): Regle => [m, "lecture"], E = (m: ModuleKey): Regle => 
 const REGLES: Record<string, Regle> = {
   // Catalogue
   lister_produits: L("produits"), rechercher_produits: L("produits"), produits_performance: L("produits"), lister_fournisseurs: L("produits"), lister_entrepots: L("produits"),
-  ajouter_produit: E("produits"), enrichir_produit: E("produits"), mettre_a_jour_prix: E("produits"), modifier_fiche_produit: E("produits"), generer_image: E("produits"),
+  ajouter_produit: E("produits"), enrichir_produit: E("produits"), mettre_a_jour_prix: E("produits"), modifier_fiche_produit: E("produits"), composer_fiche_complete: E("produits"), generer_image: E("produits"),
   modifier_produit: E("produits"), supprimer_produit: E("produits"), poser_questions_fiche: E("produits"),
   ajouter_fournisseur: E("produits"), creer_entrepot: E("produits"), sync_fournisseurs: E("produits"), appliquer_prix_fournisseur: E("produits"), lister_changements_prix_fournisseurs: L("produits"), router_commande_fournisseur: E("produits"),
   // Boutique

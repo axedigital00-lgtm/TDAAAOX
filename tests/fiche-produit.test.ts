@@ -2,7 +2,7 @@
 // réglable à la main comme par Stella (modifier_fiche_produit → appliquerActionFiche).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { appliquerActionFiche, commandeExpressSurFiche, elementsRemplis, MODELE_PAGE_LONGUE, resumerFiche, sectionRemplie, sectionsFiche, SECTIONS_FICHE, whatsappFicheActif } from "@/lib/fiche-produit";
+import { appliquerActionFiche, blocsDeLaFamille, commandeExpressSurFiche, elementsRemplis, resumerFiche, sectionRemplie, sectionsFiche, SECTIONS_FICHE, whatsappFicheActif } from "@/lib/fiche-produit";
 import { pourcentageRemise } from "@/lib/utils";
 
 test("Commander via WhatsApp : désactivé par défaut, activable par « configurer »", () => {
@@ -115,12 +115,15 @@ test("C6 : page longue composée dans l'ordre, après la description, sans doubl
   } });
   const s = sectionsFiche(pp);
   const i = s.findIndex((x) => x.type === "description");
-  assert.deepEqual(s.slice(i + 1, i + 1 + MODELE_PAGE_LONGUE.length).map((x) => x.config.modele), MODELE_PAGE_LONGUE.map((b) => b.cle));
+  const corps = blocsDeLaFamille().filter((b) => b.cle !== "rappel");
+  assert.deepEqual(s.slice(i + 1, i + 1 + corps.length).map((x) => x.config.modele), corps.map((b) => b.cle));
+  // Rappel final juste avant « Produits similaires ».
+  assert.equal(s[s.findIndex((x) => x.type === "similar") - 1].config.modele, "rappel");
   const bloc = (cle: string) => s.find((x) => x.config.modele === cle)!;
   assert.equal(sectionRemplie(bloc("probleme")), true);
   assert.equal(sectionRemplie(bloc("modeEmploi")), true);
   // Blocs non fournis : un titre, aucun texte inventé, donc non affichés (à remplir).
-  for (const cle of ["cible", "mecanisme", "chronologie", "formule", "faq"]) assert.equal(sectionRemplie(bloc(cle)), false, cle);
+  for (const cle of ["cible", "mecanisme", "formule", "faq", "garantie", "comparatif"]) assert.equal(sectionRemplie(bloc(cle)), false, cle);
   assert.match(resumerFiche(pp), /à remplir/);
   // Rappel « Commander » prévu sur le mécanisme.
   assert.equal(bloc("mecanisme").config.boutonCommander, true);
@@ -171,4 +174,17 @@ test("Texte enrichi : puces, gras, titres, liens sûrs, jamais de HTML injecté"
   assert.equal(lienSur("//evil.com"), "");
   assert.equal(lienSur("/produits"), "/produits");
   assert.equal(texteBrut("## Titre\n- **gras** et [lien](https://x)"), "Titre\ngras et lien");
+});
+
+test("Fiche complète : blocs selon la famille, ceux d'une autre famille retirés à la recomposition", () => {
+  const cles = (f?: Parameters<typeof blocsDeLaFamille>[0]) => blocsDeLaFamille(f).map((b) => b.cle);
+  assert.ok(cles("beaute_sante").includes("chronologie") && cles("beaute_sante").includes("formule"));
+  assert.ok(!cles("electronique").includes("chronologie") && cles("electronique").includes("caracteristiques"));
+  assert.ok(cles("mode").includes("matiere") && cles("mode").includes("guideTailles") && !cles("mode").includes("formule"));
+  assert.ok(cles("numerique").includes("programme") && cles("numerique").includes("apprendre") && !cles("numerique").includes("modeEmploi"));
+  const { pp } = appliquerActionFiche(null, { action: "page_longue", famille: "beaute_sante", contenus: { chronologie: { items: [{ titre: "Jour 1", texte: "Peau douce." }] } } });
+  const { pp: pp2 } = appliquerActionFiche(pp, { action: "page_longue", famille: "electronique" });
+  const modeles = sectionsFiche(pp2).map((s) => s.config?.modele).filter(Boolean);
+  assert.ok(!modeles.includes("chronologie") && modeles.includes("caracteristiques"));
+  assert.throws(() => appliquerActionFiche(null, { action: "page_longue", famille: "jouets" as any }), /Famille inconnue/);
 });

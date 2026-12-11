@@ -15,13 +15,14 @@ export default async function FacturePage({ params }: { params: Promise<{ slug: 
     where: { trackingToken: token },
     include: {
       lignes: true,
+      facture: { select: { numero: true, emiseAt: true } },
       tenant: { select: { nomBoutique: true, logoUrl: true, slug: true, email: true, telephone: true, adresse: true, pays: true, devise: true } },
     },
   });
   if (!commande) notFound();
 
   const tenant = commande.tenant;
-  const date = new Date(commande.createdAt).toLocaleDateString(t.loc, { year: "numeric", month: "long", day: "numeric" });
+  const date = new Date(commande.facture?.emiseAt ?? commande.createdAt).toLocaleDateString(t.loc, { year: "numeric", month: "long", day: "numeric" });
   const total = commande.montantTotal;
   const devise = commande.devise || "XAF";
 
@@ -101,7 +102,7 @@ export default async function FacturePage({ params }: { params: Promise<{ slug: 
             </div>
             <div className="fx-entete-droite" style={{ textAlign:"right" }}>
               <div style={{ color:"rgba(245,166,35,0.7)", fontSize:11, fontWeight:600, letterSpacing:"0.15em", textTransform:"uppercase", marginBottom:8 }}>{t("Facture")}</div>
-              <div style={{ fontFamily:"'Playfair Display',serif", fontSize:"clamp(24px, 6vw, 36px)", fontWeight:700, color:"white", letterSpacing:"-1px", whiteSpace:"nowrap" }}>#{commande.numero}</div>
+              <div style={{ fontFamily:"'Playfair Display',serif", fontSize:"clamp(24px, 6vw, 36px)", fontWeight:700, color:"white", letterSpacing:"-1px", whiteSpace:"nowrap" }}>{commande.facture ? <span style={{ fontSize:"clamp(15px, 3.6vw, 22px)", letterSpacing:0 }}>N° {commande.facture.numero}</span> : `#${commande.numero}`}</div>
               <div style={{ color:"rgba(255,255,255,0.4)", fontSize:12, marginTop:8 }}>{date}</div>
               <div style={{ marginTop:16, display:"inline-block", background:"rgba(245,166,35,0.15)", border:"1px solid rgba(245,166,35,0.3)", borderRadius:100, padding:"6px 16px" }}>
                 <span style={{ color:"#F5A623", fontSize:11, fontWeight:600, display:"inline-flex", alignItems:"center", gap:4 }}>
@@ -131,7 +132,7 @@ export default async function FacturePage({ params }: { params: Promise<{ slug: 
             <div style={{ fontSize:10, fontWeight:700, color:"#999", letterSpacing:"0.15em", textTransform:"uppercase", marginBottom:12 }}>{t("Détails")}</div>
             <div style={{ fontSize:13, color:"#666", marginBottom:4 }}>{t("Date :")}{" "}<strong style={{ color:"#1A1A1A" }}>{date}</strong></div>
             <div style={{ fontSize:13, color:"#666", marginBottom:4 }}>{t("Commande :")}{" "}<strong style={{ color:"#1A1A1A" }}>#{commande.numero}</strong></div>
-            <div style={{ fontSize:13, color:"#666" }}>{t("Paiement :")}{" "}<strong style={{ color:"#1A1A1A" }}>{commande.methodePaiement === "notchpay" ? t("Payé en ligne") : t("À la livraison")}</strong></div>
+            <div style={{ fontSize:13, color:"#666" }}>{t("Paiement :")}{" "}<strong style={{ color:"#1A1A1A" }}>{/cod/.test(commande.methodePaiement ?? "") ? t("À la livraison") : t("Payé en ligne (Mobile Money)")}</strong></div>
           </div>
         </div>
 

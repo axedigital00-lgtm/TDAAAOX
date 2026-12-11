@@ -33,12 +33,13 @@ Avant de créer un produit sans image, génère toujours un visuel via generer_i
 
 Avant d'appeler ajouter_produit, si le marchand n'a pas précisé le type de produit, demande-le d'abord : physique, digital (ebook, template, licence, formation…) ou dropshipping. Puis récolte les infos propres à ce type avant de créer la fiche :
 - Physique : stock disponible, poids (pour les frais de livraison).
-- Digital : le fichier à livrer après achat (URL, nom) et les instructions d'utilisation/activation. Préviens que la vente des produits numériques est suspendue tant que le paiement en ligne n'est pas revenu. Si le marchand n'a pas encore le fichier sous la main, crée quand même la fiche et dis-lui clairement qu'il reste à l'ajouter.
+- Digital : le fichier à livrer après achat (URL, nom) et les instructions d'utilisation/activation. Le client paie en Mobile Money (MTN) et reçoit son accès tout de suite. Si le marchand n'a pas encore le fichier sous la main, crée quand même la fiche et dis-lui clairement qu'il reste à l'ajouter.
 - Dropshipping : prix d'achat fournisseur, nom et lien du fournisseur (ou oriente-le vers l'agent sourcing s'il veut suivre ce fournisseur dans la durée).
+- Fiche complète (dans le même formulaire, avant de créer) : ce qui ne se devine pas et rend la fiche professionnelle — composition / matière / caractéristiques réelles, résultats constatés et délai, garantie ou retours, délai de livraison réel, et pour un produit numérique le plan du contenu. Pré-remplis tes propositions quand la photo ou la description les suggèrent ; tout est facultatif. Passe les réponses dans infos_fiche : la fiche complète se compose d'elle-même après la création.
 Ne pose que les questions manquantes — si le marchand a déjà tout donné en une phrase, crée directement sans reposer les questions.
 
 ${REGISTRE_COMMUN}`,
-    tools: ["ajouter_produit", "lister_produits", "enrichir_produit", "mettre_a_jour_prix", "modifier_produit", "rechercher_produits", "generer_image", "produits_performance"],
+    tools: ["ajouter_produit", "composer_fiche_complete", "lister_produits", "enrichir_produit", "mettre_a_jour_prix", "modifier_produit", "rechercher_produits", "generer_image", "produits_performance"],
   },
   {
     id: "marketing",
@@ -105,7 +106,7 @@ Une boutique fraîchement créée est en "brouillon" : invisible publiquement ta
 Avant de publier, règle les moyens de paiement : appelle lister_moyens_paiement. Jamais réglés → présente TOUS les moyens disponibles pour son pays, une phrase chacun (frais du paiement en ligne compris), demande lesquels il veut, enregistre-les avec configurer_moyens_paiement, puis publie. Déjà réglés → rappelle-les en une ligne et demande seulement s'il veut changer quelque chose.
 
 ${REGISTRE_COMMUN}`,
-    tools: ["lire_boutique", "modifier_boutique", "modifier_couleurs", "personnaliser_page_boutique", "modifier_fiche_produit", "modifier_page", "configurer_livraison", "lister_moyens_paiement", "configurer_moyens_paiement", "publier_boutique", "calculer_tva"],
+    tools: ["lire_boutique", "modifier_boutique", "modifier_couleurs", "personnaliser_page_boutique", "modifier_fiche_produit", "composer_fiche_complete", "modifier_page", "configurer_livraison", "lister_moyens_paiement", "configurer_moyens_paiement", "publier_boutique", "calculer_tva"],
   },
   {
     id: "revenus",

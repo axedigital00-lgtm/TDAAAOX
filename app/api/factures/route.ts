@@ -1,14 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { PAIEMENT } from "@/lib/commandes";
+import { emettreFacture } from "@/lib/factures";
 import { quotaCommandesAtteint } from "@/lib/abonnement";
-
-function genNumero(_tenantId: string, count: number) {
-  const year = new Date().getFullYear();
-  const seq = String(count + 1).padStart(4, "0");
-  return `FAC-${year}-${seq}`;
-}
 
 export async function GET(req: Request) {
   const session = await auth();
@@ -47,51 +41,9 @@ export async function POST(req: Request) {
   const { commandeId } = body;
   if (!commandeId) return NextResponse.json({ error: "commandeId requis" }, { status: 400 });
 
-  // Check if invoice already exists
-  const existing = await prisma.facture.findFirst({ where: { commandeId, tenantId } });
-  if (existing) return NextResponse.json({ facture: existing });
-
-  const commande = await prisma.commande.findFirst({
-    where: { id: commandeId, tenantId },
-    include: { lignes: true },
-  });
+  const commande = await prisma.commande.findFirst({ where: { id: commandeId, tenantId }, select: { id: true, facture: { select: { id: true } } } });
   if (!commande) return NextResponse.json({ error: "Commande introuvable" }, { status: 404 });
-
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
-  const tauxTVA = (tenant as any)?.tauxTVA ?? 0;
-
-  const lignes = commande.lignes.map((l) => ({
-    nom: l.nom,
-    quantite: l.quantite,
-    prixHT: tauxTVA > 0 ? l.prix / (1 + tauxTVA) : l.prix,
-    tauxTVA,
-    prixTTC: l.prix,
-    variante: l.variante ?? null,
-  }));
-
-  const montantHT = tauxTVA > 0 ? commande.montantSousTotal / (1 + tauxTVA) : commande.montantSousTotal;
-  const montantTVA = commande.montantSousTotal - montantHT;
-
-  const count = await prisma.facture.count({ where: { tenantId } });
-  const numero = genNumero(tenantId, count);
-
-  const facture = await prisma.facture.create({
-    data: {
-      tenantId,
-      commandeId,
-      numero,
-      clientNom: commande.clientNom,
-      clientEmail: commande.clientEmail ?? "",
-      clientAdresse: commande.adresseLivraison,
-      lignes,
-      montantHT,
-      tauxTVA,
-      montantTVA,
-      montantTTC: commande.montantTotal,
-      devise: commande.devise,
-      statut: commande.paiementStatut === PAIEMENT.PAYE ? "payee" : "emise",
-    },
-  });
-
+  if (commande.facture) return NextResponse.json({ facture: await emettreFacture(commandeId) });
+  const facture = await emettreFacture(commandeId);
   return NextResponse.json({ facture }, { status: 201 });
 }

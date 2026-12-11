@@ -196,6 +196,10 @@ export const CSS = `${EMBED}{overflow-x:clip!important;overflow-y:visible!import
   // Le bouton menu s'ajoute aux icônes de droite : on les resserre pour qu'il reste à l'écran
   // (sélecteur de devise réduit à « XAF », sans globe ni flèche).
   + `${EMBED} header[data-axs-menu] :is(.nav-right,.actions){gap:4px!important;flex-wrap:nowrap}`
+  // Logo, recherche et menu sur une seule ligne (VOLT, entre autres, passait à la ligne sur téléphone).
+  + `${EMBED} header[data-axs-menu] :has(>:is(.logo,[data-axso-nom])){flex-wrap:nowrap!important}`
+  + `${EMBED} header[data-axs-menu] :is(.logo,[data-axso-nom]){flex:0 1 auto;min-width:0}`
+  + `${EMBED} header[data-axs-menu] :is(.nav-right,.actions){margin-left:auto}`
   + `${EMBED} header[data-axs-menu] [data-axs-pays] svg{display:none}`
   + `${EMBED} header[data-axs-menu] [data-axs-menu-texte]{display:none!important}${EMBED} header[data-axs-menu] [data-axs-menu-copie]{display:block}`
   + `${EMBED} header[data-axs-menu][${OUVERT}]{z-index:60}`

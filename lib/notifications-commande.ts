@@ -13,6 +13,7 @@
 // « code_renvoye » ; « en_livraison » et « tentative_echouee » repartent à chaque tentative, et
 // « livreur_assigne »/« livreur_retire » à chaque livreur. Ne lève jamais : un envoi raté ne bloque
 // jamais le changement de statut.
+import { emettreFacture } from "@/lib/factures";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pousserLivreur, pousserSuivi } from "@/lib/push";
@@ -88,13 +89,14 @@ export function cleEnvoi(etape: EtapeCommande, destinataire: Destinataire, ctx: 
 }
 
 // ─── Les textes ──────────────────────────────────────────────────────────────
-interface Infos { numero: string; boutique: string; lien: string; client: string; ville: string; adresse: string; montant: string; articles: number; livreur: string | null; code: string | null; raison: string | null; especes: boolean; complement: string | null; whatsappCommande: boolean }
+interface Infos { facture?: { numero: string; lien: string } | null; numero: string; boutique: string; lien: string; client: string; ville: string; adresse: string; montant: string; articles: number; livreur: string | null; code: string | null; raison: string | null; especes: boolean; complement: string | null; whatsappCommande: boolean }
 
 const suivi = (i: Infos) => i.lien ? `\nSuivre ma commande : ${i.lien}` : "";
+const facture = (i: Infos) => i.facture ? `\nVotre facture n° ${i.facture.numero} : ${i.facture.lien}` : "";
 
 export const TEXTES_CLIENT: Record<EtapeCommande, (i: Infos) => { titre: string; message: string }> = {
   recue: (i) => ({ titre: `Commande reçue — ${i.boutique}`, message: `Merci ${i.client} ! ${i.boutique} a bien reçu votre commande #${i.numero} (${i.montant}). Vous serez prévenu à chaque étape.${suivi(i)}` }),
-  paiement_confirme: (i) => ({ titre: `Paiement reçu — ${i.boutique}`, message: `Votre paiement de ${i.montant} pour la commande #${i.numero} est confirmé. ${i.boutique} s'occupe de la suite.${suivi(i)}` }),
+  paiement_confirme: (i) => ({ titre: `Paiement reçu — ${i.boutique}`, message: `Votre paiement de ${i.montant} pour la commande #${i.numero} est confirmé. ${i.boutique} s'occupe de la suite.${facture(i)}${suivi(i)}` }),
   paiement_echoue: (i) => ({ titre: `Paiement non abouti — ${i.boutique}`, message: `Le paiement de la commande #${i.numero} n'a pas abouti. Vous pouvez réessayer depuis la boutique ${i.boutique}.${suivi(i)}` }),
   confirmee: (i) => ({ titre: `Commande confirmée — ${i.boutique}`, message: `${i.boutique} a confirmé votre commande #${i.numero}. Elle va être préparée.${suivi(i)}` }),
   en_preparation: (i) => ({ titre: `En préparation — ${i.boutique}`, message: `Votre commande #${i.numero} est en préparation chez ${i.boutique}.${suivi(i)}` }),
@@ -103,7 +105,7 @@ export const TEXTES_CLIENT: Record<EtapeCommande, (i: Infos) => { titre: string;
   en_livraison: (i) => ({ titre: `Commande en route — ${i.boutique}`, message: `Votre commande #${i.numero} est en route, livrée par ${i.livreur ?? "la boutique"}.${i.code ? `\nCode de remise : ${i.code} — donnez-le seulement quand vous avez votre colis.` : ""}${suivi(i)}` }),
   livreur_proche: (i) => ({ titre: `Votre livreur arrive — ${i.boutique}`, message: `${i.livreur ?? "Le livreur"} est à quelques minutes avec votre commande #${i.numero}.${i.code ? ` Gardez votre code ${i.code} sous la main.` : ""}${suivi(i)}` }),
   livreur_arrive: (i) => ({ titre: `Votre livreur est là — ${i.boutique}`, message: `${i.livreur ?? "Le livreur"} est arrivé avec votre commande #${i.numero}.${i.code ? ` Donnez votre code ${i.code} une fois le colis en main.` : ""}${suivi(i)}` }),
-  livree: (i) => ({ titre: `Commande livrée — ${i.boutique}`, message: `Votre commande #${i.numero} est livrée. Merci pour votre confiance, ${i.boutique}.${suivi(i)}` }),
+  livree: (i) => ({ titre: `Commande livrée — ${i.boutique}`, message: `Votre commande #${i.numero} est livrée. Merci pour votre confiance, ${i.boutique}.${facture(i)}${suivi(i)}` }),
   tentative_echouee: (i) => ({ titre: `Livraison manquée — ${i.boutique}`, message: `Le livreur n'a pas pu vous remettre la commande #${i.numero}${i.raison ? ` (${i.raison})` : ""}. ${i.boutique} organise une nouvelle tentative ; vous pouvez aussi contacter la boutique.${suivi(i)}` }),
   annulee: (i) => ({ titre: `Commande annulée — ${i.boutique}`, message: `Votre commande #${i.numero} chez ${i.boutique} a été annulée. Pour toute question, contactez la boutique.${suivi(i)}` }),
   remboursee: (i) => ({ titre: `Remboursement — ${i.boutique}`, message: `${i.boutique} vous rembourse la commande #${i.numero} (${i.montant}). ${i.especes ? "La boutique vous rend la somme directement." : "L'argent est renvoyé sur votre compte de paiement."}${suivi(i)}` }),
@@ -183,6 +185,11 @@ export async function envoyerEtapeCommande(p: { commandeId: string; etape: Etape
       livreur: c.livreurNom, code: c.codeLivraison, raison: (x.raison as string) ?? c.echecRaison ?? null, especes: !!x.especes,
       complement: (x.complement as string) ?? null, whatsappCommande: c.methodePaiement === "whatsapp_cod",
     };
+    // Payée ou livrée : la facture est émise (enregistrée avec son numéro) et son lien part avec le message.
+    if ((p.etape === "paiement_confirme" || p.etape === "livree") && c.trackingToken) {
+      const f = await emettreFacture(c.id).catch((e) => { console.error("[facture]", c.numero, e?.message); return null; });
+      if (f) infos.facture = { numero: f.numero, lien: await lienBoutique(c.tenant.slug, `/facture/${c.trackingToken}`).catch(() => "") };
+    }
     const retour = x.secours === "retour";
 
     for (const ligne of plan) {

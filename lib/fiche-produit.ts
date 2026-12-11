@@ -193,7 +193,7 @@ export type ActionFiche =
   | { action: "configurer"; section: string; config: Record<string, any> }
   | { action: "styliser"; section: string; style: Record<string, any> }
   | { action: "mise_en_page"; layout: string }
-  | { action: "page_longue"; contenus?: Record<string, Record<string, any>> };
+  | { action: "page_longue"; contenus?: Record<string, Record<string, any>>; famille?: FamilleFiche };
 
 // ─── C6 : modèle de page longue ──────────────────────────────────────────────
 /**
@@ -203,32 +203,57 @@ export type ActionFiche =
  * description et des photos du marchand) ; un bloc sans contenu reste vide,
  * donc invisible sur la vitrine et marqué « à remplir » : rien n'est inventé.
  */
-export const MODELE_PAGE_LONGUE: { cle: string; type: string; titre: string; config?: Record<string, any> }[] = [
-  { cle: "probleme",    type: "multicolonne", titre: "Le problème" },
-  { cle: "cible",       type: "multicolonne", titre: "Pour qui ?", config: { colonnes: 4, colonnesMobile: 2 } },
+export type FamilleFiche = "beaute_sante" | "mode" | "electronique" | "alimentation" | "numerique" | "autre";
+export const FAMILLES_FICHE: FamilleFiche[] = ["beaute_sante", "mode", "electronique", "alimentation", "numerique", "autre"];
+type BlocModele = { cle: string; type: string; titre: string; config?: Record<string, any>; familles?: FamilleFiche[] };
+const PHYSIQUES: FamilleFiche[] = ["beaute_sante", "mode", "electronique", "alimentation", "autre"];
+export const MODELE_PAGE_LONGUE: BlocModele[] = [
+  { cle: "pointsForts", type: "features",     titre: "Pourquoi vous allez l'adorer" },
+  { cle: "probleme",    type: "multicolonne", titre: "Le problème", familles: ["beaute_sante", "mode", "electronique", "alimentation", "autre"] },
+  { cle: "cible",       type: "multicolonne", titre: "Pour qui ?", config: { colonnes: 4, colonnesMobile: 2 }, familles: ["beaute_sante", "mode", "alimentation", "numerique", "autre"] },
+  { cle: "apprendre",   type: "multicolonne", titre: "Ce que vous allez apprendre", familles: ["numerique"] },
   { cle: "mecanisme",   type: "imageTexte",   titre: "Comment ça marche", config: { boutonCommander: true } },
-  { cle: "chronologie", type: "multiligne",   titre: "Les résultats, étape par étape", config: { boutonCommander: true } },
-  { cle: "formule",     type: "imageTexte",   titre: "La composition", config: { position: "droite" } },
-  { cle: "modeEmploi",  type: "howto",        titre: "Comment l'utiliser ?" },
+  { cle: "chronologie", type: "multiligne",   titre: "Les résultats, étape par étape", config: { boutonCommander: true }, familles: ["beaute_sante"] },
+  { cle: "formule",     type: "imageTexte",   titre: "La composition", config: { position: "droite" }, familles: ["beaute_sante", "alimentation"] },
+  { cle: "matiere",     type: "imageTexte",   titre: "Matière et entretien", config: { position: "droite" }, familles: ["mode"] },
+  { cle: "caracteristiques", type: "specs",   titre: "Caractéristiques", config: { rows: [] }, familles: ["electronique", "autre"] },
+  { cle: "programme",   type: "reductible",   titre: "Contenu du programme", familles: ["numerique"] },
+  { cle: "modeEmploi",  type: "howto",        titre: "Comment l'utiliser ?", familles: PHYSIQUES },
+  { cle: "comparatif",  type: "comparison",   titre: "Pourquoi le choisir ?" },
+  { cle: "guideTailles", type: "sizeguide",   titre: "Guide des tailles", familles: ["mode"] },
+  { cle: "garantie",    type: "guarantee",    titre: "Nos engagements" },
   { cle: "faq",         type: "faq",          titre: "Questions fréquentes" },
+  // Rappel final, placé juste avant « Produits similaires » (fin de page).
+  { cle: "rappel",      type: "richtext",     titre: "Prêt à commander ?", config: { alignement: "centre", boutonCommander: true } },
 ];
+/** Blocs d'une famille de produits ; sans famille : tous sauf ceux réservés à une seule famille. */
+export const blocsDeLaFamille = (famille?: FamilleFiche) =>
+  MODELE_PAGE_LONGUE.filter((b) => (famille ? !b.familles || b.familles.includes(famille) : !b.familles || b.familles.length > 1));
 
-function pageLongue(sections: ProductPageSection[], contenus: Record<string, Record<string, any>> = {}): ProductPageSection[] {
-  const inconnues = Object.keys(contenus).filter((k) => !MODELE_PAGE_LONGUE.some((b) => b.cle === k));
-  if (inconnues.length) throw new Error(`Bloc(s) inconnu(s) : ${inconnues.join(", ")}. Blocs possibles : ${MODELE_PAGE_LONGUE.map((b) => b.cle).join(", ")}.`);
+function pageLongue(sections: ProductPageSection[], contenus: Record<string, Record<string, any>> = {}, famille?: FamilleFiche): ProductPageSection[] {
+  if (famille && !FAMILLES_FICHE.includes(famille)) throw new Error(`Famille inconnue : « ${famille} » (${FAMILLES_FICHE.join(", ")}).`);
+  const modele = blocsDeLaFamille(famille);
+  const inconnues = Object.keys(contenus).filter((k) => !modele.some((b) => b.cle === k));
+  if (inconnues.length) throw new Error(`Bloc(s) inconnu(s) : ${inconnues.join(", ")}. Blocs possibles : ${modele.map((b) => b.cle).join(", ")}.`);
   // Bloc déjà composé (marqué `modele`) ou section unique déjà présente : mise à jour et replacée, jamais doublée.
-  const existant = (b: (typeof MODELE_PAGE_LONGUE)[number]) =>
+  const existant = (b: BlocModele) =>
     sections.find((s) => s.config?.modele === b.cle) ?? (SECTIONS_FICHE[b.type].repetable ? undefined : sections.find((s) => s.type === b.type));
-  const blocs: ProductPageSection[] = MODELE_PAGE_LONGUE.map((b) => {
+  const blocs: ProductPageSection[] = modele.map((b) => {
     const e = existant(b);
     const config: Record<string, any> = { ...SECTIONS_FICHE[b.type].defaut(), ...b.config, ...e?.config, ...contenus[b.cle], modele: b.cle };
     if (!plein(config.titre)) config.titre = b.titre;
-    return { id: e?.id ?? nouvelId(b.type, sections), type: b.type as any, actif: e?.actif ?? true, config, ...(e?.style && { style: e.style }) };
+    // Bloc qui reçoit du contenu : affiché (une ancienne fiche avait pu le masquer quand il était vide).
+    return { id: e?.id ?? nouvelId(b.type, sections), type: b.type as any, actif: contenus[b.cle] ? true : e?.actif ?? true, config, ...(e?.style && { style: e.style }) };
   });
   const ids = new Set(blocs.map((b) => b.id));
-  const reste = sections.filter((s) => !ids.has(s.id));
+  // Blocs d'une composition précédente qui n'appartiennent plus au modèle (autre famille) : retirés.
+  const reste = sections.filter((s) => !ids.has(s.id) && !(s.config?.modele && !modele.some((b) => b.cle === s.config!.modele)));
+  const rappel = blocs.filter((b) => b.config.modele === "rappel");
+  const corps = blocs.filter((b) => b.config.modele !== "rappel");
   const i = reste.findIndex((s) => s.type === "description");
-  reste.splice(i >= 0 ? i + 1 : reste.length, 0, ...blocs);
+  reste.splice(i >= 0 ? i + 1 : reste.length, 0, ...corps);
+  const fin = reste.findIndex((s) => s.type === "similar");
+  reste.splice(fin >= 0 ? fin : reste.length, 0, ...rappel);
   return reste;
 }
 
@@ -284,7 +309,7 @@ export function appliquerActionFiche(pp: ThemeProductPageConfig | null | undefin
       return { pp: { ...base, sections, layout: a.layout as LayoutFiche } };
     }
     case "page_longue":
-      return { pp: { ...base, sections: pageLongue(sections, a.contenus) } };
+      return { pp: { ...base, sections: pageLongue(sections, a.contenus, a.famille) } };
     default:
       throw new Error(`Action inconnue : « ${(a as { action?: string }).action} ».`);
   }

@@ -91,7 +91,8 @@ export default async function CommandeDetailPage({ params }: { params: Promise<{
   }
   const lienLivreur = livreurToken ? await lienBoutique(slug, `/livreur/${livreurToken}`) : null;
   // Le marchand livre lui-même par défaut, tant que personne n'est assigné.
-  const lienJeLivre = lienLivreur && courseActive && !commande.livreurId ? lienLivreur : null;
+  // ?moi=1 : c'est le marchand qui livre, l'écran ne lui demande ni nom ni téléphone (ceux de la boutique sont montrés au client).
+  const lienJeLivre = lienLivreur && courseActive && !commande.livreurId ? `${lienLivreur}?moi=1` : null;
   // Livraisons confirmées sans code (motif du marchand après 5 codes faux) : tracées dans la chronologie.
   const sansCode = await prisma.notificationMarchand.findMany({ where: { tenantId, commandeId: id, type: TYPE_LIVREE_SANS_CODE }, select: { createdAt: true, message: true } });
   const qrLivreur = lienLivreur && courseActive ? await qrSvg(lienLivreur) : null;

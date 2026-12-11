@@ -1,5 +1,7 @@
 // API Route — Gestion des produits
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { demanderFicheComplete } from "@/lib/fiche-complete";
+import { traiterVisuels } from "@/lib/visuels-ia/service";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { creerProduit } from "@/lib/produits";
@@ -51,6 +53,9 @@ export async function POST(request: Request) {
     // Même création que Stella (ajouter_produit) : lib/produits.ts.
     const produit = await creerProduit(tenantId, await request.json());
     if (!produit) return NextResponse.json({ message: "Un produit avec ce slug existe déjà" }, { status: 400 });
+    // Fiche produit complète composée d'office, après la réponse (lib/fiche-complete.ts).
+    await demanderFicheComplete(tenantId, produit.id).catch(() => null);
+    after(() => traiterVisuels({ tenantId, dureeMs: 50_000 }).then(() => undefined));
     return NextResponse.json({ produit }, { status: 201 });
   } catch (err) {
     if (err instanceof z.ZodError) {

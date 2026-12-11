@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { televerser } from "@/lib/televerser";
 import Link from "next/link";
-import { Search, LayoutGrid, LayoutTemplate, ChevronDown, ChevronRight, ToggleLeft, ToggleRight, RefreshCw, Plus, Trash2, Check, Layers, Image as ImageIcon, X, GripVertical, Zap, Copy, BarChart3, Timer, Building2, Video, Star, Target, FileText, ArrowUpDown, Shield, BookOpen, HelpCircle, MessageCircle, ShoppingCart, Share2 } from "lucide-react";
+import { Search, LayoutGrid, LayoutTemplate, ChevronDown, ChevronRight, ToggleLeft, ToggleRight, RefreshCw, Plus, Trash2, Check, Layers, Image as ImageIcon, X, GripVertical, Zap, Copy, BarChart3, Timer, Building2, Video, Star, Target, FileText, ArrowUpDown, Shield, BookOpen, HelpCircle, MessageCircle, ShoppingCart, Share2, Sparkles, Loader2 } from "lucide-react";
 import { type ThemeConfig, type CustomSection, type ProductPageSection, type BlockNode } from "@/lib/theme-config";
 import { findNode, updateNodeConfig } from "@/lib/block-tree";
 import { nomNoeud } from "./boutique/libelles";
@@ -1624,6 +1624,27 @@ export function PanelProduit({ config, setProductPage, set, boutiqueCreeLe }: an
     } catch (e: any) { setErreur(e.message); }
   };
   const changerCible = (id: string | null) => { choisir(id); setActiveSection(null); setErreur(null); };
+  // « Composer la fiche complète » : composée côté serveur, puis reprise dans l'état du Constructeur.
+  const [composition, setComposition] = useState<"repos" | "encours" | "erreur">("repos");
+  const composer = async () => {
+    if (!cible) return;
+    const produitId = cible;
+    setComposition("encours");
+    try {
+      const r = await fetch("/api/fiche-complete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ produitId }) });
+      if (!r.ok) throw new Error();
+      for (let i = 0; i < 60; i++) {
+        await new Promise(ok => setTimeout(ok, 3000));
+        const e = await fetch(`/api/fiche-complete?produitId=${encodeURIComponent(produitId)}`).then(x => x.json());
+        if (e.statut === "pret" && e.fiche) {
+          set((p: ThemeConfig) => ({ ...p, productPagesParProduit: { ...(p.productPagesParProduit || {}), [produitId]: e.fiche } }));
+          return setComposition("repos");
+        }
+        if (e.statut === "echec") break;
+      }
+      setComposition("erreur");
+    } catch { setComposition("erreur"); }
+  };
   const revenirGlobal = () => set((p: ThemeConfig) => {
     const { [cible as string]: _, ...reste } = p.productPagesParProduit || {};
     return { ...p, productPagesParProduit: reste };
@@ -1726,6 +1747,21 @@ export function PanelProduit({ config, setProductPage, set, boutiqueCreeLe }: an
                 <button onClick={appliquerATous} className="px-2.5 py-1.5 rounded-lg text-[12px] font-semibold border border-[#F5A623]/50 text-[#B7791F] hover:bg-[#F5A623]/10">{tr("Appliquer à toutes les fiches")}</button>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Fiche complète composée par l'IA (lib/fiche-complete.ts) */}
+        {cible && (
+          <div className="p-4 border-b border-gray-200 space-y-2">
+            <button onClick={composer} disabled={composition === "encours"}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-[13px] font-bold bg-[#F5A623] text-[#050508] hover:opacity-90 disabled:opacity-60">
+              {composition === "encours" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+              {composition === "encours" ? tr("Composition en cours…") : tr("Composer la fiche complète")}
+            </button>
+            <p className="text-[12px] text-gray-500 leading-relaxed">
+              {composition === "erreur" ? tr("La composition n'a pas abouti : réessayez dans un instant.")
+                : tr("Accroche, bénéfices, sections illustrées, FAQ et rappel Commander, rédigés à partir de votre produit. Les informations que vous avez données à Stella sont reprises ; rien n'est inventé.")}
+            </p>
           </div>
         )}
 

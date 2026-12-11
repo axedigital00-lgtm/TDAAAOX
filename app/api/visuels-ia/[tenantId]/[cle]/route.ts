@@ -1,7 +1,8 @@
 // Image d'un emplacement du design (adresse stable posée à la création de la boutique) : image IA,
 // fond aux couleurs du design pendant la génération, ou image de base si les modèles ne répondent plus.
 import { NextRequest, NextResponse } from "next/server";
-import { etatsVisuels } from "@/lib/visuels-ia/service";
+import { etatImageFiche, etatsVisuels } from "@/lib/visuels-ia/service";
+import { cleDepuisAdresse } from "@/lib/fiche-complete";
 import { imageDeBase } from "@/lib/visuels-ia/design";
 
 const svg = (corps: string) => new NextResponse(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200">${corps}</svg>`, {
@@ -12,7 +13,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tena
   const { tenantId, cle } = await params;
   const [couleurs = "", base = ""] = (req.nextUrl.searchParams.get("c") ?? "").split("~");
   const [accent, fond] = couleurs.split("-").map((c) => (/^[0-9a-f]{6}$/.test(c) ? c : null));
-  const e = (await etatsVisuels(tenantId).catch(() => ({}) as Awaited<ReturnType<typeof etatsVisuels>>))[cle] ?? { base: true };
+  const cleFiche = cleDepuisAdresse(cle); // image d'une fiche produit complète (lib/fiche-complete.ts)
+  const e = cleFiche ? await etatImageFiche(tenantId, cleFiche) : (await etatsVisuels(tenantId).catch(() => ({}) as Awaited<ReturnType<typeof etatsVisuels>>))[cle] ?? { base: true };
   if (e.url?.startsWith("data:image/")) {
     const [meta, b64] = e.url.split(",");
     return new NextResponse(Buffer.from(b64, "base64"), { headers: { "Content-Type": meta.slice(5).split(";")[0], "Cache-Control": "public, max-age=300" } });

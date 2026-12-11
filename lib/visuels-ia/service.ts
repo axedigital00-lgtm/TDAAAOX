@@ -5,6 +5,7 @@ import { persisterImageGeneree } from "@/lib/image-gen";
 import { cloudflareConfigure, genererImageCloudflare, QuotaImages } from "@/lib/ia/cloudflare-images";
 import { completionAuto, hasDeepSeek, hasGemini, questionSurImage } from "@/lib/llm-client";
 import type { BlockNode } from "@/lib/theme-config";
+import { composerFicheComplete, poserImageFiche } from "@/lib/fiche-complete";
 import { remplacerTextes, resoudreAdresses, textesDuDesign, texteAcceptable, PREFIXE } from "./design";
 import { ESSAIS_MAX, VERROU_MS, affichage, consigneSimple, ficheDeBase, lireFiche, lireVerdict, prochainEssai, questionVerification, tacheProduit, tachesDeLaBoutique, type Fiche, type Tache } from "./regles";
 
@@ -90,6 +91,8 @@ async function reporter(v: Visuel, e: unknown) {
     return;
   }
   const epuise = v.essais >= ESSAIS_MAX * 2; // 3 essais, puis 3 le lendemain
+  // Image de fiche abandonnée : l'adresse d'attente est retirée (carte sans image plutôt qu'un fond vide).
+  if (epuise && v.type === "fiche") await poserImageFiche(v.tenantId, v.cle, "").catch(() => {});
   await prisma.visuelIa.updateMany({
     where: { id: v.id, statut: "encours" },
     data: { statut: epuise ? "echec" : "attente", verrouAt: null, erreur, prochainEssaiAt: prochainEssai(v.essais % ESSAIS_MAX === 0 ? "lendemain" : "essai") },
@@ -113,6 +116,7 @@ async function traiterImage(v: Visuel) {
   if (url.startsWith("data:") && process.env.NODE_ENV === "production") throw new Error("Stockage des fichiers indisponible");
   // « encours » encore : le marchand n'a pas remplacé l'image entre-temps.
   const { count } = await prisma.visuelIa.updateMany({ where: { id: v.id, statut: "encours" }, data: { statut: "pret", url, aVerifier, garde: false, erreur: null, verrouAt: null } });
+  if (count && v.type === "fiche") await poserImageFiche(v.tenantId, v.cle, url, v.url);
   if (count && v.type === "produit") {
     const id = v.cle.slice("produit:".length);
     const p = await prisma.produit.findFirst({ where: { id, tenantId: v.tenantId }, select: { images: true } });
@@ -121,6 +125,18 @@ async function traiterImage(v: Visuel) {
   }
 }
 class Refusee extends Error {}
+
+/** Fiche produit complète (lib/fiche-complete.ts) : rédaction, puis ses images en file. */
+async function traiterFicheTexte(v: Visuel) {
+  const produitId = v.cle.slice("fiche:".length);
+  const existe = await prisma.produit.findFirst({ where: { id: produitId, tenantId: v.tenantId }, select: { id: true } });
+  if (existe) {
+    let infos: Record<string, string> = {};
+    try { infos = JSON.parse(v.consigne || "{}"); } catch {}
+    await composerFicheComplete(v.tenantId, produitId, infos);
+  }
+  await prisma.visuelIa.updateMany({ where: { id: v.id, statut: "encours" }, data: { statut: "pret", verrouAt: null, erreur: null } });
+}
 
 /** Adapte les textes du design à ce que vend la boutique ; ceux que le marchand a modifiés restent. */
 async function traiterTextes(v: Visuel) {
@@ -178,7 +194,7 @@ export async function traiterVisuels(o: { tenantId?: string; max?: number; duree
     const v = await prendre(o.tenantId);
     if (!v) break;
     traites++;
-    try { await (v.type === "textes" ? traiterTextes(v) : traiterImage(v)); }
+    try { await (v.type === "textes" ? traiterTextes(v) : v.type === "fiche-texte" ? traiterFicheTexte(v) : traiterImage(v)); }
     catch (e) {
       echecs++;
       await reporter(v, e).catch(() => {});
@@ -191,7 +207,7 @@ export async function traiterVisuels(o: { tenantId?: string; max?: number; duree
 // ─── Lecture ─────────────────────────────────────────────────────────────────
 
 export async function visuelsBoutique(tenantId: string) {
-  return prisma.visuelIa.findMany({ where: { tenantId, type: { not: "textes" } }, orderBy: [{ type: "asc" }, { createdAt: "asc" }, { cle: "asc" }] });
+  return prisma.visuelIa.findMany({ where: { tenantId, type: { notIn: ["textes", "fiche-texte"] } }, orderBy: [{ type: "asc" }, { createdAt: "asc" }, { cle: "asc" }] });
 }
 
 /** Emplacement → ce qu'il faut montrer. « produit-n » est la photo du n-ième produit mis en file. */
@@ -208,6 +224,13 @@ export async function etatsVisuels(tenantId: string): Promise<Record<string, { u
   const source = produits.length ? produits : repli;
   for (let i = 0; i < 5; i++) etats[`produit-${i + 1}`] = etat(source.length ? source[i % source.length] : null);
   return etats;
+}
+
+/** Image d'une fiche produit complète : prête, en cours (fond) ou abandonnée (rien). */
+export async function etatImageFiche(tenantId: string, cle: string): Promise<{ url?: string | null; base?: boolean }> {
+  const v = await prisma.visuelIa.findUnique({ where: { tenantId_cle: { tenantId, cle } } }).catch(() => null);
+  const a = affichage(v, cloudflareConfigure());
+  return a === "image" ? { url: v!.url } : { base: a === "base" };
 }
 
 /** Vitrine : remplace les adresses d'emplacement par les images prêtes (une seule lecture par page). */

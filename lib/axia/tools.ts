@@ -39,6 +39,19 @@ import { categoriesDeLaBoutique } from "@/lib/categories-produits";
 import { nettoyerFormulaire, resultatFormulaire } from "./formulaire";
 import { mouvementStock } from "@/lib/pos/stock";
 import { evaluerPublication } from "@/lib/boutique-completion";
+import { demanderFicheComplete, type InfosFiche } from "@/lib/fiche-complete";
+import { traiterVisuels } from "@/lib/visuels-ia/service";
+
+/** Réponses du marchand pour la fiche complète : texte court par sujet, rien d'autre. */
+const infosFiche = (v: unknown): InfosFiche | undefined => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const r = Object.fromEntries(Object.entries(v).filter(([, x]) => typeof x === "string" && x.trim()).slice(0, 15).map(([k, x]) => [k.slice(0, 40), (x as string).trim().slice(0, 1500)]));
+  return Object.keys(r).length ? r : undefined;
+};
+/** Traite la file après la réponse (dans une requête) ; hors requête, la tâche de 5 minutes s'en charge. */
+function lancerFile(tenantId: string) {
+  import("next/server").then(({ after }) => after(() => traiterVisuels({ tenantId, dureeMs: 50_000 }).then(() => undefined))).catch(() => {});
+}
 import { lireReglagesPaiement, moyensDisponibles } from "@/lib/paiement-pays";
 import { enregistrerReglagesPaiement } from "@/lib/paiements/reglages-paiement";
 import { commandesCeMois } from "@/lib/abonnement";
@@ -144,6 +157,7 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
         metaTitle: { type: "string", description: "Titre SEO (60 caractères max)" },
         metaDesc: { type: "string", description: "Description SEO (155 caractères max)" },
         faq: { type: "array", items: { type: "object", properties: { question: { type: "string" }, reponse: { type: "string" } }, required: ["question", "reponse"] }, description: "3 à 5 questions utiles des clients" },
+        infos_fiche: { type: "object", description: "Réponses du marchand pour la FICHE COMPLÈTE, demandées AVANT avec poser_questions_fiche (clés au choix, texte court) : probleme (ce que le produit résout), cible (pour qui), composition (ingrédients / matière / contenu réel), caracteristiques (valeurs techniques), modeEmploi, resultats (ce qu'on constate et en combien de temps), garantie (retours, échange), livraison (délais réels), tailles (mesures), programme (plan d'une formation). Seules ces réponses permettent les blocs factuels : sans elles, ils restent masqués." },
         variantes: {
           type: "array",
           description: "Variantes adaptées au type de produit (Taille, Pointure, Couleur, Poids, Capacité…), seulement les valeurs disponibles",
@@ -459,6 +473,19 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
         boutons: { type: "object", description: "style (filled|outlined|ghost|pill|square), taille (sm|md|lg|xl), hover (lighten|darken|scale|glow|slide)" },
         navigation: { type: "object", description: "type (classic|centered|floating|minimal|mega|transparent-scroll), style (light|dark|glass|transparent), hauteur (48px|64px|80px), sticky, showSearch, showWishlist (booléens)" },
         animations: { type: "object", description: "preset (luxury|dynamic|elegant|playful|none) OU global (none|fade-in|slide-up|slide-left|zoom-in|flip|blur-in), vitesse (fast|normal|slow), stagger, parallax, smoothScroll (booléens)" },
+      },
+    },
+  },
+  {
+    name: "composer_fiche_complete",
+    tier: "palier1",
+    description: "Compose (ou recompose) la fiche produit COMPLÈTE d'un produit déjà créé : accroche et 3 bénéfices sous le prix, badges de paiement réels, points forts, problème, pour qui, comment ça marche, résultats, composition, mode d'emploi, comparatif, garantie, FAQ, rappel Commander, avec les photos du produit et jusqu'à 3 images IA. Choisit les blocs selon la famille du produit. Rien n'est inventé : les blocs factuels (composition, résultats, garantie, délais, caractéristiques) n'apparaissent qu'avec les réponses du marchand (infos_fiche) ; demande-les AVANT avec poser_questions_fiche. Les réponses déjà données sont gardées. tous=true : recompose toutes les fiches de la boutique. Le travail se fait en arrière-plan (environ une minute par fiche).",
+    parameters: {
+      type: "object" as const,
+      properties: {
+        produit_id: { type: "string" },
+        tous: { type: "boolean", description: "Toutes les fiches de la boutique" },
+        infos_fiche: { type: "object", description: "Réponses du marchand pour la FICHE COMPLÈTE, demandées AVANT avec poser_questions_fiche (clés au choix, texte court) : probleme (ce que le produit résout), cible (pour qui), composition (ingrédients / matière / contenu réel), caracteristiques (valeurs techniques), modeEmploi, resultats (ce qu'on constate et en combien de temps), garantie (retours, échange), livraison (délais réels), tailles (mesures), programme (plan d'une formation). Seules ces réponses permettent les blocs factuels : sans elles, ils restent masqués." },
       },
     },
   },
@@ -1375,16 +1402,31 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         // La FAQ ne fait pas partie de la création : elle passe par la même mise à jour que le formulaire.
         const faq = (Array.isArray(args.faq) ? args.faq : []).filter((q: any) => q?.question && q?.reponse).map((q: any) => ({ question: String(q.question), reponse: String(q.reponse) }));
         if (faq.length) await modifierProduit(tenantId, cree.id, { faq }).catch(() => null);
+        // Fiche complète : rédigée en arrière-plan avec les réponses du marchand (lib/fiche-complete.ts).
+        await demanderFicheComplete(tenantId, cree.id, infosFiche(args.infos_fiche)).catch(() => null);
+        lancerFile(tenantId);
 
         const details = [
           `${images.length} photo(s)`,
           body.variantes.length && `${body.variantes.length} variante(s)`,
           type === "physique" && (suivreStock ? `stock suivi : ${stockTotal}` : "stock non suivi (toujours en vente)"),
           faq.length && "FAQ",
+          "fiche complète en cours de composition (environ une minute)",
         ].filter(Boolean).join(", ");
         // `donnees` : lu par les IA externes (lib/controle-ia) pour enchaîner une étape sur ce produit.
         const statut = manque.length ? `créée en BROUILLON (pas encore en vente : il manque ${manque.join(", ")} — demande-le au marchand puis complète avec modifier_produit et actif true)` : "créée et EN VENTE";
         return { succes: true, resultat: `✅ Fiche ${type} « ${args.nom} » ${statut}, à ${prix} (${details}). Lien de la fiche : /dashboard/produits/${cree.id}`, donnees: { produitId: cree.id } };
+      }
+
+      case "composer_fiche_complete": {
+        const ids = args.tous
+          ? (await prisma.produit.findMany({ where: { tenantId }, select: { id: true }, orderBy: { createdAt: "asc" }, take: 200 })).map((p) => p.id)
+          : args.produit_id && (await prisma.produit.findFirst({ where: { id: String(args.produit_id), tenantId }, select: { id: true } })) ? [String(args.produit_id)] : [];
+        if (!ids.length) return { succes: false, resultat: args.tous ? "Aucun produit dans la boutique." : `Produit « ${args.produit_id ?? ""} » introuvable : indique produit_id (lister_produits) ou tous=true.` };
+        const infos = args.tous ? undefined : infosFiche(args.infos_fiche);
+        for (const id of ids) await demanderFicheComplete(tenantId, id, infos);
+        lancerFile(tenantId);
+        return { succes: true, resultat: `✅ ${ids.length} fiche(s) complète(s) en cours de composition (environ une minute chacune, images IA ensuite). Les blocs sans données du marchand restent masqués : dis-lui lesquels il peut compléter.` };
       }
 
       case "lister_produits": {

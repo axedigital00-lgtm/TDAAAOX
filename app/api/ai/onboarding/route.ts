@@ -14,6 +14,7 @@ import { generateStoreConfig } from "@/lib/generate-store-config";
 import { provisionerThemeInitial } from "@/lib/axso-design-library";
 import { notifierMarchand } from "@/lib/notifications-marchand";
 import { emailDejaPris } from "@/lib/unicite-email";
+import { demanderFicheComplete } from "@/lib/fiche-complete";
 
 // Analyse IA (10-45 s quand Gemini bascule sur ses modèles de secours) : le défaut serverless coupe avant.
 export const maxDuration = 120;
@@ -254,6 +255,8 @@ export async function POST(request: Request) {
         await etape("annonce", () => annoncerInscription({ name: compte.name, email: compte.email, role: "owner", tenantId: tenant.id }));
         // Images du design et des produits, textes adaptés : en file. Ce passage en crée le plus possible ;
         // la tâche de 5 minutes et le tableau de bord ouvert terminent.
+        // Fiche produit complète de chaque produit, dès la création (rédigée par la même file).
+        await etape("fiches", async () => { for (const p of produitsCreees) await demanderFicheComplete(tenant.id, p.id); });
         await etape("visuels", async () => { await preparerVisuels(tenant.id); await traiterVisuels({ tenantId: tenant.id, dureeMs: 50_000 }); });
       });
 

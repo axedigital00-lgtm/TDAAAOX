@@ -8,6 +8,7 @@
 //    - Physique : marchand crédité de son prix (partVendeur), Axso garde la majoration en ligne ; la part du
 //      marchand reste en séquestre (SEQUESTRE_LIVRAISON) jusqu'à la livraison confirmée (libererSequestreCommande).
 //    Paiement échoué ou abandonné : commande annulée, stock et code promo rendus (libererCommande).
+import { emettreFacture } from "@/lib/factures";
 import { notifierEtapeCommande } from "@/lib/notifications-commande";
 import { randomBytes, randomUUID } from "crypto";
 import type { PaiementPawapay } from "@prisma/client";
@@ -204,6 +205,7 @@ export async function appliquerDepotCommande(p: PaiementPawapay, d: EtatDepot, m
     return true;
   });
   if (!credite) return;
+  await emettreFacture(commande.id).catch((e) => console.error("[facture]", commande.numero, e?.message));
   publier(commande.tenantId, "order.paid", { commandeId: commande.id, numero: commande.numero, montant: commande.montantTotal, devise: commande.devise, methode: commande.methodePaiement });
   // Physique : marchand (tableau de bord + push) et client prévenus par la matrice de notifications.
   // Numérique : accès envoyé + notifierMarchand ci-dessous (pas de second avis au marchand).

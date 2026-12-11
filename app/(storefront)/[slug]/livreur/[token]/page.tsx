@@ -18,6 +18,8 @@ function CourseLivreur({ token }: { token: string }) {
   const [erreur, setErreur] = useState<string | null>(null); // lien terminé ou invalide
   const [status, setStatus] = useState<"idle"|"tracking"|"error"|"done">("idle");
   const [nom, setNom] = useState("");
+  // Ouvert depuis « Je livre moi-même » du tableau de bord : la boutique livre, pas de nom à demander.
+  const [moiMeme] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("moi"));
   const [telephone, setTelephone] = useState("");
   const [lastPos, setLastPos] = useState<{lat:number;lng:number}|null>(null);
   const [updateCount, setUpdateCount] = useState(0);
@@ -182,7 +184,7 @@ function CourseLivreur({ token }: { token: string }) {
             <a href={`https://wa.me/${String(commande.clientTelephone).replace(/\D/g,"")}`} target="_blank" rel="noreferrer"><MessageCircle size={15}/> WhatsApp</a></div>}
         </section>
         <section className="axs-suivi-card"><h2><Radio size={18}/>{t("Partage de position")}</h2>
-          {status === "idle" && <div className="axs-course-fields">
+          {status === "idle" && !moiMeme && <div className="axs-course-fields">
             <label htmlFor="livreur-nom">{t("Votre nom (optionnel)")}</label><input id="livreur-nom" value={nom} onChange={e => setNom(e.target.value)} />
             <label htmlFor="livreur-tel">{t("Téléphone (optionnel)")}</label><input id="livreur-tel" type="tel" value={telephone} onChange={e => setTelephone(e.target.value)} />
           </div>}

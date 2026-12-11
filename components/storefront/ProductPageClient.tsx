@@ -14,7 +14,7 @@ import { IconeAvantage } from "./IconeAvantage";
 import {
   Package, AlertTriangle, Lock, RotateCcw, Check, ChevronLeft,
   Star, Minus, Plus, Truck, ZoomIn,
-  MessageCircle, Download, ChevronRight, ShoppingBag,
+  MessageCircle, ChevronRight, ShoppingBag,
   ChevronDown, Share2, PlayCircle, Headphones, FileText,
 } from "lucide-react";
 import { useT } from "@/components/I18nProvider";
@@ -814,11 +814,11 @@ function HowtoSection({ config, accent, surface }: { config: Record<string, any>
           ))}
         </div>
       ) : (
-        <div className="space-y-4 max-w-2xl">
+        <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:flex-wrap @min-[640px]:gap-4">
           {steps.map((step, i) => (
-            <div key={i} className="flex gap-5 items-start">
-              <div className="w-12 h-12 rounded-2xl font-black text-sm flex items-center justify-center flex-shrink-0" style={{ background: `${accent}15`, color: accent }}>{tx(step.num)}</div>
-              <div className="pt-1 flex-1 min-w-0">
+            <div key={i} className="flex gap-4 items-start p-4 rounded-2xl @min-[640px]:flex-col @min-[640px]:gap-3 @min-[640px]:p-5 @min-[640px]:flex-1 @min-[640px]:basis-[230px] @min-[640px]:max-w-[380px]" style={{ background: surface }}>
+              <div className="w-11 h-11 rounded-2xl font-black text-sm flex items-center justify-center flex-shrink-0" style={{ background: `${accent}15`, color: accent }}>{tx(step.num)}</div>
+              <div className="flex-1 min-w-0">
                 <p className="font-bold text-base mb-1">{tx(step.titre)}</p>
                 <p className="text-[15px] opacity-70 leading-relaxed">{tx(step.texte)}</p>
                 {step.image && <Photo src={step.image} legende={step.titre || config.titre} className="mt-3 w-full max-h-72 object-cover rounded-xl" />}
@@ -971,12 +971,14 @@ function GuaranteeSection({ config, accent, surface }: { config: Record<string, 
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
       {config.titre && <h3 className="text-2xl font-bold mb-8">{tx(config.titre)}</h3>}
-      <div className="grid @min-[640px]:grid-cols-3 gap-4 max-w-3xl">
+      <div className="flex flex-wrap gap-4">
         {items.map((item, i) => (
-          <div key={i} className="text-center p-6 rounded-2xl" style={{ background: surface }}>
-            <div className="mb-3 flex justify-center"><IconeAvantage icone={item.icone} taille={28} couleur={accent} /></div>
-            <p className="font-bold text-sm mb-2">{tx(item.titre)}</p>
-            <p className="text-xs opacity-55 leading-relaxed">{tx(item.texte)}</p>
+          <div key={i} className="flex items-start gap-4 p-5 @min-[900px]:p-6 rounded-2xl flex-1 basis-[280px]" style={{ background: surface }}>
+            <span className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: `${accent}15` }}><IconeAvantage icone={item.icone} taille={24} couleur={accent} /></span>
+            <div className="min-w-0">
+              <p className="font-bold text-[15px] mb-1">{tx(item.titre)}</p>
+              <p className="text-sm opacity-65 leading-relaxed">{tx(item.texte)}</p>
+            </div>
           </div>
         ))}
       </div>
@@ -1024,7 +1026,7 @@ function ComparisonSection({ config, accent, surface }: { config: Record<string,
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
       {config.titre && <h3 className="text-2xl font-bold mb-8">{tx(config.titre)}</h3>}
-      <div className="overflow-x-auto max-w-3xl">
+      <div className="overflow-x-auto">
         {images.some(Boolean) && (
           <div className="grid gap-2 mb-2 min-w-[360px]" style={{ gridTemplateColumns: `repeat(${headers.length}, minmax(0,1fr))` }}>
             {headers.map((_, k) => images[k]
@@ -1032,12 +1034,13 @@ function ComparisonSection({ config, accent, surface }: { config: Record<string,
               : <div key={k} />)}
           </div>
         )}
-        <table className="w-full text-sm min-w-[360px]">
+        <div className="rounded-2xl border overflow-hidden min-w-[360px]" style={{ borderColor: `${accent}18` }}>
+        <table className="w-full text-sm @min-[900px]:text-[15px]">
           <thead>
             <tr>
               {headers.map((h, i) => (
-                <th key={i} className="py-3 px-4 text-left text-xs font-bold"
-                  style={{ background: i === 1 ? accent : surface, color: i === 1 ? "#fff" : "inherit", opacity: i === 0 ? 0.5 : 1, borderRadius: i === 0 ? "12px 0 0 0" : i === headers.length - 1 ? "0 12px 0 0" : undefined }}>
+                <th key={i} className="py-3 px-4 @min-[900px]:py-4 @min-[900px]:px-6 text-left text-xs @min-[900px]:text-sm font-bold"
+                  style={{ background: i === 1 ? accent : surface, color: i === 1 ? "#fff" : "inherit", width: i === 0 ? "28%" : undefined }}>
                   {tx(h)}
                 </th>
               ))}
@@ -1045,15 +1048,16 @@ function ComparisonSection({ config, accent, surface }: { config: Record<string,
           </thead>
           <tbody>
             {rows.map((row, i) => (
-              <tr key={i} style={{ background: i % 2 === 0 ? `${surface}80` : "transparent" }}>
+              <tr key={i}>
                 {row.cells.map((cell, j) => (
-                  <td key={j} className="py-3 px-4 text-sm"
-                    style={{ fontWeight: j === 1 ? 700 : 400, color: j === 1 ? accent : "inherit", opacity: j === 0 ? 0.6 : 1 }}>{plein(cell) ? tx(cell) : ""}</td>
+                  <td key={j} className="py-3 px-4 @min-[900px]:py-4 @min-[900px]:px-6 border-t"
+                    style={{ borderColor: `${accent}10`, fontWeight: j === 1 ? 700 : 400, color: j === 1 ? accent : "inherit", opacity: j === 0 ? 0.65 : 1, background: j === 1 ? `${accent}08` : undefined }}>{plein(cell) ? tx(cell) : ""}</td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );
@@ -1061,19 +1065,6 @@ function ComparisonSection({ config, accent, surface }: { config: Record<string,
 
 // ─── Produit digital ─────────────────────────────────────────────────────────
 // Il se paie en ligne : pas de paiement en ligne pour l'instant, l'achat n'est pas possible.
-function AchatDigitalIndisponible({ fond, couleurTexte, radius }: { fond: string; couleurTexte: string; radius: string }) {
-  const tx = useT();
-  return (
-    <div className="space-y-2">
-      <button disabled className="w-full py-4 font-bold text-[15px] flex items-center justify-center gap-2.5 disabled:opacity-35"
-        style={{ background: fond, color: couleurTexte, borderRadius: radius }}>
-        <Download size={18} /> {tx("Indisponible")}
-      </button>
-      <p className="text-[12.5px] text-center opacity-60">{tx("Le paiement en ligne n'est pas encore disponible pour cette boutique.")}</p>
-    </div>
-  );
-}
-
 // ─── FAQ produit (questions spécifiques au produit, définies par le marchand) ──
 function ProduitFaqSection({ faq, accent, surface }: { faq: { question: string; reponse: string; image?: string }[]; accent: string; surface: string }) {
   const tx = useT();
@@ -1273,6 +1264,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   const stockSuivi      = produit.type === "physique" && produit.suivreStock !== false;
   const showStock       = isOn("info") && infoCfg.stock !== false && stockSuivi;
   const showAiDesc      = descCfg.ai !== false;
+  const benefices: string[] = Array.isArray(infoCfg.benefices) ? infoCfg.benefices.filter(plein).slice(0, 5) : [];
   const similarTitre    = simCfg.titre || "Vous aimerez aussi";
 
   // Tailles strictement optionnelles : sans variante « Taille / Pointure / Size », ni sélecteur ni guide des tailles.
@@ -1319,10 +1311,9 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   }, [layoutMode]);
   const qteSec = rightSections.find(s => s.type === "quantity");
   const qteCfg = cfgDe(qteSec);
-  // Produit numérique : achat indisponible pour l'instant, rien à rappeler.
-  const peutCommander = !!qteSec && !estDigital;
+  const peutCommander = !!qteSec;
   const barreFixe = peutCommander && qteCfg.barreFixe !== false && !tenant.expressCollant && achatDepasse;
-  const texteCommander = enRupture ? tx("Indisponible") : (tx(qteCfg.texteBouton) || tx(produit.texteBoutonAchat) || tx("Commander"));
+  const texteCommander = enRupture ? tx("Indisponible") : (tx(qteCfg.texteBouton) || tx(produit.texteBoutonAchat) || tx(estDigital ? "Acheter maintenant" : "Commander"));
   // C2 : rappel « Commander » des sections de contenu : ramène au bloc d'achat ; si la Commande express
   // le remplace (« Quantité & achat » masquée), ouvre directement son formulaire (data-axso-commande).
   const rappelCommander = (sec: ProdSection) => CONTENU.has(sec.type) && sec.config?.boutonCommander === true && (peutCommander || tenant.commandeExpress) ? (
@@ -1454,7 +1445,22 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
               )}
             </div>
           )}
-          {produit.description && (
+          {/* Fiche complète : accroche + 3 bénéfices clés (au-dessus du bouton) ; sinon l'extrait de la description. */}
+          {plein(infoCfg.accroche) || benefices.length > 0 ? (
+            <div className="space-y-3">
+              {plein(infoCfg.accroche) && <p className="text-[16px] leading-relaxed font-medium" style={{ opacity: 0.85 }}>{tx(infoCfg.accroche)}</p>}
+              {benefices.length > 0 && (
+                <ul className="space-y-2">
+                  {benefices.map((b, i) => (
+                    <li key={i} className="flex items-start gap-2.5 text-[15px] leading-snug">
+                      <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-white" style={{ background: accent }}>✓</span>
+                      <span>{tx(b)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : produit.description && (
             <p className="text-[15px] leading-relaxed" style={{ opacity: 0.7, paddingLeft: "12px", borderLeft: `3px solid ${accent}30` }}>
               {(() => { const d = texteBrut(tx(produit.description)); return d.length > 220 ? d.slice(0, 220) + "…" : d; })()}
             </p>
@@ -1494,10 +1500,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
                   </div>
                 </div>
               )}
-              {/* Produit digital : se paie en ligne, indisponible pour l'instant. */}
-              {estDigital ? (
-                <AchatDigitalIndisponible fond={btnFond} couleurTexte={btnTexte} radius={btnRadiusPx} />
-              ) : (
+              {/* Produit numérique : même bouton, le checkout le fait payer en Mobile Money (CheckoutNumerique). */}
               <div ref={achatRef} className="space-y-2.5">
                 <button data-navigue onClick={() => commander()} disabled={enRupture}
                   className={`w-full font-bold disabled:opacity-35 flex items-center justify-center gap-3 ${btnHoverClass}`}
@@ -1530,7 +1533,6 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
                   </a>
                 ))}
               </div>
-              )}
             </div>
           )}
           {sec.type === "trust" && (
@@ -1780,7 +1782,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
         )}
 
         {/* FAQ produit spécifique */}
-        {(produit.faq ?? []).length > 0 && (
+        {(produit.faq ?? []).length > 0 && !belowSections.some(s => s.type === "faq") && (
           <ProduitFaqSection faq={produit.faq!} accent={accent} surface={surface} />
         )}
       </main>

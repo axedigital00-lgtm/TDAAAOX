@@ -230,6 +230,7 @@ export interface ProductPageSection {
 export interface ThemeProductPageConfig {
   layout?: "amazon" | "classic" | "minimal" | "fullwidth";
   sections?: ProductPageSection[];
+  infosFiche?: Record<string, string>; // réponses du marchand pour la fiche complète (lib/fiche-complete.ts)
 }
 
 // ─── Pages À propos & Contact — même patron que la fiche produit ci-dessus :

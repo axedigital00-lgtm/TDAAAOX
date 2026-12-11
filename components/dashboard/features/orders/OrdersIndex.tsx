@@ -3,6 +3,7 @@
 // passent par l'API existante PATCH /api/commandes/[id]/statut, qui applique
 // les règles de transition métier (lib/commandes.ts).
 
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { IndexTable, type IndexColumn, type IndexRow } from "@/components/dashboard/design-system/components/IndexTable";
@@ -20,6 +21,12 @@ export function OrdersIndex({ columns, rows, pagination, emptyState }: {
   emptyState?: React.ReactNode;
 }) {
   const router = useRouter();
+  // Statuts changés ailleurs (livreur, « Je livre moi-même ») : relus au retour sur l'onglet.
+  useEffect(() => {
+    const relire = () => { if (!document.hidden) router.refresh(); };
+    document.addEventListener("visibilitychange", relire);
+    return () => document.removeEventListener("visibilitychange", relire);
+  }, [router]);
   const changerStatut = async (statut: string, ids: string[]) => {
     const resultats = await Promise.all(ids.map((id) =>
       fetch(`/api/commandes/${id}/statut`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ statut }) })
