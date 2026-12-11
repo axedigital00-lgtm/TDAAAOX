@@ -33,7 +33,15 @@ export function useNotifications() {
     setNotifications((prev) => prev.map((n) => ({ ...n, lu: true })));
     try { await fetch("/api/notifications-marchand", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ toutMarquer: true }) }); } catch {}
   };
-  return { notifications, nonLues, marquerToutLu };
+  /** Ouvrir une notification la marque comme lue (compteur mis à jour tout de suite). */
+  const marquerLu = (id: string) => {
+    const n = notifications.find((x) => x.id === id);
+    if (!n || n.lu) return;
+    setNonLues((v) => Math.max(0, v - 1));
+    setNotifications((prev) => prev.map((x) => (x.id === id ? { ...x, lu: true } : x)));
+    fetch("/api/notifications-marchand", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }), keepalive: true }).catch(() => {});
+  };
+  return { notifications, nonLues, marquerToutLu, marquerLu };
 }
 
 const ICONES: Record<string, IconName> = {
@@ -64,7 +72,7 @@ export function useFermeture(ouvert: boolean, fermer: () => void, ref: React.Ref
 
 export function NotificationsPanel({ onClose, data }: { onClose: () => void; data: ReturnType<typeof useNotifications> }) {
   const t = useT();
-  const { notifications, nonLues, marquerToutLu } = data;
+  const { notifications, nonLues, marquerToutLu, marquerLu } = data;
   return (
     <div className="axd-popover axd-notif-pop" role="dialog" aria-label={t("Notifications")}>
       <div className="axd-modal__head" style={{ position: "static" }}>
@@ -85,9 +93,9 @@ export function NotificationsPanel({ onClose, data }: { onClose: () => void; dat
         );
         const cls = `axd-notif${n.lu ? "" : " axd-notif--unread"}`;
         // Notification d'une autre boutique : bascule dessus avant d'ouvrir le lien.
-        if (n.autreBoutique) return <div key={n.id} className={cls} onClick={() => basculerBoutique(n.tenantId, n.lien)}>{contenu}</div>;
-        if (n.lien) return <Link key={n.id} href={n.lien} className={cls} onClick={onClose}>{contenu}</Link>;
-        return <div key={n.id} className={cls} style={{ cursor: "default" }}>{contenu}</div>;
+        if (n.autreBoutique) return <div key={n.id} className={cls} onClick={() => { marquerLu(n.id); basculerBoutique(n.tenantId, n.lien); }}>{contenu}</div>;
+        if (n.lien) return <Link key={n.id} href={n.lien} className={cls} onClick={() => { marquerLu(n.id); onClose(); }}>{contenu}</Link>;
+        return <div key={n.id} className={cls} style={{ cursor: "default" }} onClick={() => marquerLu(n.id)}>{contenu}</div>;
       })}
       <div className="axd-modal__foot" style={{ justifyContent: "flex-start" }}>
         <button type="button" className="axd-btn axd-btn--plain axd-btn--sm" onClick={() => { onClose(); ouvrirReglagePush(); }}>{t("Notifications sur cet appareil")}</button>
