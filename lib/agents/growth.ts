@@ -178,11 +178,11 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
       }
 
       const messages: Record<string, string> = {
-        promotion: `🔥 PROMO EXCEPTIONNELLE chez ${tenant?.nomBoutique} !\n\n${produit ? `✨ ${produit.nom} à seulement ${produit.prix} ${devise}` : "Des réductions incroyables sur tout le catalogue"}\n${args.code_promo ? `\n🎁 Code : *${args.code_promo}*` : ""}\n\n📦 Livraison rapide\n💳 Paiement Mobile Money accepté\n\n👆 Commander : ${tenant?.whatsapp ? `wa.me/${tenant.whatsapp.replace(/\D/g, "")}` : "notre boutique"}`,
-        parrainage: `🌟 Invite tes amis, gagne de l'argent !\n\nChaque ami que tu nous envoies = *${args.code_promo ? `500 ${devise}` : "une surprise"} pour toi* 🎁\n\n${args.code_promo ? `Partage le code *${args.code_promo}*` : "Partage notre boutique"} et touche ta récompense dès la première commande de ton filleul.\n\n🛍️ ${tenant?.nomBoutique}`,
-        nouveau_produit: `🆕 NOUVEAU chez ${tenant?.nomBoutique} !\n\n${produit ? `🌟 *${produit.nom}*\n💰 ${produit.prix} ${devise} seulement\n\n${produit.description?.slice(0, 100) ?? ""}` : "Découvrez nos nouveautés"}\n\n${args.code_promo ? `🎁 Code promo : *${args.code_promo}*` : ""}\n📲 Commander maintenant !`,
+        promotion: `🔥 PROMO EXCEPTIONNELLE chez ${tenant?.nomBoutique} !\n\n${produit ? `${produit.nom} à seulement ${produit.prix} ${devise}` : "Des réductions incroyables sur tout le catalogue"}\n${args.code_promo ? `\n🎁 Code : *${args.code_promo}*` : ""}\n\n📦 Livraison rapide\n💳 Paiement Mobile Money accepté\n\n👆 Commander : ${tenant?.whatsapp ? `wa.me/${tenant.whatsapp.replace(/\D/g, "")}` : "notre boutique"}`,
+        parrainage: `Invite tes amis, gagne de l'argent !\n\nChaque ami que tu nous envoies = *${args.code_promo ? `500 ${devise}` : "une surprise"} pour toi* 🎁\n\n${args.code_promo ? `Partage le code *${args.code_promo}*` : "Partage notre boutique"} et touche ta récompense dès la première commande de ton filleul.\n\n🛍️ ${tenant?.nomBoutique}`,
+        nouveau_produit: `🆕 NOUVEAU chez ${tenant?.nomBoutique} !\n\n${produit ? `*${produit.nom}*\n💰 ${produit.prix} ${devise} seulement\n\n${produit.description?.slice(0, 100) ?? ""}` : "Découvrez nos nouveautés"}\n\n${args.code_promo ? `🎁 Code promo : *${args.code_promo}*` : ""}\n📲 Commander maintenant !`,
         evenement: `🎊 Offre spéciale pour les fêtes !\n\n${tenant?.nomBoutique} vous gâte avec des prix exceptionnels 🎁\n${args.code_promo ? `\nCode : *${args.code_promo}*` : ""}\n\n⏰ Offre limitée — ne ratez pas ça !`,
-        relance: `Bonjour ! 👋\n\nNous pensons à vous chez ${tenant?.nomBoutique} 🌟\n\n${args.code_promo ? `Profitez de *${args.code_promo}* pour votre prochaine commande 🎁` : "Revenez découvrir nos nouveautés !"}\n\n📲 On reste disponibles sur WhatsApp !`,
+        relance: `Bonjour ! 👋\n\nNous pensons à vous chez ${tenant?.nomBoutique}\n\n${args.code_promo ? `Profitez de *${args.code_promo}* pour votre prochaine commande 🎁` : "Revenez découvrir nos nouveautés !"}\n\n📲 On reste disponibles sur WhatsApp !`,
       };
 
       return { succes: true, resultat: messages[args.objectif] ?? messages.promotion };

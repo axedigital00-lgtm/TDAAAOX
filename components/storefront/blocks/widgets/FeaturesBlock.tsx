@@ -1,3 +1,4 @@
+import { IconeAvantage } from "@/components/storefront/IconeAvantage";
 import type { BlockRenderProps } from "../types";
 
 export function FeaturesBlock({ id, config, colors: c }: BlockRenderProps) {
@@ -9,7 +10,7 @@ export function FeaturesBlock({ id, config, colors: c }: BlockRenderProps) {
       <div className="grid grid-cols-1 @min-[640px]:grid-cols-3 gap-8">
         {(config?.items ?? []).map((item: any, i: number) => (
           <div key={i} className="flex flex-col items-center text-center gap-3 p-6 rounded-2xl" style={{ background: `${c.accent}08`, border: `1px solid ${c.accent}15` }}>
-            <span className="text-3xl">{item.icone}</span>
+            <IconeAvantage icone={item.icone} taille={30} couleur={c.accent} />
             <p className="font-bold text-sm">{item.titre}</p>
             <p className="text-sm" style={{ opacity: 0.6 }}>{item.description}</p>
           </div>

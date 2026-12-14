@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { IconeAvantage } from "@/components/storefront/IconeAvantage";
 import { prisma } from "@/lib/prisma";
 import { boutiqueVisible } from "@/lib/tenant";
 import { notFound } from "next/navigation";
@@ -318,7 +319,7 @@ export default async function StorefrontPage({ params }: Props) {
               <div className="ax-confiance-marquee-track">
                 {[...confianceItems, ...confianceItems].map((b, i) => (
                   <div key={i} className="flex items-center gap-2.5 flex-shrink-0 px-6 sm:px-8">
-                    <span className="text-xl">{t(b.icone)}</span>
+                    <IconeAvantage icone={b.icone} couleur={c.accent} />
                     <div>
                       <p className="font-semibold text-sm whitespace-nowrap" style={{ color: c.texte }}>{t(b.titre)}</p>
                       <p className="text-xs whitespace-nowrap" style={{ color: c.texte, opacity: 0.5 }}>{t(b.texte)}</p>
@@ -337,7 +338,7 @@ export default async function StorefrontPage({ params }: Props) {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {confianceItems.map((b, i) => (
                 <div key={i} className="flex flex-col items-center gap-2 text-center p-5 rounded-2xl" style={{ background: c.fond, border: `1px solid ${c.accent}15` }}>
-                  <span className="text-2xl">{t(b.icone)}</span>
+                  <IconeAvantage icone={b.icone} couleur={c.accent} />
                   <p className="font-semibold text-sm" style={{ color: c.texte }}>{t(b.titre)}</p>
                   <p className="text-xs" style={{ color: c.texte, opacity: 0.5 }}>{t(b.texte)}</p>
                 </div>
@@ -347,7 +348,7 @@ export default async function StorefrontPage({ params }: Props) {
             <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
               {confianceItems.map((b, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <span className="text-lg">{t(b.icone)}</span>
+                  <IconeAvantage icone={b.icone} couleur={c.accent} />
                   <span className="text-sm font-medium" style={{ color: c.texte }}>{t(b.titre)}</span>
                 </div>
               ))}
@@ -356,7 +357,7 @@ export default async function StorefrontPage({ params }: Props) {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
               {confianceItems.map((b, i) => (
                 <div key={i} className="flex flex-col items-center gap-2">
-                  <span className="text-2xl">{t(b.icone)}</span>
+                  <IconeAvantage icone={b.icone} couleur={c.accent} />
                   <p className="font-semibold text-sm" style={{ color: c.texte }}>{t(b.titre)}</p>
                   <p className="text-xs" style={{ color: c.texte, opacity: 0.5 }}>{t(b.texte)}</p>
                 </div>

@@ -230,7 +230,7 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
         if (await envoyerEmail({
           from: `${tenant.nomBoutique} <noreply@axsoafrica.com>`,
           to: client.email,
-          subject: client.nom ? `${client.nom}, on pense à toi 🌟` : "Une offre spéciale pour toi 🌟",
+          subject: client.nom ? `${client.nom}, on pense à toi` : "Une offre spéciale pour toi",
           html: `<p>Bonjour ${client.nom ?? "cher(e) client(e)"},</p>
 <p>Nous avons remarqué que vous n'avez pas encore finalisé votre commande chez <strong>${tenant.nomBoutique}</strong>.</p>
 ${args.code_promo ? `<p>Profitez de <strong>${args.code_promo}</strong> pour obtenir une réduction exclusive !</p>` : ""}

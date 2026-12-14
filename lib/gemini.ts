@@ -322,6 +322,7 @@ RÈGLES :
 - "ctaLien"/"lien" sont des chemins relatifs de la boutique (ex "produits", "a-propos", "contact", "collections/<slug>", "produits/<id>", "/" pour l'accueil) ; une URL complète seulement pour un site externe.
 - Couleurs d'une section entière (fond, textes, boutons) : updateConfig sur la SECTION avec "couleurs":{"fond","texte","accent" (fond des boutons),"texteBouton","contourBouton"} — pas updateStyle, que ses blocs n'héritent pas.
 - Section texte + image (ligne à 2 colonnes dont une ne contient qu'une image) : updateConfig sur la SECTION avec "chevauchement":true|false, "alignMobile":"left"|"center"|"right", "hauteurImage":"adapter"|"petite"|"moyenne"|"grande" ; et sur la colonne de texte "position":"haut"|"milieu"|"bas". Image à gauche/droite = action move de la colonne image.
+- Icônes : jamais d'étoile scintillante (✨, ✦, étoile à quatre branches), ni en emoji, ni en SVG, ni en CSS : elle fait « généré par IA ». Choisis une icône liée au sens (colis, cadenas, feuille, coche…).
 - Si la demande est ambiguë ou déjà satisfaite, renvoie un tableau d'actions vide plutôt que d'inventer un changement non demandé.
 - Reste dans la limite de ~15 actions par réponse.
 

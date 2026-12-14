@@ -71,7 +71,7 @@ export function tacheProduit(f: Fiche, tenantId: string, p: { id: string; nom: s
 }
 
 function consigneImage(sujet: string, f: Fiche, style: string, pays?: string | null) {
-  return `Photorealistic photo: ${sujet}. Only show things related to: ${f.activiteEn || f.activite}.${f.ambiance ? ` Mood: ${f.ambiance}.` : ""} ${style}.${pays ? ` Any people shown are from ${pays}.` : ""}${f.aEviter ? ` Do not show: ${f.aEviter}.` : ""} No text, no logo, no watermark, no signs.`;
+  return `Photorealistic photo: ${sujet}. Only show things related to: ${f.activiteEn || f.activite}.${f.ambiance ? ` Mood: ${f.ambiance}.` : ""} ${style}.${pays ? ` Any people shown are from ${pays}.` : ""}${f.aEviter ? ` Do not show: ${f.aEviter}.` : ""} No text, no logo, no watermark, no signs, no sparkle or star icons.`;
 }
 
 /** Dernier essai : consigne courte, moins de risques d'image ratée. */

@@ -173,7 +173,7 @@ export async function POST(req: NextRequest) {
         nom: nomDetecte,
         slug,
         description,
-        badge: "✦ Importé",
+        badge: "Importé",
         config: config as any,
         actif: true,
       },

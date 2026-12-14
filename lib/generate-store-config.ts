@@ -113,15 +113,15 @@ const TR: Record<Langue, {
 
 // ─── Hero content bilingue par catégorie ──────────────────────────────────────
 const HERO_EN: Partial<Record<CategoryType, (nom: string) => { titre: string; sousTitre: string; ctaTexte: string; annonce: string }>> = {
-  fashion:  (nom) => ({ titre: `${nom} — Your Style, Your Identity`, sousTitre: "Carefully curated pieces to reveal your unique personality", ctaTexte: "Shop the Collection", annonce: `✦ Free delivery over 50$ ✦ -10% on your first order with WELCOME ✦ 14-day returns` }),
-  beauty:   (nom) => ({ titre: `${nom} — Natural Beauty Revealed`, sousTitre: "Premium skincare crafted to celebrate your authentic beauty, naturally", ctaTexte: "Shop My Skincare", annonce: `✨ Free shipping over 30$ ✨ 100% natural formulas ✨ Satisfied or refunded` }),
-  food:     (nom) => ({ titre: `${nom} — Authentic Flavours`, sousTitre: "Fresh products sourced from local farmers, delivered straight to you", ctaTexte: "Order Now", annonce: `🌿 Fresh products delivered in 24h ✦ 100% natural, no preservatives ✦ Order before 12pm for same-day delivery` }),
-  tech:     (nom) => ({ titre: `${nom} — Innovation Within Reach`, sousTitre: "The best tech products at the best price, with authenticity guarantee and reactive support", ctaTexte: "Browse Catalogue", annonce: `🔒 100% genuine products ✦ Express 24h delivery ✦ Responsive support` }),
-  jewelry:  (nom) => ({ titre: `${nom} — Wear Your Story`, sousTitre: "Handcrafted jewellery that celebrates your heritage and elegance", ctaTexte: "Discover Collections", annonce: `✦ Free gift wrapping ✦ Authenticity certificate ✦ 30-day returns` }),
-  home:     (nom) => ({ titre: `${nom} — Your Interior, Your Signature`, sousTitre: "Furniture and decor carefully selected to create your ideal living space", ctaTexte: "Explore the Store", annonce: `🏠 Home delivery ✦ Assembly included on selection ✦ 30-day satisfaction guarantee` }),
-  health:   (nom) => ({ titre: `${nom} — Your Wellbeing First`, sousTitre: "Quality health and wellness products selected by experts for your daily routine", ctaTexte: "Shop Wellness", annonce: `✦ Authentic certified products ✦ Expert advice included ✦ Fast delivery` }),
-  services: (nom) => ({ titre: `${nom} — Expertise That Makes the Difference`, sousTitre: "Professional services delivered on time, every time, with results guaranteed", ctaTexte: "View Our Services", annonce: `⚡ Results guaranteed ✦ Secure payment ✦ Start within 48h ✦ Unlimited revisions` }),
-  general:  (nom) => ({ titre: `${nom} — Quality, Simply`, sousTitre: "Carefully selected products to satisfy you with every order and unbeatable service", ctaTexte: "Shop Now", annonce: `✦ Fast delivery 24-48h ✦ Secure payment ✦ Satisfaction guaranteed ✦ 7/7 support` }),
+  fashion:  (nom) => ({ titre: `${nom} — Your Style, Your Identity`, sousTitre: "Carefully curated pieces to reveal your unique personality", ctaTexte: "Shop the Collection", annonce: `Free delivery over 50$ • -10% on your first order with WELCOME • 14-day returns` }),
+  beauty:   (nom) => ({ titre: `${nom} — Natural Beauty Revealed`, sousTitre: "Premium skincare crafted to celebrate your authentic beauty, naturally", ctaTexte: "Shop My Skincare", annonce: `Free shipping over 30$ • 100% natural formulas • Satisfied or refunded` }),
+  food:     (nom) => ({ titre: `${nom} — Authentic Flavours`, sousTitre: "Fresh products sourced from local farmers, delivered straight to you", ctaTexte: "Order Now", annonce: `🌿 Fresh products delivered in 24h • 100% natural, no preservatives • Order before 12pm for same-day delivery` }),
+  tech:     (nom) => ({ titre: `${nom} — Innovation Within Reach`, sousTitre: "The best tech products at the best price, with authenticity guarantee and reactive support", ctaTexte: "Browse Catalogue", annonce: `🔒 100% genuine products • Express 24h delivery • Responsive support` }),
+  jewelry:  (nom) => ({ titre: `${nom} — Wear Your Story`, sousTitre: "Handcrafted jewellery that celebrates your heritage and elegance", ctaTexte: "Discover Collections", annonce: `Free gift wrapping • Authenticity certificate • 30-day returns` }),
+  home:     (nom) => ({ titre: `${nom} — Your Interior, Your Signature`, sousTitre: "Furniture and decor carefully selected to create your ideal living space", ctaTexte: "Explore the Store", annonce: `🏠 Home delivery • Assembly included on selection • 30-day satisfaction guarantee` }),
+  health:   (nom) => ({ titre: `${nom} — Your Wellbeing First`, sousTitre: "Quality health and wellness products selected by experts for your daily routine", ctaTexte: "Shop Wellness", annonce: `Authentic certified products • Expert advice included • Fast delivery` }),
+  services: (nom) => ({ titre: `${nom} — Expertise That Makes the Difference`, sousTitre: "Professional services delivered on time, every time, with results guaranteed", ctaTexte: "View Our Services", annonce: `⚡ Results guaranteed • Secure payment • Start within 48h • Unlimited revisions` }),
+  general:  (nom) => ({ titre: `${nom} — Quality, Simply`, sousTitre: "Carefully selected products to satisfy you with every order and unbeatable service", ctaTexte: "Shop Now", annonce: `Fast delivery 24-48h • Secure payment • Satisfaction guaranteed • 7/7 support` }),
 };
 
 // ─── Sections homepage par catégorie ──────────────────────────────────────────
@@ -151,10 +151,10 @@ function buildHomeSections(type: CategoryType, nom: string, langue: Langue = "fr
   };
 
   const fashionSections = {
-    annonce: { actif: true, texte: heroEn?.annonce ?? `✦ Livraison gratuite dès 25 000 XOF ✦ -10% sur votre 1ère commande avec BIENVENUE ✦ Retour 14 jours`, couleurFond: "#111111", couleurTexte: "#F5A623" },
+    annonce: { actif: true, texte: heroEn?.annonce ?? `Livraison gratuite dès 25 000 XOF • -10% sur votre 1ère commande avec BIENVENUE • Retour 14 jours`, couleurFond: "#111111", couleurTexte: "#F5A623" },
     hero: { actif: true, style: "fullscreen" as const, titre: heroEn?.titre ?? `${nomCourt} — Votre style, votre identité`, sousTitre: heroEn?.sousTitre ?? "Des pièces soigneusement sélectionnées pour révéler votre personnalité unique", ctaTexte: heroEn?.ctaTexte ?? "Découvrir la collection", ctaLien: "produits", overlay: 55, hauteur: "100vh" as const, textPosition: "center" as const, showSecondCta: true, secondCtaTexte: langue === "en" ? "View Collections" : "Voir les collections", secondCtaLien: "collections" },
     confiance: { ...base.confiance },
-    vedettes: { actif: true, titre: langue === "en" ? `✦ ${t.vedettes}` : "✦ Nos Best-Sellers", nombre: 8, triPar: "ventes" as const, colonnes: 4, layout: "grid" as const, showRatings: true, showSoldCount: true },
+    vedettes: { actif: true, titre: langue === "en" ? `${t.vedettes}` : "Nos Best-Sellers", nombre: 8, triPar: "ventes" as const, colonnes: 4, layout: "grid" as const, showRatings: true, showSoldCount: true },
     collections: { actif: true, titre: langue === "en" ? "Explore Collections" : "Explorer nos collections", layout: "masonry" as const },
     about: { actif: true, titre: `L'histoire de ${nomCourt}`, texte: "Née d'une passion pour la mode authentique, notre boutique propose une sélection de pièces uniques qui allient élégance et accessibilité. Chaque article est choisi avec soin pour vous offrir le meilleur.", layout: "image-right" as const },
     promo: { actif: true, titre: "Nouvelle collection", texte: "Découvrez nos dernières arrivées avant tout le monde — pièces exclusives en quantité limitée", ctaTexte: "Voir les nouveautés", style: "gradient" as const },
@@ -164,12 +164,12 @@ function buildHomeSections(type: CategoryType, nom: string, langue: Langue = "fr
   };
 
   const beautySections = {
-    annonce: { actif: true, texte: heroEn?.annonce ?? `✨ Livraison offerte dès 15 000 XOF ✨ Formules 100% naturelles ✨ Satisfaite ou remboursée`, couleurFond: "#7c3aed", couleurTexte: "#ffffff" },
+    annonce: { actif: true, texte: heroEn?.annonce ?? `Livraison offerte dès 15 000 XOF • Formules 100% naturelles • Satisfaite ou remboursée`, couleurFond: "#7c3aed", couleurTexte: "#ffffff" },
     hero: { actif: true, style: "split" as const, titre: heroEn?.titre ?? `${nomCourt} — La beauté naturelle révélée`, sousTitre: heroEn?.sousTitre ?? "Des soins premium formulés pour sublimer votre beauté authentique, naturellement", ctaTexte: heroEn?.ctaTexte ?? "Découvrir mes soins", ctaLien: "produits", overlay: 40, hauteur: "80vh" as const, textPosition: "left" as const, showSecondCta: true, secondCtaTexte: langue === "en" ? "Beauty Routine" : "Routine beauté", secondCtaLien: "collections" },
     confiance: { actif: true, layout: "icons" as const, items: langue === "en"
       ? [{ icone: "🌿", titre: "100% Natural", texte: "Vegan formulas, paraben-free" },{ icone: "🔬", titre: "Derm. tested", texte: "Validated by dermatologists" },{ icone: "🚀", titre: "24h Delivery", texte: "Shipped fast" },{ icone: "↩️", titre: "Satisfied or refunded", texte: "30 days to try" }]
       : [{ icone: "🌿", titre: "100% naturel", texte: "Formules vegan, sans parabènes" },{ icone: "🔬", titre: "Testé dermo", texte: "Validé par des dermatologues" },{ icone: "🚀", titre: "Livraison 24h", texte: "Expédiée rapidement" },{ icone: "↩️", titre: "Satisfaite ou remboursée", texte: "30 jours pour essayer" }] },
-    vedettes: { actif: true, titre: langue === "en" ? `✨ ${t.vedettes}` : "✨ Nos soins best-sellers", nombre: 8, triPar: "ventes" as const, colonnes: 4, layout: "grid" as const, showRatings: true },
+    vedettes: { actif: true, titre: langue === "en" ? `${t.vedettes}` : "Nos soins best-sellers", nombre: 8, triPar: "ventes" as const, colonnes: 4, layout: "grid" as const, showRatings: true },
     collections: { actif: true, titre: langue === "en" ? "Your Beauty Routine" : "Votre routine beauté", layout: "grid" as const },
     about: { actif: true, titre: `L'ADN de ${nomCourt}`, texte: "Nous croyons que chaque peau est unique. C'est pourquoi nous formulons des soins naturels adaptés à la diversité des peaux africaines. Efficacité prouvée, ingrédients sourcés localement.", layout: "image-left" as const },
     promo: { actif: true, titre: "Votre routine offerte", texte: "Achetez 2 soins, obtenez le 3ème à -50% — composez votre routine idéale", ctaTexte: "Profiter de l'offre", style: "gradient" as const },
@@ -179,12 +179,12 @@ function buildHomeSections(type: CategoryType, nom: string, langue: Langue = "fr
   };
 
   const foodSections = {
-    annonce: { actif: true, texte: heroEn?.annonce ?? `🌿 Produits frais livrés sous 24h ✦ 100% naturels, sans conservateurs ✦ Commandez avant 12h pour livraison le jour même`, couleurFond: "#c2622d", couleurTexte: "#ffffff" },
+    annonce: { actif: true, texte: heroEn?.annonce ?? `🌿 Produits frais livrés sous 24h • 100% naturels, sans conservateurs • Commandez avant 12h pour livraison le jour même`, couleurFond: "#c2622d", couleurTexte: "#ffffff" },
     hero: { actif: true, style: "split" as const, titre: heroEn?.titre ?? `${nomCourt} — La saveur authentique`, sousTitre: heroEn?.sousTitre ?? "Des produits frais sélectionnés auprès de producteurs locaux, livrés directement chez vous", ctaTexte: heroEn?.ctaTexte ?? "Commander maintenant", ctaLien: "produits", overlay: 35, hauteur: "70vh" as const, textPosition: "left" as const },
     confiance: { actif: true, layout: "icons" as const, items: langue === "en"
       ? [{ icone: "🌿", titre: "100% Natural", texte: "No artificial preservatives" },{ icone: "🏡", titre: "Local Farmers", texte: "Short supply chain, freshness guaranteed" },{ icone: "❄️", titre: "Cold Chain", texte: "Temperature-controlled delivery" },{ icone: "📦", titre: "24h Delivery", texte: "Shipped within 24h" }]
       : [{ icone: "🌿", titre: "100% naturel", texte: "Sans conservateurs artificiels" },{ icone: "🏡", titre: "Producteurs locaux", texte: "Circuit court, frais garanti" },{ icone: "❄️", titre: "Chaîne du froid", texte: "Livraison température contrôlée" },{ icone: "📦", titre: "Livraison 24h", texte: "Expédiée sous 24h" }] },
-    vedettes: { actif: true, titre: langue === "en" ? `🌟 ${t.vedettes}` : "🌟 Nos incontournables", nombre: 8, triPar: "ventes" as const, colonnes: 4, layout: "grid" as const, showRatings: true },
+    vedettes: { actif: true, titre: langue === "en" ? `${t.vedettes}` : "Nos incontournables", nombre: 8, triPar: "ventes" as const, colonnes: 4, layout: "grid" as const, showRatings: true },
     collections: { actif: true, titre: t.collections, layout: "grid" as const },
     about: { actif: true, titre: `L'histoire de ${nomCourt}`, texte: "Nous travaillons avec des producteurs locaux pour vous apporter des produits frais, naturels et de qualité. Notre engagement : vous dire d'où viennent vos aliments.", layout: "image-right" as const },
     promo: { actif: true, titre: "Panier saveurs", texte: "Composez votre panier de produits frais — livraison offerte dès 20 000 XOF", ctaTexte: "Composer mon panier", style: "split" as const },
@@ -194,7 +194,7 @@ function buildHomeSections(type: CategoryType, nom: string, langue: Langue = "fr
   };
 
   const techSections = {
-    annonce: { actif: true, texte: heroEn?.annonce ?? `🔒 Produits 100% authentiques ✦ Livraison express 24h ✦ SAV réactif`, couleurFond: "#00b4d8", couleurTexte: "#ffffff" },
+    annonce: { actif: true, texte: heroEn?.annonce ?? `🔒 Produits 100% authentiques • Livraison express 24h • SAV réactif`, couleurFond: "#00b4d8", couleurTexte: "#ffffff" },
     hero: { actif: true, style: "centered" as const, titre: heroEn?.titre ?? `${nomCourt} — L'innovation à votre portée`, sousTitre: heroEn?.sousTitre ?? "Les meilleurs produits tech au meilleur prix, avec garantie d'authenticité et SAV réactif", ctaTexte: heroEn?.ctaTexte ?? "Explorer le catalogue", ctaLien: "produits", overlay: 60, hauteur: "80vh" as const, textPosition: "center" as const, showSecondCta: true, secondCtaTexte: langue === "en" ? "Our Guarantees" : "Nos garanties", secondCtaLien: "collections" },
     confiance: { actif: true, layout: "icons" as const, items: langue === "en"
       ? [{ icone: "✅", titre: "100% Genuine", texte: "Authenticity certificate guaranteed" },{ icone: "🛡️", titre: "Responsive support", texte: "We answer quickly" },{ icone: "🚀", titre: "24h Delivery", texte: "Secure packaging" },{ icone: "🔄", titre: "30-Day Returns", texte: "Guaranteed refund" }]
@@ -209,10 +209,10 @@ function buildHomeSections(type: CategoryType, nom: string, langue: Langue = "fr
   };
 
   const homeSections = {
-    annonce: { actif: true, texte: heroEn?.annonce ?? `🏠 Livraison à domicile ✦ Montage offert sur sélection ✦ Satisfaction garantie 30 jours`, couleurFond: "#4ade80", couleurTexte: "#071a0b" },
+    annonce: { actif: true, texte: heroEn?.annonce ?? `🏠 Livraison à domicile • Montage offert sur sélection • Satisfaction garantie 30 jours`, couleurFond: "#4ade80", couleurTexte: "#071a0b" },
     hero: { actif: true, style: "split" as const, titre: heroEn?.titre ?? `${nomCourt} — Votre intérieur, votre signature`, sousTitre: heroEn?.sousTitre ?? "Des meubles et décorations soigneusement sélectionnés pour créer votre espace de vie idéal", ctaTexte: heroEn?.ctaTexte ?? "Explorer la boutique", ctaLien: "produits", overlay: 35, hauteur: "80vh" as const, textPosition: "left" as const },
     confiance: { ...base.confiance },
-    vedettes: { actif: true, titre: "✨ Nos best-sellers déco", nombre: 8, triPar: "ventes" as const, colonnes: 4, layout: "grid" as const },
+    vedettes: { actif: true, titre: "Nos best-sellers déco", nombre: 8, triPar: "ventes" as const, colonnes: 4, layout: "grid" as const },
     collections: { actif: true, titre: "Par pièce de vie", layout: "grid" as const },
     about: { actif: true, titre: `L'univers ${nomCourt}`, texte: "Convaincus que votre intérieur doit refléter votre personnalité, nous sélectionnons des pièces alliant design contemporain et matières durables. Chaque produit est testé avant d'intégrer notre catalogue.", layout: "image-right" as const },
     promo: { actif: true, titre: "Rénovation printemps", texte: "Jusqu'à -30% sur une sélection de meubles et décorations — offre limitée", ctaTexte: "Profiter des offres", style: "gradient" as const },
@@ -222,7 +222,7 @@ function buildHomeSections(type: CategoryType, nom: string, langue: Langue = "fr
   };
 
   const servicesSections = {
-    annonce: { actif: true, texte: heroEn?.annonce ?? `⚡ Résultats garantis ✦ Paiement sécurisé ✦ Démarrage sous 48h ✦ Révisions illimitées`, couleurFond: "#7c3aed", couleurTexte: "#ffffff" },
+    annonce: { actif: true, texte: heroEn?.annonce ?? `⚡ Résultats garantis • Paiement sécurisé • Démarrage sous 48h • Révisions illimitées`, couleurFond: "#7c3aed", couleurTexte: "#ffffff" },
     hero: { actif: true, style: "centered" as const, titre: heroEn?.titre ?? `${nomCourt} — L'expertise qui fait la différence`, sousTitre: heroEn?.sousTitre ?? "Des prestations professionnelles calibrées pour dépasser vos attentes, livrées dans les délais", ctaTexte: heroEn?.ctaTexte ?? "Voir nos prestations", ctaLien: "produits", overlay: 50, hauteur: "80vh" as const, textPosition: "center" as const, showSecondCta: true, secondCtaTexte: langue === "en" ? "Contact Us" : "Nous contacter", secondCtaLien: "contact" },
     confiance: { actif: true, layout: "icons" as const, items: [{ icone: "✅", titre: "Résultat garanti", texte: "Révisions jusqu'à satisfaction" },{ icone: "⚡", titre: "Démarrage 48h", texte: "Rapidité & réactivité" },{ icone: "🔒", titre: "Confidentialité", texte: "Vos données protégées" },{ icone: "🏆", titre: "Expertise certifiée", texte: "Professionnels qualifiés" }] },
     vedettes: { actif: true, titre: "Nos prestations phares", nombre: 6, triPar: "ventes" as const, colonnes: 3, layout: "grid" as const },
@@ -267,22 +267,22 @@ function buildHomeSections(type: CategoryType, nom: string, langue: Langue = "fr
       customSections: [],
     },
     jewelry: {
-      sections: { ...fashionSections, annonce: { actif: true, texte: `💎 Bijoux authentiques ✦ Livraison sécurisée sous 24h ✦ Écrin offert ✦ Certificat d'authenticité`, couleurFond: "#1a0e00", couleurTexte: "#f5a623" }, hero: { actif: true, style: "fullscreen" as const, titre: `${nomCourt} — Chaque bijou raconte une histoire`, sousTitre: "Des créations d'exception façonnées par des maîtres joailliers, pour vos moments précieux", ctaTexte: "Découvrir les collections", ctaLien: "produits", overlay: 50, hauteur: "100vh" as const, textPosition: "center" as const } },
+      sections: { ...fashionSections, annonce: { actif: true, texte: `💎 Bijoux authentiques • Livraison sécurisée sous 24h • Écrin offert • Certificat d'authenticité`, couleurFond: "#1a0e00", couleurTexte: "#f5a623" }, hero: { actif: true, style: "fullscreen" as const, titre: `${nomCourt} — Chaque bijou raconte une histoire`, sousTitre: "Des créations d'exception façonnées par des maîtres joailliers, pour vos moments précieux", ctaTexte: "Découvrir les collections", ctaLien: "produits", overlay: 50, hauteur: "100vh" as const, textPosition: "center" as const } },
       sectionOrder: ["annonce","hero","confiance","vedettes","collections","about","promo","avis","newsletter"],
       customSections: [],
     },
     kids: {
-      sections: { ...fashionSections, annonce: { actif: true, texte: `👶 Produits certifiés CE ✦ Matériaux non toxiques ✦ Livraison sécurisée ✦ Retour 14 jours`, couleurFond: "#f59e0b", couleurTexte: "#ffffff" } },
+      sections: { ...fashionSections, annonce: { actif: true, texte: `👶 Produits certifiés CE • Matériaux non toxiques • Livraison sécurisée • Retour 14 jours`, couleurFond: "#f59e0b", couleurTexte: "#ffffff" } },
       sectionOrder: ["annonce","hero","confiance","vedettes","collections","about","promo","avis","faq","newsletter"],
       customSections: [],
     },
     health: {
-      sections: { ...beautySections, annonce: { actif: true, texte: `🌿 Formules naturelles certifiées ✦ Testées cliniquement ✦ Satisfait ou remboursé 30 jours`, couleurFond: "#15803d", couleurTexte: "#ffffff" } },
+      sections: { ...beautySections, annonce: { actif: true, texte: `🌿 Formules naturelles certifiées • Testées cliniquement • Satisfait ou remboursé 30 jours`, couleurFond: "#15803d", couleurTexte: "#ffffff" } },
       sectionOrder: ["annonce","hero","confiance","vedettes","about","promo","avis","faq","newsletter"],
       customSections: [],
     },
     sport: {
-      sections: { ...techSections, annonce: { actif: true, texte: `⚡ Équipements pro ✦ Livraison express 24h ✦ Guide des tailles offert ✦ Retour 30 jours`, couleurFond: "#0a0a0a", couleurTexte: "#F5A623" } },
+      sections: { ...techSections, annonce: { actif: true, texte: `⚡ Équipements pro • Livraison express 24h • Guide des tailles offert • Retour 30 jours`, couleurFond: "#0a0a0a", couleurTexte: "#F5A623" } },
       sectionOrder: ["annonce","hero","confiance","vedettes","collections","promo","avis","about","newsletter"],
       customSections: [
       ],
@@ -305,18 +305,18 @@ function buildHomeSections(type: CategoryType, nom: string, langue: Langue = "fr
       customSections: [],
     },
     books: {
-      sections: { ...fashionSections, annonce: { actif: true, texte: `📚 Livraison offerte dès 10 000 XOF ✦ Catalogue de 5000+ titres ✦ Livres neufs garantis`, couleurFond: "#c2622d", couleurTexte: "#ffffff" } },
+      sections: { ...fashionSections, annonce: { actif: true, texte: `📚 Livraison offerte dès 10 000 XOF • Catalogue de 5000+ titres • Livres neufs garantis`, couleurFond: "#c2622d", couleurTexte: "#ffffff" } },
       sectionOrder: ["annonce","hero","confiance","vedettes","collections","about","avis","newsletter"],
       customSections: [],
     },
     auto: {
-      sections: { ...techSections, annonce: { actif: true, texte: `🔧 Pièces authentiques garanties ✦ Compatibilité vérifiée ✦ Livraison express ✦ SAV expert`, couleurFond: "#010d1f", couleurTexte: "#00b4d8" } },
+      sections: { ...techSections, annonce: { actif: true, texte: `🔧 Pièces authentiques garanties • Compatibilité vérifiée • Livraison express • SAV expert`, couleurFond: "#010d1f", couleurTexte: "#00b4d8" } },
       sectionOrder: ["annonce","hero","confiance","vedettes","collections","promo","faq","avis","newsletter"],
       customSections: [],
     },
     general: {
       sections: {
-        annonce: { actif: true, texte: heroEn?.annonce ?? `✦ Livraison rapide 24-48h ✦ Paiement sécurisé ✦ Satisfaction garantie ✦ Support 7j/7`, couleurFond: "#c2622d", couleurTexte: "#ffffff" },
+        annonce: { actif: true, texte: heroEn?.annonce ?? `Livraison rapide 24-48h • Paiement sécurisé • Satisfaction garantie • Support 7j/7`, couleurFond: "#c2622d", couleurTexte: "#ffffff" },
         hero: { actif: true, style: "split" as const, titre: heroEn?.titre ?? `${nomCourt} — La qualité, simplement`, sousTitre: heroEn?.sousTitre ?? "Des produits soigneusement sélectionnés pour vous satisfaire à chaque commande, avec un service client irréprochable", ctaTexte: heroEn?.ctaTexte ?? "Découvrir nos produits", ctaLien: "produits", overlay: 35, hauteur: "80vh" as const, textPosition: "left" as const },
         confiance: { ...base.confiance },
         vedettes: { actif: true, titre: t.vedettes, nombre: 8, triPar: "ventes" as const, colonnes: 4, layout: "grid" as const, showRatings: true },
@@ -383,7 +383,7 @@ export function buildAboutContactPages(type: CategoryType, nom: string, langue: 
             : `${nomCourt} est né d'une passion pour la mode qui raconte une histoire. Nous sélectionnons chaque pièce avec exigence pour qu'elle vous accompagne bien au-delà d'une saison.`
         ),
         features("about_features", 3, en ? "Why choose us" : "Pourquoi nous faire confiance", [
-          { icone: "✦", titre: en ? "Premium quality" : "Qualité premium", texte: en ? "Materials carefully selected for lasting comfort." : "Des matières soigneusement sélectionnées pour un confort durable." },
+          { icone: "✓", titre: en ? "Premium quality" : "Qualité premium", texte: en ? "Materials carefully selected for lasting comfort." : "Des matières soigneusement sélectionnées pour un confort durable." },
           { icone: "🚀", titre: en ? "Fast delivery" : "Livraison rapide", texte: en ? "Shipped within 24h, tracked in real time." : "Expédiée sous 24h, suivi en temps réel." },
           { icone: "↩️", titre: en ? "Easy returns" : "Retours faciles", texte: en ? "Exchange or refund within 14 days." : "Échange ou remboursement sous 14 jours." },
         ]),

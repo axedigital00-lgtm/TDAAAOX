@@ -69,7 +69,7 @@ export default function OffresPage() {
               <p className="axd-muted" style={{ margin: 0, fontSize: 13 }}>{t("Calculées à partir de vos ventes des 60 derniers jours.")}</p>
               {suggestions.map((x) => (
                 <div key={x.titre} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderTop: "1px solid var(--color-border-secondary)" }}>
-                  <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600 }}>✨ {x.titre}</div><div className="axd-muted" style={{ fontSize: 13 }}>{x.raison}</div></div>
+                  <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 600 }}>{x.titre}</div><div className="axd-muted" style={{ fontSize: 13 }}>{x.raison}</div></div>
                   {x.offre.type && <Button size="sm" variant="primary" onClick={() => setEdition({ ...vide(x.offre.type!), ...x.offre })}>{t("Créer cette offre")}</Button>}
                 </div>
               ))}

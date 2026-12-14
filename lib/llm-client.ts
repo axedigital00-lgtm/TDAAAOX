@@ -12,6 +12,7 @@
  * generateSpeechGemini / generateImageGemini / startVideoGemini /
  * pollVideoGemini ci-dessous, ainsi que lib/image-gen.ts.
  */
+import { argumentsSansEtoile, sansEtoileIA } from "./etoile-ia";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { noterAppel, suivre, suivreFetch } from "@/lib/services-suivi/compteur";
 import { estQuota } from "@/lib/services-suivi/regles";
@@ -118,13 +119,13 @@ async function withGeminiModels<T>(run: (model: string) => Promise<T>): Promise<
 
 /** Supprime les balises de raisonnement interne que le modèle peut inclure dans ses réponses */
 function cleanModelResponse(text: string): string {
-  return text
+  return sansEtoileIA(text
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
     .replace(/<thinking>[\s\S]*?<\/thinking>/gi, "")
     .replace(/RÈGLES ABSOLUES\s*:[\s\S]*?(?=\n\n|$)/gm, "")
     .replace(/OUTILS DISPONIBLES[\s\S]*?(?=\n\n|$)/gm, "")
     .replace(/BOUTIQUE ACTIVE\s*:.*$/gm, "")
-    .trim();
+    .trim());
 }
 
 /** Convertit un schéma JSON (type: "object"/"string"/...) au format attendu par Gemini (Type: "OBJECT"/"STRING"/...) */
@@ -471,7 +472,7 @@ export async function* streamGemini(
 
 export async function completionAuto(messages: ChatMessage[], maxTokens = 800, json = false): Promise<CompletionResult> {
   // json : le mode JSON contraint de Gemini garantit la syntaxe, Claude n'est donc pas utilisé là.
-  if (claudeConfigure() && !json) try { return await completionClaude(messages, maxTokens); } catch (err) {
+  if (claudeConfigure() && !json) try { const r = await completionClaude(messages, maxTokens); return { ...r, text: sansEtoileIA(r.text) }; } catch (err) {
     console.warn("[llm-client] Claude indisponible, Gemini prend le relais:", err instanceof Error ? err.message.slice(0, 150) : err);
   }
   try {
@@ -484,7 +485,13 @@ export async function completionAuto(messages: ChatMessage[], maxTokens = 800, j
   }
 }
 
-export async function completionWithToolsAuto(
+/** Réponse du modèle (texte ou appels d'outils) sans l'étoile « IA ». */
+export async function completionWithToolsAuto(...a: Parameters<typeof completionAvecOutils>): Promise<CompletionWithToolsResult> {
+  const r = await completionAvecOutils(...a);
+  return { ...r, ...(r.text && { text: sansEtoileIA(r.text) }), ...(r.toolCalls && { toolCalls: r.toolCalls.map((c) => ({ ...c, arguments: argumentsSansEtoile(c.arguments) })) }) };
+}
+
+async function completionAvecOutils(
   messages: any[],
   tools: ToolDefinition[],
   maxTokens = 2000,

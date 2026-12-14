@@ -159,7 +159,7 @@ ${args.remise_exclusive ? `<div style="background:#f0f7ff;padding:15px;border-ra
 <strong style="font-size:24px;color:#1B4FD8">${args.remise_exclusive}% de remise</strong><br>
 <span>Sur votre prochaine commande — rien que pour vous</span>
 </div>` : ""}
-<p>Merci de votre confiance. Vous méritez le meilleur 🌟</p>
+<p>Merci de votre confiance. Vous méritez le meilleur</p>
 </div>`,
             })) envoyes++;
           }

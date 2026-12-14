@@ -125,7 +125,7 @@ export async function provisionerThemeDepuisLibrairie(params: {
       tenantId,
       nom: entree.nom,
       slug: `axso-design-${entree.fichier.replace(".html", "")}-${Date.now()}`,
-      badge: "✦ AXSO Design",
+      badge: "AXSO Design",
       description: nomBoutique ? `Design ${entree.nom} — ${nomBoutique}` : `Design ${entree.nom}`,
       config: config as any,
       actif: true,

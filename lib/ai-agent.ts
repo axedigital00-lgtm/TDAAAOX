@@ -98,7 +98,7 @@ Format JSON attendu :
         "titre": "Pourquoi nous choisir ?",
         "items": [
           { "icone": "🚀", "titre": "Livraison rapide", "description": "..." },
-          { "icone": "✨", "titre": "Qualité garantie", "description": "..." },
+          { "icone": "✓", "titre": "Qualité garantie", "description": "..." },
           { "icone": "🔒", "titre": "Paiement sécurisé", "description": "..." }
         ]
       }

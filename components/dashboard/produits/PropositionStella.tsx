@@ -2,8 +2,9 @@
 // Stella a reconnu le produit et propose son bouton d'achat et les informations à demander au client.
 // Le marchand retouche, accepte ou refuse : rien n'est enregistré avant.
 import { useEffect, useState } from "react";
-import { Check, Loader2, Sparkles } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { AxiaMark } from "@/components/dashboard/design-system/icons/Icon";
 import { useT } from "@/components/I18nProvider";
 import type { ChampCommande, Reglages } from "@/lib/reglages-produit";
 
@@ -40,7 +41,7 @@ export function PropositionStella({ produitId, onApplique }: { produitId: string
   return (
     <section className="axd-card axd-card--pad" aria-labelledby="proposition-stella" style={{ display: "grid", gap: 12, padding: 16 }}>
       <div>
-        <h2 id="proposition-stella" style={{ margin: 0, fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, color: "var(--color-text-strong)" }}><Sparkles size={16} />{t("Stella a reconnu votre produit")}</h2>
+        <h2 id="proposition-stella" style={{ margin: 0, fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center", gap: 8, color: "var(--color-text-strong)" }}><AxiaMark size={20} />{t("Stella a reconnu votre produit")}</h2>
         <p className="axd-muted" style={{ margin: "4px 0 0" }}>{t(p.raison)} {t("Rien n'est changé sans votre accord.")}</p>
       </div>
       <div>
