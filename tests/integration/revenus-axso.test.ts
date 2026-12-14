@@ -53,7 +53,7 @@ before(async () => {
   await prisma.proprietaireBoutique.create({ data: { userId: u.id, tenantId: t.id } });
   id.physique = (await prisma.produit.create({ data: { tenantId: t.id, nom: "Sac", slug: `sac-${X}`, prix: 80000, type: "physique", stock: 100, affiliationActive: true } })).id;
   id.digital = (await prisma.produit.create({ data: { tenantId: t.id, nom: "Ebook", slug: `ebook-${X}`, prix: 10000, type: "fichier", stock: 999 } })).id;
-  const prog = await prisma.programmeAffiliation.create({ data: { tenantId: t.id, nom: "Programme", actif: true, valeurCommission: 15 } });
+  const prog = await prisma.programmeAffiliation.create({ data: { tenantId: t.id, nom: "Programme", actif: true } });
   await prisma.affilie.create({ data: { tenantId: t.id, programmeId: prog.id, nom: "Kofi", email: `kofi-${X}@exemple.test`, codeParrainage: X.toUpperCase(), statut: "actif" } });
 });
 
@@ -82,13 +82,13 @@ test("une vente physique et une vente numérique : marchand, Axso et CA au franc
   assert.equal((await prisma.produit.findUnique({ where: { id: id.digital } }))?.ventes, 1);
 });
 
-test("vente apportée par un affilié : 15 % du prix du vendeur, pris sur sa part", async () => {
+test("vente apportée par un affilié : le marchand touche 20 % de son prix, l'affilié le reste", async () => {
   const avant = await wallet(id.tenant);
   id.cAffilie = await vendre({ produit: id.physique, prix: 88000, taux: 0.1, affiliation: X.toUpperCase() });
-  assert.equal((await wallet(id.tenant)).solde - avant.solde, 68000);
+  assert.equal((await wallet(id.tenant)).solde - avant.solde, 16000);
   const c = await prisma.commissionAffilie.findUnique({ where: { commandeId: id.cAffilie } });
-  assert.deepEqual([c?.montantCommission, c?.statut], [12000, "pending"]);
-  assert.equal(await commissionPrelevee({ tenantId: id.tenant }), 13300);
+  assert.deepEqual([c?.montantCommission, c?.statut], [64000, "pending"]);
+  assert.equal(await commissionPrelevee({ tenantId: id.tenant }), 65300);
 });
 
 test("abonnement et coins : encaissés une seule fois dans le portefeuille Axso", async () => {

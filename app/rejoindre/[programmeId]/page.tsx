@@ -8,7 +8,7 @@ export default async function RejoindrePage({ params }: { params: Promise<{ prog
   const [programme, session] = await Promise.all([
     prisma.programmeAffiliation.findUnique({
       where: { id: programmeId },
-      select: { id: true, actif: true, valeurCommission: true, tenantId: true, tenant: { select: { nomBoutique: true, logoUrl: true, statut: true } } },
+      select: { id: true, actif: true, tenantId: true, tenant: { select: { nomBoutique: true, logoUrl: true, statut: true } } },
     }),
     auth(),
   ]);
@@ -21,7 +21,6 @@ export default async function RejoindrePage({ params }: { params: Promise<{ prog
       tenantId={programme?.tenantId ?? ""}
       boutique={programme?.tenant.nomBoutique ?? ""}
       logoUrl={programme?.tenant.logoUrl ?? null}
-      taux={programme?.valeurCommission ?? 10}
     />
   );
 }

@@ -8,7 +8,7 @@ import { SCHEMAS, type CleReglage } from "@/lib/command-center/reglages";
 import { ZodError } from "zod";
 import { oublierPromo } from "@/lib/promo";
 
-const MODIFIABLES: CleReglage[] = ["seuils", "objectifs", "poids_sante", "activation", "rapports", "promo"];
+const MODIFIABLES: CleReglage[] = ["seuils", "objectifs", "poids_sante", "activation", "rapports", "promo", "affiliation"];
 
 export async function PUT(req: NextRequest) {
   const session = await getAdminSessionPour("reglages");

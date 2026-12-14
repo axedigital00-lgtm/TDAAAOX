@@ -66,7 +66,6 @@ export default async function CatalogueAffilie({ searchParams }: { searchParams:
             <div key={p.produitId} className="bg-white border border-gray-100 rounded-2xl overflow-hidden flex flex-col">
               <div className="relative aspect-square bg-[#F5F5F5]">
                 {p.image ? <img src={p.image} alt="" className="w-full h-full object-cover" /> : <Package size={30} className="absolute inset-0 m-auto text-[#DDD]" />}
-                <span className="absolute top-2 left-2 text-[10.5px] font-black px-2 py-1 rounded-lg bg-[#F5A623] text-[#111]">+{Math.round(p.taux * 100)} %</span>
                 {estNumerique(p.type) && <span className="absolute top-2 right-2 text-[9.5px] font-bold px-2 py-0.5 rounded-lg bg-black/60 text-white">{t("Numérique")}</span>}
               </div>
               <div className="p-3 flex flex-col flex-1 min-w-0">

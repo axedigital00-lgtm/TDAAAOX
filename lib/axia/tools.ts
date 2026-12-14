@@ -291,7 +291,6 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
         urlFournisseur: { type: "string", description: "Dropshipping : page du produit chez le fournisseur" },
         nomFournisseur: { type: "string", description: "Dropshipping : nom du fournisseur" },
         affiliationActive: { type: "boolean", description: "Produit ouvert aux affiliés" },
-        tauxCommissionAff: { type: "number", description: "Commission des affiliés en % (ex. 20)" },
         faq: { type: "array", items: { type: "object", properties: { question: { type: "string" }, reponse: { type: "string" } }, required: ["question", "reponse"] }, description: "Remplace la FAQ du produit" },
         variantes: {
           type: "array",
@@ -1490,7 +1489,6 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         if (body.champsCommande !== undefined) body.champsCommande = nettoyerChamps(body.champsCommande);
         // Comme le formulaire : un prix barré qui n'est pas au-dessus du prix est retiré.
         if (args.prixCompare !== undefined) body.prixCompare = Number(args.prixCompare) > Number(args.prix ?? p.prix) ? Number(args.prixCompare) : null;
-        if (args.tauxCommissionAff !== undefined) body.tauxCommissionAff = args.tauxCommissionAff ? Number(args.tauxCommissionAff) / 100 : null;
         if (args.metaTitle) body.metaTitle = String(args.metaTitle).slice(0, 60);
         if (args.metaDesc) body.metaDesc = String(args.metaDesc).slice(0, 155);
         if (args.images || args.ajouter_images || args.retirer_images) {

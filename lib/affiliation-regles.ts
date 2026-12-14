@@ -2,24 +2,21 @@
 // Modèle place de marché (Selar, Chariow) : un compte affilié, une commission prélevée sur la
 // vente payée en ligne, versée par Axso quand la vente est définitivement acquise.
 import { AVEC_CENTIMES } from "./changement-devise";
-import { TYPES_NUMERIQUES } from "./pricing";
+import { COMMISSION_NUMERIQUE, TYPES_NUMERIQUES } from "./pricing";
 import { SEQUESTRE_HEURES } from "./wallet-regles";
 
-/** Commission minimum imposée par Axso, en fraction du prix du vendeur. */
-export const TAUX_MIN_PHYSIQUE = 0.1;
-export const TAUX_MIN_NUMERIQUE = 0.2;
-
 export const estNumerique = (type?: string | null) => !!type && TYPES_NUMERIQUES.has(type);
-export const tauxMinimum = (type?: string | null) => (estNumerique(type) ? TAUX_MIN_NUMERIQUE : TAUX_MIN_PHYSIQUE);
+
+/** Part du marchand sur une vente d'affilié, en points du prix : fixée par Axso (Admin › Réglages), jamais par le marchand. */
+export const PART_MARCHAND_DEFAUT = 20;
 
 /**
- * Taux d'un produit : celui du produit, sinon le taux par défaut de la boutique (en points, ex. 15),
- * jamais sous le minimum Axso de son type.
+ * Part de l'affilié, en fraction du prix du vendeur : tout ce qui reste après la part du marchand et, sur le
+ * numérique, la commission Axso (prélevée sur le prix ; en physique le client la paie en plus).
+ * Cette part ne s'affiche jamais en % côté affilié : on en déduirait celle du marchand.
  */
-export function tauxProduit(produit: { type?: string | null; tauxCommissionAff?: number | null }, tauxBoutiquePoints?: number | null): number {
-  const choisi = produit.tauxCommissionAff ?? (tauxBoutiquePoints != null ? tauxBoutiquePoints / 100 : 0);
-  return Math.min(0.9, Math.max(tauxMinimum(produit.type), choisi));
-}
+export const tauxAffilie = (numerique: boolean, partMarchand: number) =>
+  Math.max(0, 1 - (numerique ? COMMISSION_NUMERIQUE : 0) - partMarchand / 100);
 
 const arrondi = (montant: number, devise: string) => {
   const pas = AVEC_CENTIMES.has(devise) ? 100 : 1;
@@ -32,19 +29,21 @@ const arrondi = (montant: number, devise: string) => {
  * (même règle que partVendeur, lib/pricing.ts). Seuls les produits ouverts aux affiliés comptent.
  */
 export function commissionCommande(p: {
-  lignes: { prix: number; quantite: number; produit: { affiliationActive: boolean; type?: string | null; tauxCommissionAff?: number | null } | null }[];
+  lignes: { prix: number; quantite: number; produit: { affiliationActive: boolean; type?: string | null } | null }[];
   montantTotal: number;
   montantLivraison: number;
   tauxCommission: number; // majoration Axso payée par le client
-  tauxBoutiquePoints?: number | null;
+  partMarchand: number; // en points, ex. 20
   devise: string;
 }): number {
   const client = p.lignes.reduce((s, l) => s + l.prix * l.quantite, 0);
   if (client <= 0) return 0;
   const ratio = Math.min(1, Math.max(0, p.montantTotal - p.montantLivraison) / client);
+  // Même règle que l'encaissement (commande-numerique.ts) : numérique seulement si toutes les lignes le sont.
+  const taux = tauxAffilie(p.lignes.every((l) => estNumerique(l.produit?.type)), p.partMarchand);
   const brute = p.lignes.reduce((s, l) => {
     if (!l.produit?.affiliationActive) return s;
-    return s + (l.prix / (1 + p.tauxCommission)) * l.quantite * tauxProduit(l.produit, p.tauxBoutiquePoints);
+    return s + (l.prix / (1 + p.tauxCommission)) * l.quantite * taux;
   }, 0);
   return arrondi(brute * ratio, p.devise);
 }

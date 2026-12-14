@@ -152,8 +152,8 @@ export const DOSSIERS: Dossier[] = [
     c("Une mesure fiable", "Sachez quelle pub a généré quelle vente.", "analyses", ["Pixels de suivi", "Événements de vue et d'achat", "Page de configuration du tracking", "Suivi des performances"], "/visuels/chapitre-publicite-2.webp"),
   ], faq: [["AXSO paie-t-il mes publicités ?", "Non, votre budget reste sur vos comptes publicitaires."]] },
 
-  { slug: "affiliation", famille: "developper", nom: "Affiliation", titre: "Une armée de vendeurs, payés au résultat", promesse: "Des créateurs recommandent vos produits. Vous ne payez que lorsqu'ils vendent.", scene: "analyses", image: "/visuels/module-affiliation.webp", chapitres: [
-    c("Votre programme en quelques réglages", "Choisissez quoi ouvrir et à quel taux.", "flux", ["Produits ouverts à l'affiliation", "Taux de commission", "Page d'inscription à votre programme", "Liens personnels", "Suivi des clics"], "/visuels/chapitre-affiliation-1.webp"),
+  { slug: "affiliation", famille: "developper", nom: "Affiliation", titre: "Une armée de vendeurs, payés au résultat", promesse: "Des créateurs recommandent vos produits. Vous ne partagez que lorsqu'ils vendent.", scene: "analyses", image: "/visuels/module-affiliation.webp", chapitres: [
+    c("Votre programme en quelques réglages", "Choisissez les produits à ouvrir aux affiliés.", "flux", ["Produits ouverts à l'affiliation", "Part versée sur votre solde", "Page d'inscription à votre programme", "Liens personnels", "Suivi des clics"], "/visuels/chapitre-affiliation-1.webp"),
     c("Un espace dédié à vos affiliés", "Ils gèrent tout, sans vous solliciter.", "compte", ["Catalogue à promouvoir", "Liens de partage", "Gains et commissions", "Demandes de retrait", "Commission annulée si la vente est remboursée"], "/visuels/chapitre-affiliation-2.webp"),
   ], faq: [["Quand l'affilié est-il payé ?", "Sur les ventes validées, depuis son espace de gains."]] },
 

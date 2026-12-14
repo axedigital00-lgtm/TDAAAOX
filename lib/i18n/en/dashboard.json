@@ -7533,5 +7533,11 @@
  "Rangées image et texte, zigzag": "Image and text rows, zigzag",
  "Colonnes, cartes avec image, carrousel": "Columns, image cards, carousel",
  "Accordéon, volets repliables, comment l'utiliser": "Accordion, collapsible panels, how to use",
- "« Quantité & achat » contient le bouton pour commander : elle ne peut être masquée que si la Commande express (Releasit COD) est active avec son bouton fixe. Sinon, plus personne ne pourrait commander.": "“Quantity & purchase” holds the order button: it can only be hidden if Express order (Releasit COD) is active with its sticky button. Otherwise nobody could order."
+ "« Quantité & achat » contient le bouton pour commander : elle ne peut être masquée que si la Commande express (Releasit COD) est active avec son bouton fixe. Sinon, plus personne ne pourrait commander.": "“Quantity & purchase” holds the order button: it can only be hidden if Express order (Releasit COD) is active with its sticky button. Otherwise nobody could order.",
+ "Tu touches {0} % du prix de chaque produit qu'un affilié vend. Ce taux est fixé par Axso et ne peut pas être modifié.": "You receive {0}% of the price of every product an affiliate sells. This rate is set by Axso and cannot be changed.",
+ "Des affiliés font la promotion de tes produits. Seules les ventes payées en ligne comptent, et Axso verse lui-même les gains aux affiliés.": "Affiliates promote your products. Only sales paid online count, and Axso pays affiliates their earnings itself.",
+ "Axso verse ses gains à l'affilié, sur les ventes payées en ligne uniquement. Les ventes payées à la livraison ne sont pas partagées.": "Axso pays affiliates their earnings on sales paid online only. Sales paid on delivery are not shared.",
+ "Axso verse ses gains à l'affilié et ta part sur ton solde, sur les ventes payées en ligne uniquement.": "Axso pays the affiliate's earnings and adds your share to your balance, on sales paid online only.",
+ "Ouvre tes produits aux affiliés depuis leur fiche. Ta part sur leurs ventes est fixée par Axso.": "Open your products to affiliates from their page. Your share of their sales is set by Axso.",
+ "Des affiliés font la promotion de ce produit avec leur lien. Les ventes payées en ligne qu'ils t'apportent sont partagées avec eux par Axso.": "Affiliates promote this product with their link. Axso shares with them the sales paid online that they bring you."
 }

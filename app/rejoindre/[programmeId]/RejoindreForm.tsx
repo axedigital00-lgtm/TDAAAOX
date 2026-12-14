@@ -7,7 +7,7 @@ import { useT } from "@/components/I18nProvider";
 
 interface Props {
   programmeId: string; ouvert: boolean; connecte: boolean;
-  tenantId: string; boutique: string; logoUrl: string | null; taux: number;
+  tenantId: string; boutique: string; logoUrl: string | null;
 }
 
 export function RejoindreForm(p: Props) {
@@ -56,9 +56,9 @@ export function RejoindreForm(p: Props) {
             <>
               <div style={{ textAlign: "center", marginBottom: 18 }}>
                 <Percent size={20} color="#F5A623" style={{ margin: "0 auto 6px" }} />
-                <p style={{ fontSize: 22, fontWeight: 800, color: "#111" }}>{p.taux} %</p>
+                <p style={{ fontSize: 20, fontWeight: 800, color: "#111" }}>{t("Gagne de l'argent sur chaque vente")}</p>
                 <p style={{ fontSize: 12, color: "#888", marginTop: 4 }}>
-                  {t("de commission sur chaque vente payée en ligne grâce à ton lien (taux par défaut, certains produits rapportent plus). C'est Axso qui te verse tes gains.")}
+                  {t("Le catalogue affiche ton gain exact pour chaque produit, sur les ventes payées en ligne grâce à ton lien. C'est Axso qui te verse tes gains.")}
                 </p>
               </div>
               {p.connecte ? (

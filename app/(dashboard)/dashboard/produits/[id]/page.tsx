@@ -59,7 +59,7 @@ type FormState = {
   type: "physique" | "digital" | "dropshipping" | "fichier" | "licence" | "bundle" | "formation" | "service" | "abonnement" | "parcours";
   fichierUrl: string; fichierNom: string; fichierTaille: number; instructionsTelechargement: string;
   prixFournisseur: string; urlFournisseur: string; nomFournisseur: string;
-  affiliationActive: boolean; tauxCommissionAff: string;
+  affiliationActive: boolean;
 };
 
 export default function EditProduitPage() {
@@ -105,7 +105,7 @@ export default function EditProduitPage() {
     type: "physique",
     fichierUrl: "", fichierNom: "", fichierTaille: 0, instructionsTelechargement: "",
     prixFournisseur: "", urlFournisseur: "", nomFournisseur: "",
-    affiliationActive: false, tauxCommissionAff: "",
+    affiliationActive: false,
   });
 
   useEffect(() => {
@@ -155,7 +155,6 @@ export default function EditProduitPage() {
           urlFournisseur: p.urlFournisseur ?? "",
           nomFournisseur: p.nomFournisseur ?? "",
           affiliationActive: p.affiliationActive ?? false,
-          tauxCommissionAff: p.tauxCommissionAff ? String(Math.round(p.tauxCommissionAff * 100)) : "",
         };
         // Saisie non enregistrée gardée pendant l'aller-retour par « Gérer les catégories » : reprise une fois,
         // et la barre « modifications non enregistrées » reste affichée (référence = version serveur).
@@ -241,8 +240,11 @@ export default function EditProduitPage() {
   const estDigital = TYPES_NUMERIQUES.has(form.type);
   // Physique sans suivi du stock : ni quantité du produit, ni quantité par variante.
   const stockMasque = form.type === "physique" && !form.suivreStock;
-  // Mêmes types que TYPES_NUMERIQUES (lib/pricing.ts) : minimum Axso de 20 % pour l'affilié (10 % en physique), lib/affiliation-regles.ts.
-  const affDigital = estDigital;
+  // Part du marchand sur les ventes d'affiliés, fixée par Axso : lue quand il ouvre le produit aux affiliés.
+  const [partMarchand, setPartMarchand] = useState<number | null>(null);
+  useEffect(() => {
+    if (form.affiliationActive) fetch("/api/affiliation/programmes").then((r) => r.json()).then((d) => setPartMarchand(d.partMarchand ?? null)).catch(() => {});
+  }, [form.affiliationActive]);
   const prixNum = parseFloat(form.prix), prixCompareNum = parseFloat(form.prixCompare);
   const promoInvalide = !!form.prixCompare && prixCompareNum > 0 && prixNum > 0 && prixCompareNum <= prixNum;
   const remisePct = prixCompareNum > prixNum && prixNum > 0 ? Math.round((1 - prixNum / prixCompareNum) * 100) : null;
@@ -350,7 +352,6 @@ export default function EditProduitPage() {
         visibleListage: form_.visibleListage,
         texteBoutonAchat: form_.texteBoutonAchat || null,
         affiliationActive: form_.affiliationActive,
-        tauxCommissionAff: form_.affiliationActive && form_.tauxCommissionAff ? parseFloat(form_.tauxCommissionAff) / 100 : null,
       };
       if (form_.type === "physique") {
         payload.poids = form_.poids ? parseFloat(form_.poids) : null;
@@ -614,16 +615,10 @@ export default function EditProduitPage() {
               </button>
             </div>
             <p className="text-[11.5px] text-gray-400">
-              {tr("Des affiliés font la promotion de ce produit avec leur lien. Sur les ventes payées en ligne qu'ils t'apportent, Axso leur verse une commission prélevée sur ta part.")}
+              {tr("Des affiliés font la promotion de ce produit avec leur lien. Les ventes payées en ligne qu'ils t'apportent sont partagées avec eux par Axso.")}
             </p>
-            {form.affiliationActive && (
-              <div>
-                <label className="ax-label block mb-1.5">{tr("Taux de commission affilié (%)")}</label>
-                <input type="number" value={form.tauxCommissionAff} onChange={e => set("tauxCommissionAff", e.target.value)} min="0" max="100" placeholder={affDigital ? "20" : "10"} className={inputClass} />
-                <p className="text-[10.5px] text-gray-400 mt-1.5">{affDigital
-                  ? tr("Laisse vide pour le taux par défaut de ta boutique (10 % si non réglé). Jamais moins de 20 % pour un produit numérique. Ex : 30 = 30 % de ton prix pour l'affilié sur chaque vente.")
-                  : tr("Laisse vide pour le taux par défaut de ta boutique (10 % si non réglé). Jamais moins de 10 % pour un produit physique. Ex : 15 = 15 % de ton prix pour l'affilié sur chaque vente.")}</p>
-              </div>
+            {form.affiliationActive && partMarchand !== null && (
+              <p className="text-[11px] text-gray-400">{tr("Tu touches {0} % du prix de chaque produit qu'un affilié vend. Ce taux est fixé par Axso et ne peut pas être modifié.", partMarchand)}</p>
             )}
           </div>
 

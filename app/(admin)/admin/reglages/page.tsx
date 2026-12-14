@@ -4,7 +4,7 @@ import { METRIQUES } from "@/lib/command-center/moteur";
 import { lien } from "@/lib/command-center/contexte";
 import { peutReglerCC, NOM_ROLE } from "@/lib/command-center/rbac";
 import { EnTetePage, Carte, Note, Tableau, Badge } from "@/components/command-center/ui";
-import { EditeurSeuils, EditeurObjectifs, EditeurPoids, EditeurActivation, EditeurPromo, type MetriqueOption } from "./Editeurs";
+import { EditeurSeuils, EditeurObjectifs, EditeurPoids, EditeurActivation, EditeurPromo, EditeurAffiliation, type MetriqueOption } from "./Editeurs";
 import { getT } from "@/lib/i18n/serveur";
 import { finLePromo } from "@/lib/promo";
 
@@ -27,6 +27,10 @@ export default async function Reglages({ searchParams }: { searchParams: Promise
 
       <Carte id="promo" titre={t("Promo de lancement")} sousTitre={t("Compteur affiché sur la landing et dans le dashboard. Tant qu'il tourne, tout le monde a l'Illimité gratuitement et les packs payants sont fermés ; à la fin, tout redevient payant. Prise en compte en une minute au plus.")}>
         <EditeurPromo initial={{ finLe: await finLePromo() }} lecture={lecture} />
+      </Carte>
+
+      <Carte id="affiliation" titre={t("Affiliation : part du marchand")} sousTitre={t("Pourcentage du prix que le marchand touche quand un affilié vend son produit. Axso garde sa commission, l'affilié reçoit le reste. S'applique aux prochaines ventes ; le marchand le voit sans pouvoir le changer, les affiliés ne le voient pas.")}>
+        <EditeurAffiliation initial={r.affiliation} lecture={lecture} />
       </Carte>
 
       <Carte id="seuils" titre={t("Seuils d'alerte")} sousTitre={t("Évalués sur la période des filtres ; un seuil franchi devient une alerte dans Risques & alertes.")}>

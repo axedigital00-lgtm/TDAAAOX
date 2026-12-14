@@ -6,6 +6,7 @@
 import { commissionsParrainageDuCompte } from "@/lib/parrainage";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
+import { SCHEMAS } from "./command-center/reglages";
 import { EMAIL_RETRAITS, operateurCameroun } from "./wallet";
 import { pousserAdmins } from "./push";
 import { normaliserTelephone } from "./devise-convert";
@@ -14,7 +15,14 @@ import { envoyerAlerteRetrait, envoyerEmailTexte } from "./email";
 import { minimumRetrait, arrondiDevise } from "./wallet-regles";
 import { tauxDuJour } from "./taux-change";
 import { adresseSite, SITE_AXSO } from "./utils";
-import { commissionCommande, estAutoReferencement, etatCommission, tauxProduit, type EtatCommission } from "./affiliation-regles";
+import { commissionCommande, estAutoReferencement, etatCommission, estNumerique, PART_MARCHAND_DEFAUT, tauxAffilie, type EtatCommission } from "./affiliation-regles";
+
+/** Part du marchand sur une vente d'affilié (en points), réglée dans Admin › Réglages. Jamais envoyée aux affiliés. */
+export async function partMarchandAffiliation(): Promise<number> {
+  const ligne = await prisma.reglageAdmin.findUnique({ where: { cle: "affiliation" } });
+  const lu = SCHEMAS.affiliation.safeParse(ligne?.valeur);
+  return lu.success ? lu.data.partMarchand : PART_MARCHAND_DEFAUT;
+}
 
 /** Crée le programme d'affiliation de la boutique s'il n'existe pas (réglages par défaut). */
 export async function assurerProgrammeAffiliation(tenantId: string) {
@@ -107,12 +115,12 @@ export async function enregistrerConversionAffiliation(p: {
   if (!programme?.actif || estAutoReferencement(affilie, commande)) return 0;
   if (affilie.userId && (await estProprietaire(affilie.userId, commande.tenantId))) return 0;
 
-  const produits = await prisma.produit.findMany({ where: { id: { in: p.lignes.map((l) => l.produitId) } }, select: { id: true, affiliationActive: true, tauxCommissionAff: true, type: true } });
+  const produits = await prisma.produit.findMany({ where: { id: { in: p.lignes.map((l) => l.produitId) } }, select: { id: true, affiliationActive: true, type: true } });
   const parId = new Map(produits.map((x) => [x.id, x]));
   const montant = commissionCommande({
     lignes: p.lignes.map((l) => ({ prix: l.prix, quantite: l.quantite, produit: parId.get(l.produitId) ?? null })),
     montantTotal: commande.montantTotal, montantLivraison: commande.montantLivraison,
-    tauxCommission: p.tauxCommission, tauxBoutiquePoints: programme.valeurCommission, devise: commande.devise,
+    tauxCommission: p.tauxCommission, partMarchand: await partMarchandAffiliation(), devise: commande.devise,
   });
   if (montant <= 0) return 0;
 
@@ -247,7 +255,7 @@ export async function cloturerRetraitAffilie(retraitId: string, paye: boolean) {
 
 export interface ProduitCatalogue {
   produitId: string; nom: string; image: string | null; prix: number; devise: string; type: string;
-  categorie: string | null; ventes: number; taux: number; gain: number;
+  categorie: string | null; ventes: number; gain: number;
   tenantId: string; boutique: string; slug: string; logoUrl: string | null; certifie: boolean;
   validationManuelle: boolean; partenariat: "actif" | "en_attente" | "suspendu" | null;
 }
@@ -256,18 +264,19 @@ export interface ProduitCatalogue {
 export async function catalogueAffiliation(f: { q?: string; cat?: string; tri?: string; userId?: string | null; take?: number } = {}) {
   const programmes = await prisma.programmeAffiliation.findMany({
     where: { actif: true, tenant: { statut: "active" } },
-    select: { tenantId: true, valeurCommission: true, autoApprobation: true, tenant: { select: { nomBoutique: true, slug: true, logoUrl: true, certifie: true, devise: true } } },
+    select: { tenantId: true, autoApprobation: true, tenant: { select: { nomBoutique: true, slug: true, logoUrl: true, certifie: true, devise: true } } },
   });
   const parTenant = new Map(programmes.map((p) => [p.tenantId, p]));
   const q = f.q?.trim();
-  const [produits, partenariats] = await Promise.all([
+  const [partMarchand, produits, partenariats] = await Promise.all([
+    partMarchandAffiliation(),
     prisma.produit.findMany({
       where: {
         tenantId: { in: [...parTenant.keys()] }, actif: true, affiliationActive: true,
         ...(q ? { OR: [{ nom: { contains: q, mode: "insensitive" as const } }, { tenant: { nomBoutique: { contains: q, mode: "insensitive" as const } } }] } : {}),
         ...(f.cat ? { categorie: f.cat } : {}),
       },
-      select: { id: true, nom: true, images: true, prix: true, type: true, categorie: true, ventes: true, tauxCommissionAff: true, tenantId: true },
+      select: { id: true, nom: true, images: true, prix: true, type: true, categorie: true, ventes: true, tenantId: true },
       orderBy: { ventes: "desc" },
       take: 400,
     }),
@@ -276,18 +285,18 @@ export async function catalogueAffiliation(f: { q?: string; cat?: string; tri?: 
   const statutPart = new Map(partenariats.map((p) => [p.tenantId, p.statut as ProduitCatalogue["partenariat"]]));
   let liste: ProduitCatalogue[] = produits.map((p) => {
     const prog = parTenant.get(p.tenantId)!;
-    const taux = tauxProduit(p, prog.valeurCommission);
     return {
       produitId: p.id, nom: p.nom, image: p.images?.[0] ?? null, prix: p.prix, devise: prog.tenant.devise, type: p.type,
-      categorie: p.categorie, ventes: p.ventes, taux, gain: arrondiDevise(p.prix * taux, prog.tenant.devise),
+      categorie: p.categorie, ventes: p.ventes, gain: arrondiDevise(p.prix * tauxAffilie(estNumerique(p.type), partMarchand), prog.tenant.devise),
       tenantId: p.tenantId, boutique: prog.tenant.nomBoutique, slug: prog.tenant.slug, logoUrl: prog.tenant.logoUrl, certifie: prog.tenant.certifie,
       validationManuelle: !prog.autoApprobation, partenariat: statutPart.get(p.tenantId) ?? null,
     };
   });
   const categories = [...new Set(liste.map((l) => l.categorie).filter((c): c is string => !!c))].sort();
-  if (f.tri !== "populaire") liste = liste.sort((a, b) => b.taux - a.taux || b.ventes - a.ventes);
+  // ponytail: gains comparés sans conversion de devise ; passer par tauxDuJour si le catalogue mélange des devises éloignées.
+  if (f.tri !== "populaire") liste = liste.sort((a, b) => b.gain - a.gain || b.ventes - a.ventes);
   return {
     produits: liste.slice(0, f.take ?? 120), total: liste.length, categories,
-    boutiques: parTenant.size, tauxMax: liste.reduce((m, l) => Math.max(m, l.taux), 0),
+    boutiques: parTenant.size,
   };
 }

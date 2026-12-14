@@ -13,7 +13,6 @@ export const metadata: Metadata = seoPage("/affiliation");
 
 const INSCRIPTION = "/inscription/affilie";
 const VERS_CATALOGUE = `${INSCRIPTION}?suite=/affilie/catalogue`;
-const pct = (taux: number) => `${Math.round(taux * 100)} %`;
 
 const ETAPES = [
   { titre: "Créez votre compte", texte: "Gratuit, sans boutique : un nom, un e-mail et un mot de passe suffisent." },
@@ -24,7 +23,7 @@ const ETAPES = [
 const FAQ = [
   { q: "C'est gratuit ?", r: "Oui. Créer un compte affilié ne coûte rien et ne demande pas de boutique." },
   { q: "Quand suis-je payé ?", r: "Votre commission devient disponible 48 h après la livraison de la commande (immédiatement pour un produit numérique). Vous demandez ensuite un retrait sur Mobile Money, validé par Axso." },
-  { q: "Combien je gagne ?", r: "Chaque boutique fixe sa commission, avec un minimum de 10 % sur les produits physiques et 20 % sur les produits numériques. Le taux est affiché sur chaque produit." },
+  { q: "Combien je gagne ?", r: "Votre gain exact est affiché en argent sur chaque produit du catalogue, avant même de partager votre lien." },
   { q: "Les paiements à la livraison comptent ?", r: "Non. Seules les commandes payées en ligne donnent droit à une commission." },
   { q: "Combien de temps mon lien est valable ?", r: "30 jours après le clic. Si l'acheteur clique ensuite sur le lien d'un autre affilié, c'est le dernier clic qui compte." },
   { q: "Je suis déjà marchand ?", r: "Connectez-vous avec votre compte habituel : votre espace affilié est inclus, inutile de créer un second compte." },
@@ -39,7 +38,7 @@ const PARRAINAGE = [
 
 export default async function AffiliationPage() {
   const t = await getT();
-  const { produits, total, boutiques, tauxMax } = await catalogueAffiliation({ take: 8 });
+  const { produits, total, boutiques } = await catalogueAffiliation({ take: 8 });
 
   return (
     <PageAxm>
@@ -53,11 +52,10 @@ export default async function AffiliationPage() {
 
       {/* ── Chiffres (réels, issus du catalogue ; masqués tant qu'il est vide) ── */}
       {total > 0 && <Section serre>
-        <div className="axm-grid axm-g3">
+        <div className="axm-grid axm-g2">
           {[
             { n: String(boutiques), label: "boutiques partenaires" },
             { n: String(total), label: "produits à recommander" },
-            { n: pct(tauxMax), label: "commission max" },
           ].map(({ n, label }) => (
             <div key={label} style={{ borderTop: "1px solid var(--m-line)", paddingTop: 24 }}>
               <div className="axm-stat" style={{ fontSize: "clamp(48px, 6vw, 80px)" }}>{n}</div>
@@ -95,7 +93,6 @@ export default async function AffiliationPage() {
                   {p.image
                     ? <img src={p.image} alt={p.nom} loading="lazy" />
                     : <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}><Package size={36} style={{ color: "rgba(255,255,255,.3)" }} /></div>}
-                  <span className="axm-theme__badge">+{pct(p.taux)}</span>
                 </div>
                 <div style={{ padding: "14px 4px 0" }}>
                   <p style={{ fontWeight: 600, lineHeight: 1.35 }}>{p.nom}</p>

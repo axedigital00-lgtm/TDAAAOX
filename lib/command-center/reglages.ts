@@ -54,6 +54,8 @@ export const SCHEMAS = {
   ignores: z.array(z.string().max(120)).max(500),
   // Promo de lancement (lib/promo.ts) : jusqu'à `finLe`, tout compte profite de l'Illimité et les packs payants sont fermés.
   promo: z.object({ finLe: z.string().datetime({ offset: true }).nullable() }),
+  // Part du marchand sur une vente d'affilié, en % du prix (lib/affiliation-regles.ts). 80 au plus : Axso garde 13 % du numérique.
+  affiliation: z.object({ partMarchand: z.number().min(1).max(80) }),
 };
 export type CleReglage = keyof typeof SCHEMAS;
 export type Reglages = { [K in CleReglage]: z.infer<(typeof SCHEMAS)[K]> };
@@ -82,6 +84,7 @@ export const REGLAGES_DEFAUT: Reglages = {
   ignores: [],
   // Valeur réelle en base : créée à 7 jours à la première lecture (lib/promo.ts), réglable dans Admin › Réglages.
   promo: { finLe: null },
+  affiliation: { partMarchand: 20 },
 };
 
 export const NOM_ETAPE: Record<Reglages["activation"], string> = {

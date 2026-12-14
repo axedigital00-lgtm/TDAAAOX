@@ -1872,5 +1872,11 @@
  "Dernier refus de quota : {0}": "Last quota rejection: {0}",
  "Relevé impossible : {0}": "Statement unavailable: {0}",
  "Variables attendues :": "Expected variables:",
- "Relevé le {0}": "Generated on {0}"
+ "Relevé le {0}": "Generated on {0}",
+ "Affiliation : part du marchand": "Affiliation: merchant share",
+ "Pourcentage du prix que le marchand touche quand un affilié vend son produit. Axso garde sa commission, l'affilié reçoit le reste. S'applique aux prochaines ventes ; le marchand le voit sans pouvoir le changer, les affiliés ne le voient pas.": "Percentage of the price the merchant receives when an affiliate sells their product. Axso keeps its commission, the affiliate receives the rest. Applies to future sales; the merchant sees it but cannot change it, affiliates do not see it.",
+ "Part du marchand (%)": "Merchant share (%)",
+ "% du prix pour le marchand": "% of the price for the merchant",
+ "Entre 1 et 80 %.": "Between 1 and 80%.",
+ "Exemple, produit à 10 000 FCFA. Numérique : marchand {0}, Axso {1}, affilié {2}. Physique : marchand {0}, affilié {3} (les 10 % d'Axso sont payés en plus par le client).": "Example, 10,000 FCFA product. Digital: merchant {0}, Axso {1}, affiliate {2}. Physical: merchant {0}, affiliate {3} (the client pays Axso's 10% on top)."
 }

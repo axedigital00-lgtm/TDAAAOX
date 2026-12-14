@@ -16,13 +16,13 @@ import { Banner, Toggle } from "@/components/dashboard/design-system/components/
 import { Badge as BadgeDS } from "@/components/dashboard/design-system/components/Badge";
 
 const AFFILIATION_TUTORIAL_STEPS = [
-  { Icon: Settings, titre: "Active l'affiliation",       description: "Choisis ton taux par défaut et ouvre tes produits aux affiliés depuis leur fiche." },
+  { Icon: Settings, titre: "Active l'affiliation",       description: "Ouvre tes produits aux affiliés depuis leur fiche. Ta part sur leurs ventes est fixée par Axso." },
   { Icon: Link2,    titre: "Partage ton lien d'invitation", description: "Les affiliés créent leur compte Axso et rejoignent ta boutique en un clic." },
   { Icon: Users,    titre: "Valide tes affiliés",         description: "Approuve, suspends ou réactive tes partenaires, et suis leurs clics et ventes." },
-  { Icon: Receipt,  titre: "Suis les ventes apportées",   description: "Axso verse la commission à l'affilié, prélevée sur ta part des ventes payées en ligne uniquement." },
+  { Icon: Receipt,  titre: "Suis les ventes apportées",   description: "Axso verse ses gains à l'affilié et ta part sur ton solde, sur les ventes payées en ligne uniquement." },
 ];
 
-interface Programme { id: string; actif: boolean; valeurCommission: number; autoApprobation: boolean }
+interface Programme { id: string; actif: boolean; autoApprobation: boolean }
 interface Affilie {
   id: string; nom: string; email: string; codeParrainage: string; statut: string;
   clics: number; conversions: number; commissionTotal: number;
@@ -62,7 +62,7 @@ function OngletReglages() {
   const tr = useT();
   const [prog, setProg] = useState<Programme | null>(null);
   const [produitsOuverts, setProduitsOuverts] = useState(0);
-  const [taux, setTaux] = useState("10");
+  const [partMarchand, setPartMarchand] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [copie, setCopie] = useState(false);
@@ -72,7 +72,7 @@ function OngletReglages() {
     setOrigine(window.location.origin);
     fetch("/api/affiliation/programmes")
       .then(r => r.json())
-      .then(d => { setProg(d.programme ?? null); setProduitsOuverts(d.produitsOuverts ?? 0); if (d.programme) setTaux(String(d.programme.valeurCommission)); })
+      .then(d => { setProg(d.programme ?? null); setProduitsOuverts(d.produitsOuverts ?? 0); setPartMarchand(d.partMarchand ?? null); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -82,7 +82,7 @@ function OngletReglages() {
       const res = await fetch("/api/affiliation/programmes", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error);
-      setProg(d.programme); setTaux(String(d.programme.valeurCommission));
+      setProg(d.programme);
       toast.success(tr("Réglages enregistrés"));
     } catch (e: any) {
       toast.error(tr(e.message || "Erreur lors de l'enregistrement"));
@@ -91,6 +91,13 @@ function OngletReglages() {
 
   if (loading) return <div className="py-12 text-center text-sm text-gray-400">{tr("Chargement…")}</div>;
 
+  // Part fixée par Axso (Admin › Réglages) : annoncée au marchand, jamais modifiable ici.
+  const avisPart = partMarchand !== null && (
+    <p className="text-[11px] text-gray-400 mt-3">
+      {tr("Tu touches {0} % du prix de chaque produit qu'un affilié vend. Ce taux est fixé par Axso et ne peut pas être modifié.", partMarchand)}
+    </p>
+  );
+
   if (!prog) {
     return (
       <div className="py-10 text-center space-y-4">
@@ -98,18 +105,17 @@ function OngletReglages() {
           <Target size={28} className="text-[#1a1a1a]" />
         </div>
         <p className="text-[14px] font-bold text-[#111]">{tr("L'affiliation n'est pas encore activée")}</p>
-        <p className="text-[12px] text-gray-400 max-w-sm mx-auto">{tr("Des affiliés font la promotion de tes produits. Axso leur verse la commission, prélevée sur ta part des ventes payées en ligne uniquement.")}</p>
+        <p className="text-[12px] text-gray-400 max-w-sm mx-auto">{tr("Des affiliés font la promotion de tes produits. Seules les ventes payées en ligne comptent, et Axso verse lui-même les gains aux affiliés.")}</p>
         <button onClick={() => enregistrer({ actif: true })} disabled={saving}
           className="px-5 py-2.5 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-bold disabled:opacity-50">
           {saving ? tr("Activation…") : tr("Activer l'affiliation")}
         </button>
+        {avisPart}
       </div>
     );
   }
 
   const lien = `${origine}/rejoindre/${prog.id}`;
-  const tauxNum = Number(taux);
-  const tauxModifie = taux !== "" && Number.isFinite(tauxNum) && tauxNum !== prog.valeurCommission;
 
   return (
     <div className="space-y-4">
@@ -120,21 +126,6 @@ function OngletReglages() {
             <p className="text-[11px] text-gray-400">{tr("Désactivée, plus aucune nouvelle vente ne rapporte de commission.")}</p>
           </div>
           <Interrupteur actif={prog.actif} disabled={saving} onClick={() => enregistrer({ actif: !prog.actif })} />
-        </div>
-
-        <div className="border-t border-gray-100 pt-4">
-          <label className="text-[10px] font-bold text-gray-400 uppercase tracking-wide">{tr("Taux de commission par défaut (%)")}</label>
-          <div className="mt-1 flex gap-2">
-            <input type="number" min={1} max={90} value={taux} onChange={e => setTaux(e.target.value)}
-              className="w-28 border border-gray-200 rounded-xl px-3 py-2.5 text-[13px] outline-none focus:border-[#1a1a1a]" />
-            <button onClick={() => enregistrer({ valeurCommission: tauxNum })} disabled={!tauxModifie || saving}
-              className="px-4 py-2 bg-[#1a1a1a] text-white rounded-xl text-[12px] font-bold disabled:opacity-40">
-              {tr("Enregistrer")}
-            </button>
-          </div>
-          <p className="text-[11px] text-gray-400 mt-1.5">
-            {tr("Minimum Axso : 10 % pour un produit physique, 20 % pour un produit numérique. Le taux de chaque produit se règle sur sa fiche produit.")}
-          </p>
         </div>
 
         <div className="border-t border-gray-100 pt-4 flex items-center justify-between gap-3">
@@ -167,10 +158,11 @@ function OngletReglages() {
             {copie ? <CheckCheck size={12} /> : <Copy size={12} />}
           </button>
         </div>
+        {avisPart}
       </div>
 
       <p className="text-[11px] text-gray-400">
-        {tr("Axso verse la commission à l'affilié, prélevée sur ta part des ventes payées en ligne uniquement. Les ventes payées à la livraison ne rapportent pas de commission.")}
+        {tr("Axso verse ses gains à l'affilié, sur les ventes payées en ligne uniquement. Les ventes payées à la livraison ne sont pas partagées.")}
       </p>
     </div>
   );

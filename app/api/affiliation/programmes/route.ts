@@ -2,9 +2,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { assurerProgrammeAffiliation } from "@/lib/affiliation";
+import { assurerProgrammeAffiliation, partMarchandAffiliation } from "@/lib/affiliation";
 
-const SELECT = { id: true, actif: true, valeurCommission: true, autoApprobation: true } as const;
+const SELECT = { id: true, actif: true, autoApprobation: true } as const;
 
 async function tenantDeSession() {
   const session = await auth();
@@ -18,26 +18,22 @@ async function tenantDeSession() {
 export async function GET() {
   const { tenantId, erreur } = await tenantDeSession();
   if (erreur) return erreur;
-  const [programme, produitsOuverts] = await Promise.all([
+  const [programme, produitsOuverts, partMarchand] = await Promise.all([
     prisma.programmeAffiliation.findUnique({ where: { tenantId }, select: SELECT }),
     prisma.produit.count({ where: { tenantId, actif: true, affiliationActive: true } }),
+    partMarchandAffiliation(),
   ]);
-  return NextResponse.json({ programme, produitsOuverts });
+  return NextResponse.json({ programme, produitsOuverts, partMarchand });
 }
 
-// PATCH — { actif?, valeurCommission?, autoApprobation? } ; crée le programme s'il n'existe pas
+// PATCH — { actif?, autoApprobation? } (la part du marchand est fixée par Axso) ; crée le programme s'il n'existe pas
 export async function PATCH(req: NextRequest) {
   const { tenantId, erreur } = await tenantDeSession();
   if (erreur) return erreur;
   const body = await req.json().catch(() => ({}));
-  const data: { actif?: boolean; valeurCommission?: number; autoApprobation?: boolean } = {};
+  const data: { actif?: boolean; autoApprobation?: boolean } = {};
   if (typeof body.actif === "boolean") data.actif = body.actif;
   if (typeof body.autoApprobation === "boolean") data.autoApprobation = body.autoApprobation;
-  if (body.valeurCommission !== undefined) {
-    const v = Number(body.valeurCommission);
-    if (!Number.isFinite(v)) return NextResponse.json({ error: "Taux invalide" }, { status: 400 });
-    data.valeurCommission = Math.min(90, Math.max(1, v));
-  }
   await assurerProgrammeAffiliation(tenantId);
   const programme = await prisma.programmeAffiliation.update({ where: { tenantId }, data, select: SELECT });
   return NextResponse.json({ programme });

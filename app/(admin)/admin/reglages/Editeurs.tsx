@@ -7,6 +7,8 @@ import { Check, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Format } from "@/lib/command-center/moteur";
 import { CRITERES_SANTE, NOM_CRITERE, NOM_ETAPE, type Seuil, type Objectif, type PoidsSante, type Reglages } from "@/lib/command-center/reglages";
+import { COMMISSION_NUMERIQUE } from "@/lib/pricing";
+import { tauxAffilie } from "@/lib/affiliation-regles";
 import { useT } from "@/components/I18nProvider";
 
 export interface MetriqueOption { id: string; nom: string; format: Format }
@@ -205,6 +207,29 @@ export function EditeurPromo({ initial, lecture }: { initial: Reglages["promo"];
         <button type="button" className="cc-btn cc-btn-sm" onClick={() => setChamp("")}>{t("Arrêter la promo")}</button>
       </fieldset>
       {!lecture && <BoutonEnregistrer charge={charge} desactive={finLe === initial.finLe} onClick={() => enregistrer({ finLe })} />}
+    </div>
+  );
+}
+
+export function EditeurAffiliation({ initial, lecture }: { initial: Reglages["affiliation"]; lecture: boolean }) {
+  const t = useT();
+  const [champ, setChamp] = useState(String(initial.partMarchand));
+  const { charge, enregistrer } = useEnregistrer("affiliation");
+  const part = Number(champ);
+  const valide = champ !== "" && part >= 1 && part <= 80;
+  const f = (n: number) => Math.round(n).toLocaleString(t.loc);
+  return (
+    <div className="space-y-3">
+      <label className="flex items-center gap-2 text-[13px]">
+        <input type="number" min={1} max={80} step="any" value={champ} onChange={(e) => setChamp(e.target.value)} disabled={lecture} className="cc-input w-24" aria-label={t("Part du marchand (%)")} />
+        {t("% du prix pour le marchand")}
+      </label>
+      <p className="text-[12px] cc-faint">
+        {valide
+          ? t("Exemple, produit à 10 000 FCFA. Numérique : marchand {0}, Axso {1}, affilié {2}. Physique : marchand {0}, affilié {3} (les 10 % d'Axso sont payés en plus par le client).", f(part * 100), f(10000 * COMMISSION_NUMERIQUE), f(10000 * tauxAffilie(true, part)), f(10000 * tauxAffilie(false, part)))
+          : t("Entre 1 et 80 %.")}
+      </p>
+      {!lecture && <BoutonEnregistrer charge={charge} desactive={!valide || part === initial.partMarchand} onClick={() => enregistrer({ partMarchand: part })} />}
     </div>
   );
 }
