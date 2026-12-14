@@ -24,7 +24,12 @@ export interface EntreeLibrairie {
   ambiance: string[];
   /** Thème premium (nov. 2026) : textes vrais pour tout le secteur, l'accueil garde toutes ses sections (voir personnaliserAccueilLibrairie). */
   accueilComplet?: boolean;
+  /** Thème des boutiques digitales (un seul, voir DESIGN_DIGITAL) : jamais proposé à une boutique physique. */
+  digital?: boolean;
 }
+
+/** Seul thème des boutiques digitales (décision du fondateur, 14/12/2026) : catalogue direct, sans bannière ni décor. */
+export const DESIGN_DIGITAL = "kiosque-site.html";
 
 // Figé le 2026-09-12 par app/api/internal/build-library-manifest — 15/15
 // fichiers de Templates/ analysés avec succès. CODEX, NOIR ATELIER et PULSE
@@ -330,6 +335,15 @@ export const MANIFESTE_LIBRAIRIE: EntreeLibrairie[] = [
     polices: { titre: "chivo", corps: "inter" },
     ambiance: ["naturelle", "minimaliste"],
   },
+  // ─── Boutiques digitales ───
+  {
+    fichier: "kiosque-site.html", nom: "KIOSQUE", categories: [], accueilComplet: true, digital: true,
+    carteTemplate: `<a href="{{LIEN}}" class="pcard"><div class="pcard-media"><img src="{{IMAGE}}" alt="{{NOM}}"></div><div class="pcard-corps"><span class="pcard-type">{{TYPE}}</span><h3 class="pcard-name">{{NOM}}</h3><div class="pcard-foot"><span class="pcard-price">{{PRIX}}</span><span class="pcard-cta">Acheter</span></div></div></a>`,
+    selecteurVisuelPdp: ".pcard-media",
+    couleurs: { fond: "#ffffff", accent: "#3b36c9", texte: "#111317", surface: "#f6f6f8" },
+    polices: { titre: "poppins", corps: "poppins" },
+    ambiance: ["produits digitaux", "épuré", "direct"],
+  },
 ];
 
 // Choisit l'entrée de la bibliothèque la plus proche d'une catégorie de
@@ -343,6 +357,9 @@ export function selectionnerGabaritLibrairie(categorie: string): EntreeLibrairie
   const general = MANIFESTE_LIBRAIRIE.find((e) => e.categories.includes("general"));
   return general || MANIFESTE_LIBRAIRIE[0];
 }
+
+/** Designs qu'une boutique peut appliquer, selon ce qu'elle vend. */
+export const designsPour = (digital: boolean) => MANIFESTE_LIBRAIRIE.filter((e) => !!e.digital === digital);
 
 // ─── Les 4 designs proposés par Stella à l'inscription ─────────────────────────
 // Utilisé à l'inscription (app/(auth)/inscription) ; le Constructeur et la page
@@ -371,10 +388,10 @@ export function detecterCategorie(vente: string): string {
 }
 
 // Retourne 4 IDs de thèmes adaptés à la catégorie, priorité au themeId du plan.
-// Boutique digitale : designs sobres (formations, ebooks, logiciels…) sauf livres / tech.
+// Boutique digitale : un seul thème, KIOSQUE.
 export function choisir4Themes(vente: string, planThemeId?: string, digital = false): string[] {
-  let cat = detecterCategorie(vente);
-  if (digital && !["books", "tech", "services"].includes(cat)) cat = "services";
+  if (digital) return [DESIGN_DIGITAL];
+  const cat = detecterCategorie(vente);
   // Thèmes premium uniquement (nov. 2026) : le 1er est celui du secteur, les 3 autres des styles voisins.
   const L = (...n: string[]) => n.map((x) => `${x}-site.html`);
   const parCat: Record<string, string[]> = {

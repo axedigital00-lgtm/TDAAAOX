@@ -47,11 +47,14 @@ export function LangueSelecteur({ flottant = false, ouvrirVers = "haut", aligner
   return (
     <div
       ref={racine}
+      className={flottant ? "axl-langue" : undefined}
       style={{
         position: flottant ? "fixed" : "relative", flexShrink: 0, fontFamily: POLICE,
         ...(flottant && { left: 16, bottom: 16, zIndex: 60 }),
       }}
     >
+      {/* Designs « appli » : au-dessus de leur barre d'onglets du bas, pas dessus. */}
+      {flottant && <style>{`@media(max-width:900px){body:has(.tabbar) .axl-langue{bottom:calc(92px + env(safe-area-inset-bottom))!important}}`}</style>}
       <button
         type="button"
         aria-haspopup="listbox"

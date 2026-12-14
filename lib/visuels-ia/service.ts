@@ -46,11 +46,13 @@ const enBase = (tenantId: string, t: Tache) => ({ tenantId, ...t });
 export async function preparerVisuels(tenantId: string) {
   const [fiche, t] = await Promise.all([
     ficheBoutique(tenantId),
-    prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true, pays: true, produits: { select: { id: true, nom: true, categorie: true, images: true }, orderBy: { createdAt: "asc" }, take: 5 } } }),
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true, pays: true, themeConfig: true, produits: { select: { id: true, nom: true, categorie: true, images: true }, orderBy: { createdAt: "asc" }, take: 5 } } }),
   ]);
   if (!fiche || !t) return;
   const taches = tachesDeLaBoutique(fiche, { tenantId, nom: t.nomBoutique, pays: nomPays(t.pays), produits: t.produits.filter((p) => !p.images.length) });
-  await prisma.visuelIa.createMany({ data: taches.map((x) => enBase(tenantId, x)), skipDuplicates: true });
+  // Boutique digitale : son thème n'a pas de décor, seules les images des produits servent.
+  const digitale = (t.themeConfig as { modeBoutique?: string } | null)?.modeBoutique === "digital";
+  await prisma.visuelIa.createMany({ data: taches.filter((x) => !digitale || x.type === "produit").map((x) => enBase(tenantId, x)), skipDuplicates: true });
   await demanderTextes(tenantId);
 }
 

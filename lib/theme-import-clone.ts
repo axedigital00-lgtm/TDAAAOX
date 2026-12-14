@@ -24,6 +24,7 @@
 // par les vrais composants AXSO (CartContent, CheckoutForm...) enchâssés
 // dans le chrome cloné, jamais par une reconstruction du HTML/JS d'origine :
 // trop risqué sur un flux qui touche à de l'argent réel.
+import { LIBELLE_TYPE } from "./types-numeriques";
 import { parse, type HTMLElement as ParsedElement } from "node-html-parser";
 import { echapperHtml } from "@/lib/utils";
 
@@ -33,6 +34,7 @@ export interface ProduitPourClone {
   prixAffiche: string; // déjà formaté (formatMontant + prixClient) par l'appelant
   image: string | null;
   description?: string | null;
+  type?: string; // type de produit (jeton {{TYPE}} des boutiques digitales)
 }
 
 export interface CloneTemplateResult {
@@ -239,6 +241,7 @@ export function remplacerTokensCarte(gabarit: string, p: ProduitPourClone, slug:
     .replaceAll("{{ID}}", echapperHtml(p.id))
     .replaceAll("{{NOM}}", echapperHtml(p.nom))
     .replaceAll("{{PRIX}}", echapperHtml(p.prixAffiche))
+    .replaceAll("{{TYPE}}", echapperHtml(LIBELLE_TYPE[p.type ?? ""] ?? ""))
     // Sans photo : image transparente (la carte montre le fond du cadre) plutôt qu'une image cassée.
     .replaceAll("{{IMAGE}}", echapperHtml(p.image || "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="))
     .replaceAll("{{LIEN}}", echapperHtml(`/${slug}/produits/${p.id}`));

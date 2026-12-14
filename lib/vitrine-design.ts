@@ -17,6 +17,7 @@ import { prixClient } from "./pricing";
 import { formatMontant, slugify, echapperHtml as esc } from "./utils";
 import { MANIFESTE_LIBRAIRIE } from "./axso-design-manifest";
 import { fichierDepuisSlugTheme } from "./axso-design-library";
+import { LIBELLE_TYPE } from "./types-numeriques";
 import { remplacerTokensCarte } from "./theme-import-clone";
 import { corrigerLiensDesign } from "./liens-design";
 import { ratioConversion } from "./devise-convert";
@@ -86,7 +87,7 @@ export function appliquerConstructeur(cfg: ThemeConfig): ThemeConfig {
 
 const RE_GRILLE = /id="(homeGrid|plpGrid)"/;
 
-type Catalogue = { cartes: string[]; nb: number; categories: { slug: string; label: string }[] };
+type Catalogue = { cartes: string[]; nb: number; categories: { slug: string; label: string }[]; types: { slug: string; label: string }[] };
 
 
 // Filtres du catalogue : les designs livrent des catégories inventées
@@ -106,11 +107,21 @@ function reconstruireFiltres(racine: ParsedElement, categories: Catalogue["categ
 
 const CARTES_ACCUEIL = 8;
 
+/** Listes « Catégorie » et « Type de produit » (thème KIOSQUE) : valeurs réelles des produits, retirées s'il n'y a pas le choix. */
+function remplirListes(racine: ParsedElement, cat: Catalogue) {
+  for (const liste of racine.querySelectorAll("select[data-axs-filtre]")) {
+    const choix = liste.getAttribute("data-axs-filtre") === "type" ? cat.types : cat.categories;
+    if (choix.length < 2) { liste.remove(); continue; }
+    const titre = liste.querySelector("option")?.text.trim() ?? "";
+    liste.set_content([{ slug: "", label: titre }, ...choix].map((c) => `<option value="${esc(c.slug)}">${esc(c.label)}</option>`).join(""));
+  }
+}
+
 function remplirGrilles(html: string | undefined, cat: Catalogue): string | undefined {
   if (!html || !RE_GRILLE.test(html)) return html;
   const racine = parse(html);
-  // Accueil : les plus récents ; catalogue : tous.
-  racine.querySelectorAll("#homeGrid").forEach((g) => g.set_content(cat.cartes.slice(0, CARTES_ACCUEIL).join("")));
+  // Accueil : les plus récents (tous avec data-axs-tout : l'accueil EST le catalogue) ; catalogue : tous.
+  racine.querySelectorAll("#homeGrid").forEach((g) => g.set_content((g.hasAttribute("data-axs-tout") ? cat.cartes : cat.cartes.slice(0, CARTES_ACCUEIL)).join("")));
   racine.querySelectorAll("#plpGrid").forEach((g) => g.set_content(cat.cartes.join("")));
   // Compteur figé dans le design (« 8 pièces ») → vrai nombre, même mot.
   racine.querySelectorAll("#plpCount").forEach((el) => {
@@ -118,6 +129,7 @@ function remplirGrilles(html: string | undefined, cat: Catalogue): string | unde
     if (mot) el.set_content(`${cat.nb} ${mot}${cat.nb > 1 ? "s" : ""}`);
   });
   if (racine.querySelector("#plpGrid")) reconstruireFiltres(racine, cat.categories);
+  remplirListes(racine, cat);
   return racine.toString();
 }
 
@@ -161,10 +173,11 @@ async function rafraichirGrillesProduits(cfg: ThemeConfig, themeId: string, tena
   // Catégorie, prix et rang (nouveautés) sur chaque carte : de quoi filtrer et trier dans le navigateur.
   const cartes = produits.map((p, rang) => {
     const prix = arrondir(Math.round(prixClient(p.prix, taux, p.type) * ratio), arrondi, devise);
-    const html = remplacerTokensCarte(carte, { id: p.id, nom: p.nom, prixAffiche: formatMontant(prix, devise), image: p.images[0] ?? null, description: p.description }, tenant.slug);
-    return html.replace(/^(\s*<[a-zA-Z0-9]+)/, `$1 data-cat="${esc(slugify(p.categorie ?? ""))}" data-prix="${prix}" data-rang="${rang}"`);
+    const html = remplacerTokensCarte(carte, { id: p.id, nom: p.nom, prixAffiche: formatMontant(prix, devise), image: p.images[0] ?? null, description: p.description, type: p.type }, tenant.slug);
+    return html.replace(/^(\s*<[a-zA-Z0-9]+)/, `$1 data-cat="${esc(slugify(p.categorie ?? ""))}" data-prix="${prix}" data-rang="${rang}" data-type="${esc(slugify(LIBELLE_TYPE[p.type] ?? ""))}"`);
   });
-  const cat: Catalogue = { cartes, nb: produits.length, categories };
+  const types = [...new Set(produits.map((p) => LIBELLE_TYPE[p.type]).filter(Boolean))].map((label) => ({ slug: slugify(label), label }));
+  const cat: Catalogue = { cartes, nb: produits.length, categories, types };
   return {
     ...cfg,
     builderHtml: remplirGrilles(cfg.builderHtml, cat),

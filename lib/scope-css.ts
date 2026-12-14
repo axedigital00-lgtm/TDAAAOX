@@ -103,7 +103,7 @@ const SECURITE_RESPONSIVE = `img,video,iframe,svg{max-width:100%}h1,h2,h3,h4,h5,
   + `header :is(.nav-right,.actions){flex-shrink:0}header :is(.nav-right,.actions)>a{white-space:nowrap}`
   + `input[type=email]{min-width:0;max-width:100%;box-sizing:border-box}:has(>input[type=email])>*{min-width:0}`
   + `@container (max-width:480px){[data-axs-recherche]:not(:has(svg,img)){font-size:0!important;gap:0!important}[data-axs-recherche]:not(:has(svg,img))::before{width:18px;height:18px}}`
-  + `@container (max-width:400px){:has(>input[type=email]){flex-wrap:wrap}:has(>input[type=email])>input[type=email]{flex:1 1 100%;width:100%}}`;
+  + `@container (max-width:400px){:has(>input[type=email]){flex-wrap:wrap}:has(>input[type=email])>input[type=email]{flex:1 1 100%;width:100%}:has(>input[type=email]){border-radius:22px}:has(>input[type=email])>:is(a,button){flex:1 1 100%;justify-content:center;text-align:center}}`;
 
 function stylesElementsArbre(tree?: BlockNode[]): ElementStyles {
   const tous: ElementStyles = {};

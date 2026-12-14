@@ -43,7 +43,7 @@ export async function GET(request: Request) {
   let html: string = lu;
 
   // Vrais produits de la boutique (voir components/dashboard/ApercuDesign.tsx::parametresApercu)
-  let produits: { id?: string; nom: string; prix: number; image?: string }[] = [];
+  let produits: { id?: string; nom: string; prix: number; image?: string; type?: string }[] = [];
   try { const v = JSON.parse(raw); if (Array.isArray(v)) produits = v; } catch {}
 
   // Mêmes cartes que la vraie vitrine (lib/vitrine-design.ts::rafraichirGrillesProduits) :
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
   const cartes = carte ? produits.slice(0, 24).map((p, i) => remplacerTokensCarte(carte, {
     // id réinjecté jusque dans des onclick du design : identifiant simple uniquement (pas de JS via l'URL).
     id: /^[\w-]{1,40}$/.test(String(p.id)) ? String(p.id) : String(i), nom: String(p.nom ?? ""), prixAffiche: formatMontant(Number(p.prix) || 0, safeDevCarte),
-    image: typeof p.image === "string" && /^https?:\/\//.test(p.image) ? p.image : null, description: null,
+    image: typeof p.image === "string" && /^https?:\/\//.test(p.image) ? p.image : null, description: null, type: typeof p.type === "string" ? p.type : "digital",
   }, "apercu")).join("") : "";
 
   // Override fmt pour utiliser la bonne devise

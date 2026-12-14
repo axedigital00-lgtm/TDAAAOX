@@ -25,12 +25,31 @@ function filtrer(garder: (carte: HTMLElement) => boolean) {
   document.querySelectorAll<HTMLElement>("[data-axs-embed-html] #plpEmpty").forEach((el) => { el.style.display = visibles ? "none" : "block"; });
 }
 
+// Thème KIOSQUE (accueil et catalogue) : champ de recherche + listes Catégorie / Type, cumulés.
+const CHAMPS = "[data-axs-embed-html] :is([data-axs-cherche], select[data-axs-filtre])";
+function filtrerBoite(champ: Element) {
+  const boite = champ.closest("section");
+  if (!boite) return;
+  const q = sansAccents(boite.querySelector<HTMLInputElement>("[data-axs-cherche]")?.value.trim() ?? "");
+  const listes = [...boite.querySelectorAll<HTMLSelectElement>("select[data-axs-filtre]")];
+  let visibles = 0;
+  boite.querySelectorAll<HTMLElement>(":is(#homeGrid, #plpGrid) > [data-cat]").forEach((carte) => {
+    const ok = sansAccents(carte.textContent || "").includes(q) && listes.every((l) => !l.value || carte.dataset[l.dataset.axsFiltre!] === l.value);
+    carte.style.display = ok ? "" : "none";
+    if (ok) visibles++;
+  });
+  const vide = boite.querySelector<HTMLElement>("[data-axs-vide]");
+  if (vide) vide.style.display = visibles ? "none" : "block";
+}
+
 export function FiltresCatalogue() {
   // Recherche (?q=, depuis la barre ou la fenêtre de recherche) : la page
   // catalogue d'un design ne filtre pas côté serveur — on masque ici les
   // cartes dont le texte (nom, catégorie…) ne contient pas la recherche.
   const q = useSearchParams().get("q")?.trim() ?? "";
   useEffect(() => {
+    const champ = document.querySelector<HTMLInputElement>("[data-axs-embed-html] [data-axs-cherche]");
+    if (q && champ) { champ.value = q; filtrerBoite(champ); return; }
     if (q) filtrer((carte) => sansAccents(carte.textContent || "").includes(sansAccents(q)));
   }, [q]);
 
@@ -56,9 +75,11 @@ export function FiltresCatalogue() {
         [...grille.querySelectorAll<HTMLElement>(":scope > [data-cat]")].sort(comparer).forEach((c) => grille.appendChild(c));
       });
     };
+    const saisie = (e: Event) => { const champ = (e.target as HTMLElement).closest(CHAMPS); if (champ) filtrerBoite(champ); };
+    document.addEventListener("input", saisie);
     document.addEventListener("click", clic);
     document.addEventListener("change", tri);
-    return () => { document.removeEventListener("click", clic); document.removeEventListener("change", tri); };
+    return () => { document.removeEventListener("input", saisie); document.removeEventListener("click", clic); document.removeEventListener("change", tri); };
   }, []);
   return null;
 }

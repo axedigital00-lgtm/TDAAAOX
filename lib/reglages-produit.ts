@@ -56,6 +56,8 @@ const PAR_TYPE: Record<string, Reglages> = {
   evenement: { bouton: "Réserver ma place", champs: [WHATSAPP], raison: "C'est un événement : le numéro WhatsApp sert à envoyer les rappels." },
   bundle: { bouton: "Obtenir le pack", champs: [], raison: "C'est un pack : tout part en une fois, rien de plus à demander." },
 };
+/** Bouton d'achat par défaut d'un type numérique, quand le marchand n'en a pas choisi. */
+export const boutonDuType = (type: string): string | undefined => PAR_TYPE[type]?.bouton;
 const NUMERIQUE: [RegExp, Reglages][] = [
   [/\b(formation|masterclass|cours|coaching)\b/, PAR_TYPE.formation],
   [/\b(e-?books?|livres?|guides?|pdf|roman|manuel)\b/, { bouton: "Télécharger l'ebook", champs: [], raison: "C'est un livre numérique : le client le reçoit par e-mail, rien de plus à demander." }],

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { MANIFESTE_LIBRAIRIE, designsOrigine, supprimerThemesDesignInactifs } from "@/lib/axso-design-library";
+import { designsPour, designsOrigine, supprimerThemesDesignInactifs } from "@/lib/axso-design-library";
 
 export async function GET() {
   try {
@@ -10,8 +10,10 @@ export async function GET() {
 
     // Tous les designs (pas seulement les 4 proposés à l'inscription), sans doublons.
     if (tenantId) await designsOrigine(tenantId);
+    let digitale = false;
     if (tenantId) {
-      const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { themeId: true } });
+      const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { themeId: true, themeConfig: true } });
+      digitale = (t?.themeConfig as { modeBoutique?: string } | null)?.modeBoutique === "digital";
       await supprimerThemesDesignInactifs(tenantId, t?.themeId ?? null);
     }
 
@@ -32,7 +34,7 @@ export async function GET() {
     // POST /api/themes/provisionner (qui crée un vrai Theme pour CE tenant,
     // vrais produits déjà branchés) plutôt que d'assigner directement un id
     // partagé comme pour les thèmes classiques/premium ci-dessus.
-    const themesLibrairie = MANIFESTE_LIBRAIRIE.map((e, i) => ({
+    const themesLibrairie = designsPour(digitale).map((e, i) => ({
       id: `axso-design:${e.fichier}`,
       slug: e.fichier,
       fichier: e.fichier,

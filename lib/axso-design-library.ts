@@ -13,7 +13,9 @@ import { demanderTextes, ficheBoutique } from "./visuels-ia/service";
 import { resolveThemeConfig, type ThemeConfig } from "./theme-config";
 import { prixClient } from "./pricing";
 import { formatMontant } from "./utils";
-import { MANIFESTE_LIBRAIRIE, selectionnerGabaritLibrairie, choisir4Themes, type EntreeLibrairie } from "./axso-design-manifest";
+import { appliquerNouveauTheme } from "./theme-config";
+import { resolveThemeConfigAsync } from "./theme-config-server";
+import { MANIFESTE_LIBRAIRIE, selectionnerGabaritLibrairie, choisir4Themes, designsPour, DESIGN_DIGITAL, type EntreeLibrairie } from "./axso-design-manifest";
 import {
   extraireVuesLibrairie,
   injecterGrilleLibrairie,
@@ -21,7 +23,7 @@ import {
   type ProduitPourClone,
 } from "./theme-import-clone";
 
-export { MANIFESTE_LIBRAIRIE, selectionnerGabaritLibrairie, type EntreeLibrairie };
+export { MANIFESTE_LIBRAIRIE, designsPour, selectionnerGabaritLibrairie, type EntreeLibrairie };
 
 // Construit le mapping couleurs ThemeConfig → noms de variables CSS en
 // comparant les valeurs hex du manifeste aux valeurs de `:root{}` dans le HTML
@@ -68,7 +70,12 @@ export async function provisionerThemeDepuisLibrairie(params: {
   // dans ce cas pour construire le reste du ThemeConfig (socle structurel).
   fichier?: string;
 }): Promise<{ id: string }> {
-  const { tenantId, categorie, produits, slug, nomBoutique, fichier } = params;
+  const { tenantId, categorie, produits, slug, nomBoutique } = params;
+  // Textes de démonstration de l'accueil remplacés par ceux de la boutique (voir personnaliserAccueilLibrairie).
+  const boutique_ = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true, categorie: true, description: true, themeConfig: true } });
+  // Boutique digitale : un seul thème, quel que soit le design demandé ; une boutique physique ne peut pas l'avoir.
+  const digitale = (boutique_?.themeConfig as { modeBoutique?: string } | null)?.modeBoutique === "digital";
+  const fichier = digitale ? DESIGN_DIGITAL : params.fichier === DESIGN_DIGITAL ? undefined : params.fichier;
   const entree = fichier
     ? MANIFESTE_LIBRAIRIE.find((e) => e.fichier === fichier) ?? selectionnerGabaritLibrairie(categorie)
     : selectionnerGabaritLibrairie(categorie);
@@ -77,8 +84,6 @@ export async function provisionerThemeDepuisLibrairie(params: {
   const vues = extraireVuesLibrairie({ htmlBrut, slug });
   if (!vues) throw new Error(`Bibliothèque AXSO Design : ${entree.fichier} ne suit pas la convention à 6 vues attendue.`);
 
-  // Textes de démonstration de l'accueil remplacés par ceux de la boutique (voir personnaliserAccueilLibrairie).
-  const boutique_ = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true, categorie: true, description: true } });
   const accueil = personnaliserAccueilLibrairie(vues.home, {
     nom: boutique_?.nomBoutique || nomBoutique || entree.nom, accroche: boutique_?.categorie, description: boutique_?.description,
   }, !!entree.accueilComplet);
@@ -88,7 +93,7 @@ export async function provisionerThemeDepuisLibrairie(params: {
   const poser = (html: string) => poserVisuels(html, ctx);
   vues.chromeAvant = poser(vues.chromeAvant);
   vues.chromeApres = poser(vues.chromeApres);
-  const accueilPose = poser(entree.accueilComplet ? accueil : ajouterEmplacements(accueil, ctx));
+  const accueilPose = entree.digital ? accueil : poser(entree.accueilComplet ? accueil : ajouterEmplacements(accueil, ctx));
   const home = injecterGrilleLibrairie({ vueHtml: accueilPose, idConteneur: "homeGrid", carteTemplate: entree.carteTemplate, produits, slug });
   const boutique = injecterGrilleLibrairie({ vueHtml: poser(vues.boutique), idConteneur: "plpGrid", carteTemplate: entree.carteTemplate, produits, slug });
 
@@ -165,6 +170,7 @@ export async function provisionerThemeInitial(params: {
     prixAffiche: formatMontant(prixClient(p.prix, taux, p.type), devise),
     image: p.images[0] ?? null,
     description: p.description,
+    type: p.type,
   }));
   return provisionerThemeDepuisLibrairie({ tenantId, categorie, produits, slug, nomBoutique, fichier });
 }
@@ -191,6 +197,7 @@ export async function designsOrigine(tenantId: string): Promise<string[]> {
   });
   if (!tenant) return [];
   const cfg = (tenant.themeConfig as Record<string, any>) || {};
+  if (cfg.modeBoutique === "digital") return [DESIGN_DIGITAL];
   if (Array.isArray(cfg.designsOrigine) && cfg.designsOrigine.length) return cfg.designsOrigine;
 
   const premier = await prisma.theme.findFirst({
@@ -213,4 +220,25 @@ export async function supprimerThemesDesignInactifs(tenantId: string, themeIdAct
   await prisma.theme.deleteMany({
     where: { tenantId, slug: { startsWith: PREFIXE_SLUG_DESIGN }, ...(themeIdActif ? { id: { not: themeIdActif } } : {}) },
   });
+}
+
+/** Change le design d'une boutique (page Thèmes, passage des boutiques digitales à KIOSQUE). null : boutique introuvable. */
+export async function appliquerDesign(tenantId: string, fichier?: string) {
+  // Avant de lire le tenant : peut enregistrer themeConfig.designsOrigine.
+  await designsOrigine(tenantId);
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
+  if (!tenant) return null;
+  const theme = await provisionerThemeInitial({
+    tenantId, categorie: tenant.categorie, slug: tenant.slug, nomBoutique: tenant.nomBoutique,
+    devise: tenant.devise, commissionRate: tenant.commissionRate ?? 0.1, fichier,
+  });
+  // L'ancienne config (customCss, productPage… du marchand) est fusionnée avec le nouveau design, SANS
+  // l'ancien builderTree (voir appliquerNouveauTheme) : il enveloppe l'ancien design et s'afficherait à sa place.
+  const ancienConfig = await resolveThemeConfigAsync(tenant.themeId, tenantId, (tenant.themeConfig as any) || {});
+  const nouveauBase = await resolveThemeConfigAsync(theme.id, tenantId, {});
+  const themeConfig = appliquerNouveauTheme(ancienConfig, nouveauBase);
+  await prisma.tenant.update({ where: { id: tenantId }, data: { themeId: theme.id, themeConfig: themeConfig as any } });
+  // Un seul Theme de design par boutique — l'ancien n'est plus référencé.
+  await supprimerThemesDesignInactifs(tenantId, theme.id);
+  return { theme, slug: tenant.slug };
 }

@@ -1,10 +1,19 @@
-// Les 4 modèles proposés à une boutique digitale ne parlent ni de meubles, ni d'appareils, ni de tailles, ni de livraison.
+// Le modèle proposé à une boutique digitale ne parle ni de meubles, ni d'appareils, ni de tailles, ni de livraison.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parse } from "node-html-parser";
 import { adapterDocument } from "@/lib/liens-design";
-import { choisir4Themes } from "@/lib/axso-design-manifest";
+import { choisir4Themes, designsPour, DESIGN_DIGITAL } from "@/lib/axso-design-manifest";
+
+test("une boutique digitale n'a qu'un thème, jamais proposé à une boutique physique", () => {
+  for (const vente of ["formations", "livres", "mode", "téléphones"]) {
+    assert.deepEqual(choisir4Themes(vente, "volt-site.html", true), [DESIGN_DIGITAL]);
+    assert.ok(!choisir4Themes(vente).includes(DESIGN_DIGITAL));
+  }
+  assert.deepEqual(designsPour(true).map((e) => e.fichier), [DESIGN_DIGITAL]);
+  assert.ok(!designsPour(false).some((e) => e.fichier === DESIGN_DIGITAL));
+});
 
 test("modèles d'une boutique digitale : aucun texte d'objet", () => {
   for (const f of choisir4Themes("formations", undefined, true)) {

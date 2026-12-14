@@ -146,7 +146,7 @@ export async function POST(req: Request) {
   // Images IA du design : à partir de ce que le marchand a saisi (lib/visuels-ia).
   await enregistrerFiche(tenant.id, null).catch(() => {});
   try {
-    const fichierForce = MANIFESTE_LIBRAIRIE.some((e) => e.fichier === data.themeId) ? data.themeId : digital ? "savoir-site.html" : undefined;
+    const fichierForce = MANIFESTE_LIBRAIRIE.some((e) => e.fichier === data.themeId) ? data.themeId : undefined;
     const theme = await provisionerThemeInitial({
       tenantId: tenant.id,
       categorie: data.categorie,

@@ -441,7 +441,7 @@ export default function InscriptionPage() {
         return (
           <>
             <Stella><span className="line-clamp-3">{p.messageIA ? tr(p.messageIA) : tr("Voici ce que j'ai préparé pour toi.")}</span></Stella>
-            <Question id="q-design">{tr("Choisis le design de {0}", p.nom)}</Question>
+            <Question id="q-design">{p.themeIds.length > 1 ? tr("Choisis le design de {0}", p.nom) : tr("Voici le design de {0}", p.nom)}</Question>
             <div className="flex sm:grid sm:grid-cols-2 gap-3 overflow-x-auto sm:overflow-visible snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0 pb-2">
               {p.themeIds.map((id, i) => {
                 const e = MANIFESTE_LIBRAIRIE.find((x) => x.fichier === id);
@@ -454,7 +454,7 @@ export default function InscriptionPage() {
                     style={{ borderColor: sel ? "#111111" : "#e5e7eb", background: sel ? "#111111" : "#fff", boxShadow: sel ? "0 10px 40px -12px rgba(17,17,17,.45)" : undefined }}>
                     <div className="relative h-[160px] overflow-hidden" style={{ background: e.couleurs.fond || "#fff" }}>
                       <ApercuDesign id={id} url={leger ? "" : urlApercu(id, p.nom, p.plan!.devise, p.plan!.produits, p.typeBoutique === "digital")} nom={e.nom} />
-                      {i === 0 && (
+                      {i === 0 && p.themeIds.length > 1 && (
                         <span className="absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-[#111111] text-white text-[11px] font-bold px-2.5 py-1">
                           <Star size={10} fill="#111111" color="#111111" /> {tr("Recommandé")}
                         </span>

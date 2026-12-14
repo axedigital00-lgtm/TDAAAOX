@@ -69,7 +69,11 @@ export function poserVisuels(html: string, c: ContexteDesign): string {
         // Plus de rayons d'exemple que d'univers réels : les rayons en trop disparaissent.
         if (!nom) { tuiles[n].remove(); return; }
         poser(i, c, `univers-${n + 1}`);
-        libelleDe(tuiles[n])!.set_content(echapper(nom));
+        const titre = libelleDe(tuiles[n])!;
+        titre.set_content(echapper(nom));
+        // Petite étiquette de l'ancien rayon au-dessus du titre (« Cheveux » sur « Soin Corps ») : retirée.
+        const etiquette = titre.previousElementSibling;
+        if (etiquette?.tagName === "SPAN" && !etiquette.children.length && /\p{L}{3}/u.test(etiquette.text)) etiquette.remove();
       });
       continue;
     }

@@ -18,7 +18,7 @@ import { useSectionPage } from "./pages/useElementsApercu";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 import { MediaUpload } from "@/components/ui/MediaUpload";
 import { FONTS } from "@/lib/theme-fonts";
-import { MANIFESTE_LIBRAIRIE } from "@/lib/axso-design-manifest";
+import { MANIFESTE_LIBRAIRIE, designsPour } from "@/lib/axso-design-manifest";
 import { CONFIRMER_CHANGEMENT, parametresApercu } from "@/components/dashboard/ApercuDesign";
 import { useT } from "@/components/I18nProvider";
 import { sansAccents } from "@/lib/utils";
@@ -877,7 +877,7 @@ export function PanelModeles({ tenant, onApplied }: { tenant: any; onApplied: ()
       </p>
       {erreur && <p className="text-[13px] text-red-600 px-0.5">{tr(erreur)}</p>}
       <div className="grid grid-cols-2 gap-2.5">
-        {MANIFESTE_LIBRAIRIE.map((e) => {
+        {designsPour(tenant?.themeConfig?.modeBoutique === "digital").map((e) => {
           const actif = estActif(e.fichier);
           const busy = applying === e.fichier;
           return (

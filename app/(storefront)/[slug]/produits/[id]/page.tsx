@@ -4,6 +4,8 @@ import { metaDigital } from "@/lib/commandes";
 import { commandeExpressSurFiche, ficheDuProduit } from "@/lib/fiche-produit";
 import { lireReglages } from "@/lib/commande-express/reglages";
 import { TYPES_NUMERIQUES } from "@/lib/pricing";
+import { LIBELLE_TYPE } from "@/lib/types-numeriques";
+import { contenuDuProduit } from "@/lib/contenu-produit";
 import { prisma } from "@/lib/prisma";
 import { boutiqueVisible } from "@/lib/tenant";
 import { auth } from "@/lib/auth";
@@ -109,7 +111,8 @@ export default async function ProduitPage({ params }: Props) {
           tenantId: tenant.id,
           actif: true,
           id: { not: produit.id },
-          OR: produit.categorie ? [{ categorie: produit.categorie }] : undefined,
+          // Boutique digitale : petit catalogue, les autres produits quelle que soit leur catégorie.
+          OR: produit.categorie && cfg.modeBoutique !== "digital" ? [{ categorie: produit.categorie }] : undefined,
         },
         take: similarCount,
         orderBy: { ventes: "desc" },
@@ -154,6 +157,11 @@ export default async function ProduitPage({ params }: Props) {
     ];
   }
 
+  // Boutique digitale : onglet « Contenu » de la fiche, selon le type (le programme d'une formation vient de formationCurriculum).
+  const boutiqueDigitale = cfg.modeBoutique === "digital";
+  const contenu = boutiqueDigitale ? await contenuDuProduit(produit.id, produit.type) : null;
+  if (contenu?.infos.length) recevez = [...contenu.infos, ...recevez];
+
   const produitProps = {
     id: produit.id,
     nom: produit.nom,
@@ -169,6 +177,8 @@ export default async function ProduitPage({ params }: Props) {
     type: produit.type,
     fichierNom: produit.fichierNom,
     recevez,
+    typeLibelle: LIBELLE_TYPE[produit.type] ?? null,
+    contenu: contenu?.lignes.length ? { titre: contenu.titre, lignes: contenu.lignes } : null,
     categorie: produit.categorie,
     marque: (produit as any).marque ?? null,
     masquerVentes: (produit as any).masquerVentes ?? false,
@@ -237,7 +247,7 @@ export default async function ProduitPage({ params }: Props) {
     layout: cfg.layout ?? null,
     boutons: cfg.boutons ?? null,
     peutDevenirAffilie,
-    boutiqueDigitale: cfg.modeBoutique === "digital",
+    boutiqueDigitale,
     // D1 : « Quantité & achat » masquée seulement si la Commande express prend le relais sur cette fiche.
     commandeExpress: !!fiche?.sections?.some((s) => s.type === "quantity" && !s.actif) && expressSurFiche,
     // C1 : son bouton fixe suffit, pas de seconde barre d'achat.

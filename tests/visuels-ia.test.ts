@@ -20,7 +20,8 @@ test("les designs : aucune photo ni produit d'exemple, au moins un emplacement d
       const grille = html.match(/id="(homeGrid|plpGrid)"[\s\S]{0,400}/)?.[0] ?? "";
       assert.ok(!/FCFA/.test(grille), `${e.fichier} ${nom} : produit d'exemple`);
     }
-    assert.ok(home.includes(`${PREFIXE}cmtest1/banniere`), `${e.fichier} : bannière absente`);
+    // Thème des boutiques digitales : catalogue direct, sans bannière.
+    if (!e.digital) assert.ok(home.includes(`${PREFIXE}cmtest1/banniere`), `${e.fichier} : bannière absente`);
     assert.match(home, /<h1[^>]*>[\s\S]*Moto Plus/, e.fichier);
     for (const m of home.matchAll(RE_ADRESSE)) assert.match(m[2], /^(banniere|apropos|univers-[1-4]|galerie-[1-3]|produit-[1-5])$/, `${e.fichier} ${m[2]}`);
     if (e.accueilComplet && home.includes("univers-1")) assert.ok(!home.includes("univers-4"), `${e.fichier} : rayon sans univers`);

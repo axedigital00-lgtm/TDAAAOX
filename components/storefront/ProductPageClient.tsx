@@ -1,4 +1,5 @@
 "use client";
+import { boutonDuType } from "@/lib/reglages-produit";
 import { TYPES_NUMERIQUES } from "@/lib/pricing";
 import { grilleAffichage, prixPourQuantite, type VenteGros } from "@/lib/commerce/gros";
 import React, { useState, useEffect, useRef, useContext, createContext } from "react";
@@ -61,6 +62,9 @@ export interface ProductPageClientProps {
     suivreStock?: boolean;
     /** Numérique : format, accès et réception, lus en base. */
     recevez?: { nom: string; valeur: string }[];
+    /** Boutique digitale : type affiché au-dessus du nom, contenu de l'onglet (fichiers, étapes, produits inclus…). */
+    typeLibelle?: string | null;
+    contenu?: { titre: string; lignes: { nom: string; detail?: string }[] } | null;
     fichierNom: string | null; categorie: string | null; marque: string | null;
     variantes: Variante[]; avis: Avis[];
     collections: { nom: string; slug: string }[]; noteMoyenne: number;
@@ -1242,6 +1246,29 @@ function AffiliateLinkButton({ nom, accent, surface }: { nom: string; accent: st
   );
 }
 
+// ─── Boutique digitale ───────────────────────────────────────────────────────
+// Sections reprises dans les onglets de la fiche digitale, jamais répétées dessous.
+const DANS_ONGLETS = new Set(["description", "reviews", "faq"]);
+
+function OngletsDigitaux({ onglets, accent, surface }: { onglets: { id: string; titre: string; contenu: React.ReactNode }[]; accent: string; surface: string }) {
+  const tx = useT();
+  const [actif, setActif] = useState(onglets[0]?.id);
+  if (!onglets.length) return null;
+  const courant = onglets.find(o => o.id === actif) ?? onglets[0];
+  return (
+    <section className="mt-12 px-4 @min-[640px]:px-10 pt-5 pb-10 rounded-[20px]" style={{ background: surface }}>
+      <div role="tablist" className="flex gap-1.5 overflow-x-auto pb-7">
+        {onglets.map((o, i) => (
+          <button key={o.id} type="button" role="tab" aria-selected={o === courant} onClick={() => setActif(o.id)}
+            className={`px-4 h-11 rounded-[10px] text-[15px] font-medium whitespace-nowrap flex-shrink-0 transition-colors ${i === 0 ? "ml-auto" : ""} ${i === onglets.length - 1 ? "mr-auto" : ""}`}
+            style={o === courant ? { background: accent, color: "#fff" } : { opacity: 0.65 }}>{tx(o.titre)}</button>
+        ))}
+      </div>
+      <div role="tabpanel" className="max-w-3xl mx-auto [&_section]:!py-0 [&_section]:!px-0">{courant.contenu}</div>
+    </section>
+  );
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPied }: ProductPageClientProps & { sansPied?: boolean }) {
   const tx = useT();
@@ -1251,7 +1278,10 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   // ─── Layout + Boutons (config globale du builder, comme sur la page d'accueil) ──
   const layoutCfg = tenant.layout ?? {};
   // Largeur libre choisie par le marchand : une classe max-w-[…] construite à l'exécution n'est jamais générée par Tailwind.
-  const largeurMax = layoutCfg.largeurContainer || "1440px";
+  // Boutique digitale : une seule présentation (image + achat, puis onglets), jamais celle du physique.
+  const vitrineDigitale = !!tenant.boutiqueDigitale && TYPES_NUMERIQUES.has(produit.type);
+  // Boutique digitale : même largeur que l'en-tête et l'accueil de son thème (1160 px + marges).
+  const largeurMax = vitrineDigitale ? 1208 : (layoutCfg.largeurContainer || "1440px");
 
   const boutonsCfg = tenant.boutons ?? {};
   const btnStyle = boutonsCfg.style || "filled";
@@ -1285,7 +1315,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   const isOn   = (type: string) => getSec(type)?.actif !== false;
 
   // Mise en page globale de la fiche produit — 4 arrangements possibles
-  const layoutMode: "amazon" | "classic" | "minimal" | "fullwidth" = (pp?.layout as any) || "amazon";
+  const layoutMode: "amazon" | "classic" | "minimal" | "fullwidth" | "digital" = vitrineDigitale ? "digital" : (pp?.layout as any) || "amazon";
 
   // Derived config
   const galCfg     = cfgDe(getSec("gallery"));
@@ -1317,7 +1347,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   const rightSections = sections.filter(s => RIGHT_COL.has(s.type) && (s.actif || (s.type === "quantity" && !tenant.commandeExpress)) && (s.type !== "variants" || variantes.length > 0));
   const countdownSec  = sections.find(s => s.type === "countdown" && s.actif);
   // Section ajoutée mais jamais remplie : pas affichée (A11).
-  const belowSections = sections.filter(s => BELOW_TYPES.has(s.type) && s.actif && sectionRemplie(s) && (s.type !== "sizeguide" || aDesTailles));
+  const belowSections = sections.filter(s => !(vitrineDigitale && DANS_ONGLETS.has(s.type)) && BELOW_TYPES.has(s.type) && s.actif && sectionRemplie(s) && (s.type !== "sizeguide" || aDesTailles));
   const descEnAccordeon = descCfg.accordeon === true;
 
   // State
@@ -1347,7 +1377,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
     const el = achatRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     // Barre affichée une fois le bouton passé au-dessus de l'écran (pas avant de l'avoir vu).
-    const io = new IntersectionObserver(([e]) => setAchatDepasse(!e.isIntersecting && e.boundingClientRect.top < 0));
+    const io = new IntersectionObserver(([e]) => setAchatDepasse(!e.isIntersecting && (layoutMode === "digital" || e.boundingClientRect.top < 0)));
     io.observe(el);
     return () => io.disconnect();
   }, [layoutMode]);
@@ -1355,7 +1385,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   const qteCfg = cfgDe(qteSec);
   const peutCommander = !!qteSec;
   const barreFixe = peutCommander && qteCfg.barreFixe !== false && !tenant.expressCollant && achatDepasse;
-  const texteCommander = enRupture ? tx("Indisponible") : (tx(qteCfg.texteBouton) || tx(produit.texteBoutonAchat) || tx(estDigital ? "Acheter maintenant" : "Commander"));
+  const texteCommander = enRupture ? tx("Indisponible") : (tx(qteCfg.texteBouton) || tx(produit.texteBoutonAchat) || tx((vitrineDigitale && boutonDuType(produit.type)) || (estDigital ? "Acheter maintenant" : "Commander")));
   // C2 : rappel « Commander » des sections de contenu : ramène au bloc d'achat ; si la Commande express
   // le remplace (« Quantité & achat » masquée), ouvre directement son formulaire (data-axso-commande).
   const rappelCommander = (sec: ProdSection) => CONTENU.has(sec.type) && sec.config?.boutonCommander === true && (peutCommander || tenant.commandeExpress) ? (
@@ -1513,10 +1543,10 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
     </>
   );
 
-  const renderRightSections = () => (
+  const renderRightSections = (types?: string[]) => (
     <>
-      {!isOn("info") && renderCountdown()}
-      {rightSections.map(sec => {
+      {!types && !isOn("info") && renderCountdown()}
+      {rightSections.filter(s => !types || types.includes(s.type)).map(sec => {
         const cfg = cfgDe(sec);
         const btnFond = cfg.couleurBouton || accent;
         const btnTexte = cfg.couleurTexteBouton || "#fff";
@@ -1631,7 +1661,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
       )}
 
       {/* Breadcrumb */}
-      {showBreadcrumbs && layoutMode !== "fullwidth" && (
+      {showBreadcrumbs && layoutMode !== "fullwidth" && layoutMode !== "digital" && (
         <div data-axs-id={getSec("info")?.id} className="mx-auto px-3 @min-[640px]:px-5 @min-[1024px]:px-6 py-3" style={{ maxWidth: largeurMax }}>
           <div className="flex items-center gap-1 text-xs flex-wrap" style={{ opacity: 0.45 }}>
             <Link href={`/${slug}`} className="hover:opacity-100 transition-opacity">{tx("Accueil")}</Link>
@@ -1656,6 +1686,92 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
             </div>
           </div>
         )}
+
+        {/* Boutique digitale : image à gauche, achat à droite, puis onglets (description, contenu, questions, avis) */}
+        {layoutMode === "digital" && (() => {
+          const faqSec = sections.find(s => s.type === "faq" && s.actif);
+          const questions = [...(produit.faq ?? []), ...(faqSec ? elementsRemplis("faq", cfgDe(faqSec)) as { question: string; reponse: string }[] : [])]
+            .filter((q, i, t) => plein(q.question) && plein(q.reponse) && !PARLE_LIVRAISON.test(q.question) && t.findIndex(x => x.question === q.question) === i);
+          const programme = produit.formationCurriculum?.chapitres ?? [];
+          const carteFond = { background: fond };
+          const onglets = [
+            ...(isOn("description") && (produit.description || (showAiDesc && produit.descriptionIA)) ? [{ id: "description", titre: "Description", contenu: (
+              <div data-axs-id={getSec("description")?.id} className="space-y-5">
+                {produit.description && <TexteRiche texte={tx(produit.description)} alignement={descCfg.alignement} className="text-[17px] leading-relaxed" />}
+                {showAiDesc && produit.descriptionIA && <TexteRiche texte={tx(produit.descriptionIA)} alignement={descCfg.alignement} className="text-[17px] leading-relaxed" />}
+              </div>) }] : []),
+            ...(programme.length ? [{ id: "programme", titre: "Programme du cours", contenu: <FormationCurriculumSection chapitres={programme} accent={accent} texte={texte} surface={fond} /> }] : []),
+            ...(produit.contenu ? [{ id: "contenu", titre: produit.contenu.titre, contenu: (
+              <ol className="space-y-2.5">
+                {produit.contenu.lignes.map((l, i) => (
+                  <li key={i} className="flex items-center gap-4 rounded-xl px-4 py-3.5" style={carteFond}>
+                    {produit.type === "parcours" && <span className="font-semibold tabular-nums" style={{ color: accent }}>{i + 1}</span>}
+                    <span className="flex-1 min-w-0 font-medium text-[15px]">{tx(l.nom)}</span>
+                    {l.detail && <span className="text-sm opacity-60">{tx(l.detail)}</span>}
+                  </li>
+                ))}
+              </ol>) }] : []),
+            ...(questions.length ? [{ id: "questions", titre: "Questions", contenu: (
+              <div data-axs-id={faqSec?.id} className="space-y-2.5">
+                {questions.map((q, i) => (
+                  <details key={i} open={i === 0} className="group rounded-xl px-4 py-3.5" style={carteFond}>
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium text-[15px] [&::-webkit-details-marker]:hidden">
+                      {tx(q.question)}<ChevronDown size={17} className="flex-shrink-0 transition-transform group-open:rotate-180" style={{ color: accent }} />
+                    </summary>
+                    <p className="pt-2 text-[15px] leading-relaxed opacity-75">{tx(q.reponse)}</p>
+                  </details>
+                ))}
+              </div>) }] : []),
+            ...(isOn("reviews") ? [{ id: "avis", titre: produit.avis.length ? `${tx("Avis")} (${produit.avis.length})` : "Avis", contenu: (
+              <div data-axs-id={getSec("reviews")?.id}>
+                <ReviewsBlock cfg={avisCfg} avis={produit.avis} moyenne={produit.noteMoyenne} accent={accent} surface={fond} radius={radius} tenantId={tenant.id} produitId={produit.id} />
+              </div>) }] : []),
+          ];
+          const resume = plein(infoCfg.accroche) ? infoCfg.accroche as string : texteBrut(tx(produit.description ?? "")).split(/(?<=[.!?])\s/)[0] ?? "";
+          const garde = cfgDe(getSec("trust"));
+          return (
+            <>
+              <Link href={`/${slug}`} className="inline-flex items-center min-h-11 mt-4 mb-2 text-[15px] opacity-60 hover:opacity-100">← {tx("Tous les produits")}</Link>
+              <div className="grid @min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-6 @min-[900px]:gap-12 items-start">
+                {renderGallery({ forceStyle: produit.images.length > 1 ? "horizontal-thumbs" : "dots", forceSticky: false })}
+                <div>
+                  <div data-axs-id={getSec("info")?.id}>
+                    {produit.typeLibelle && <p className="text-sm opacity-60">{tx(produit.typeLibelle)}</p>}
+                    <h1 className="mt-1 text-[26px] @min-[640px]:text-[34px] font-semibold leading-tight tracking-tight break-words">{tx(produit.nom)}</h1>
+                    {resume && <p className="mt-2.5 text-[16px] leading-relaxed opacity-70">{tx(resume.length > 200 ? resume.slice(0, 200) + "…" : resume)}</p>}
+                    {produit.avis.length > 0 && (
+                      <p className="mt-3 flex items-center gap-2 text-sm"><Stars note={produit.noteMoyenne} size={15} accent={accent} /><span className="font-semibold">{produit.noteMoyenne.toFixed(1)}</span><span className="opacity-60">{tx("{0} avis", produit.avis.length)}</span></p>
+                    )}
+                    {benefices.length > 0 && (
+                      <ul className="mt-4 space-y-1.5">
+                        {benefices.slice(0, 3).map((b, i) => <li key={i} className="flex gap-2.5 text-[15px]"><span aria-hidden style={{ color: accent }}>✓</span>{tx(b)}</li>)}
+                      </ul>
+                    )}
+                    <p className="mt-5 mb-4 flex items-baseline gap-3 flex-wrap">
+                      <span className="text-[32px] font-bold tabular-nums">{fmt(prixEffectif, devise)}</span>
+                      {remise > 0 && <><span className="text-lg line-through opacity-40 tabular-nums">{fmt(produit.prixCompareAffiche!, devise)}</span><span className="text-sm font-semibold rounded-lg px-2 py-0.5" style={{ background: texte, color: fond }}>-{remise} %</span></>}
+                    </p>
+                    {renderCountdown()}
+                  </div>
+                  {renderRightSections(["variants", "quantity"])}
+                  <p className="mt-3 text-center text-sm opacity-60">{tx(produit.type === "service" ? "Paiement par Mobile Money." : "Paiement par Mobile Money. Accès dès la confirmation.")}</p>
+                  {!!produit.recevez?.length && (
+                    <dl className="mt-5 border-t" style={{ borderColor: `${texte}1c` }}>
+                      {produit.recevez.map(r => (
+                        <div key={r.nom} className="flex justify-between gap-4 py-3 border-b text-[15px]" style={{ borderColor: `${texte}1c` }}>
+                          <dt className="opacity-60">{tx(r.nom)}</dt><dd className="font-semibold text-right">{tx(r.valeur)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {garde.afficherVendeur !== false && certifie && <p className="mt-4 text-sm opacity-70">{tx("Vendu par")} {tx(nomBoutique)} · {tx("✓ Certifié Axso")}</p>}
+                  {tenant.peutDevenirAffilie && <div className="mt-4"><AffiliateLinkButton nom={produit.nom} accent={accent} surface={surface} /></div>}
+                </div>
+              </div>
+              <OngletsDigitaux onglets={onglets} accent={accent} surface={surface} />
+            </>
+          );
+        })()}
 
         {/* Classique : image pleine largeur en haut, infos empilées en dessous */}
         {layoutMode === "classic" && (
@@ -1829,12 +1945,12 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
         ))}
 
         {/* Programme de la formation (aperçu avant achat) */}
-        {produit.formationCurriculum && produit.formationCurriculum.chapitres.length > 0 && (
+        {!vitrineDigitale && produit.formationCurriculum && produit.formationCurriculum.chapitres.length > 0 && (
           <FormationCurriculumSection chapitres={produit.formationCurriculum.chapitres} accent={accent} texte={texte} surface={surface} />
         )}
 
         {/* FAQ produit spécifique */}
-        {(produit.faq ?? []).length > 0 && !belowSections.some(s => s.type === "faq") && (
+        {!vitrineDigitale && (produit.faq ?? []).length > 0 && !belowSections.some(s => s.type === "faq") && (
           <ProduitFaqSection faq={produit.faq!} accent={accent} surface={surface} />
         )}
       </main>
