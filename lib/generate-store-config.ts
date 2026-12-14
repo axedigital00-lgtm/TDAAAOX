@@ -132,7 +132,7 @@ function buildHomeSections(type: CategoryType, nom: string, langue: Langue = "fr
 } {
   const nomCourt = nom.split(/[\s-]/)[0]; // premier mot du nom de boutique
   const t = TR[langue];
-  const heroEn = HERO_EN[type]?.(nomCourt);
+  const heroEn = langue === "en" ? HERO_EN[type]?.(nomCourt) : undefined;
 
   const base = {
     confiance: {

@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   } catch (err) {
     if ((err as any)?.message?.includes("GEMINI_API_KEY")) {
       return NextResponse.json({
-        description: "Un produit exceptionnel qui saura séduire vos clients. Qualité irréprochable et authenticité africaine garanties.",
+        description: "",
       });
     }
     return NextResponse.json({ message: "Erreur génération" }, { status: 500 });

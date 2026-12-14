@@ -511,7 +511,7 @@ export function PanelLayout({ config, setLayout, set }: any) {
     <div className="p-4 space-y-5">
       <div className="space-y-3">
         <p className="text-[12px] text-gray-500 font-semibold uppercase tracking-widest">{tr("Conteneur")}</p>
-        <FSel label={tr("Largeur max")} value={lay.largeurContainer||"1280px"} onChange={v=>setLayout({largeurContainer:v})} opts={[{v:"1024px",l:"1024px"},{v:"1280px",l:"1280px"},{v:"1440px",l:"1440px"},{v:"1600px",l:"1600px"},{v:"100%",l:"Pleine largeur"}]} />
+        <FSel label={tr("Largeur max")} value={lay.largeurContainer||"1440px"} onChange={v=>setLayout({largeurContainer:v})} opts={[{v:"1024px",l:"1024px"},{v:"1280px",l:"1280px"},{v:"1440px",l:"1440px"},{v:"1600px",l:"1600px"},{v:"100%",l:"Pleine largeur"}]} />
         <FSel label={tr("Padding sections")} value={lay.paddingSection||"lg"} onChange={v=>setLayout({paddingSection:v})} opts={[{v:"sm",l:"Compact (2rem)"},{v:"md",l:"Normal (4rem)"},{v:"lg",l:"Large (6rem)"},{v:"xl",l:"XL (8rem)"}]} />
       </div>
       <div className="border-t border-gray-200 pt-4 space-y-3">

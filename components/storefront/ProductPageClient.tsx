@@ -693,24 +693,72 @@ function MultiligneSection({ config, accent, radius, slug }: { config: Record<st
   );
 }
 
+// Rangée de cartes en carrousel : défilement natif (doigt, pavé, clavier) aimanté, flèches sur PC,
+// points sous la piste. Sans débordement (peu de cartes), c'est une simple rangée.
+// PC : 2,6 cartes visibles, la suivante dépasse dès la 3e (on voit que ça défile).
+const LARGEUR_CARTE = "w-[82%] @min-[640px]:w-[calc((100%-1rem)/1.6)] @min-[1024px]:w-[calc((100%-2rem)/2.6)]";
+function Carrousel({ children, accent, largeur = LARGEUR_CARTE }: { children: React.ReactNode; accent: string; largeur?: string }) {
+  const tx = useT();
+  const piste = useRef<HTMLDivElement>(null);
+  const cartes = React.Children.toArray(children);
+  const [etat, setEtat] = useState({ debut: true, fin: true, actif: 0 });
+  const maj = () => {
+    const p = piste.current;
+    if (!p) return;
+    const pas = (p.firstElementChild as HTMLElement | null)?.offsetWidth ?? p.clientWidth;
+    const fin = p.scrollLeft + p.clientWidth >= p.scrollWidth - 4;
+    setEtat({ debut: p.scrollLeft <= 4, fin, actif: fin ? cartes.length - 1 : Math.round(p.scrollLeft / (pas + 16)) });
+  };
+  useEffect(() => {
+    maj();
+    const p = piste.current;
+    if (!p || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(maj);
+    ro.observe(p);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartes.length]);
+  const defiler = (sens: number) => { const p = piste.current; if (p) p.scrollBy({ left: sens * p.clientWidth * 0.85, behavior: "smooth" }); };
+  const aller = (i: number) => { const p = piste.current; const c = p?.children[i] as HTMLElement | undefined; if (p && c) p.scrollTo({ left: c.offsetLeft - p.offsetLeft, behavior: "smooth" }); };
+  const deborde = !(etat.debut && etat.fin);
+  return (
+    <div className="relative" role="region" aria-roledescription="carrousel">
+      <div ref={piste} onScroll={maj} tabIndex={deborde ? 0 : undefined}
+        className="relative flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {cartes.map((c, i) => <div key={i} className={`snap-start shrink-0 flex ${largeur}`}>{c}</div>)}
+      </div>
+      {deborde && [-1, 1].map((sens) => (
+        <button key={sens} type="button" onClick={() => defiler(sens)} disabled={sens < 0 ? etat.debut : etat.fin}
+          aria-label={sens < 0 ? tx("Précédent") : tx("Suivant")}
+          className={`hidden @min-[640px]:flex absolute top-1/2 -translate-y-1/2 ${sens < 0 ? "-left-4" : "-right-4"} z-10 w-11 h-11 rounded-full items-center justify-center bg-white text-[#111111] shadow-lg transition-opacity disabled:opacity-0 disabled:pointer-events-none`}>
+          {sens < 0 ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
+        </button>
+      ))}
+      {deborde && (
+        <div className="flex justify-center gap-1.5 mt-4">
+          {cartes.map((_, i) => (
+            <button key={i} type="button" onClick={() => aller(i)} aria-label={`${i + 1} / ${cartes.length}`}
+              className="h-2 rounded-full transition-all" style={{ width: i === etat.actif ? 22 : 8, background: i === etat.actif ? accent : `${accent}30` }} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MulticolonneSection({ config, accent, surface, radius }: { config: Record<string, any>; accent: string; surface: string; radius: string }) {
   const tx = useT();
   const cartes: any[] = elementsRemplis("multicolonne", config);
   const cols = Math.min(4, Math.max(2, Number(config.colonnes) || 3));
   const colsMobile = Number(config.colonnesMobile) === 2 ? 2 : 1;
-  const carrousel = config.carrousel === true;
   return (
     <div className={`py-12 border-t ${classeAlignement(config.alignement)}`} style={{ borderColor: `${accent}10` }}>
       {config.titre && <h2 className="text-2xl font-bold mb-8">{tx(config.titre)}</h2>}
-      {/* Carrousel mobile : défilement horizontal natif (scroll-snap), grille dès 768 px. */}
-      <div className={carrousel
-        ? "flex gap-4 overflow-x-auto snap-x snap-mandatory pb-2 @min-[768px]:grid @min-[768px]:overflow-visible @min-[768px]:pb-0 @min-[768px]:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"
-        : "grid gap-4 grid-cols-[repeat(var(--cols-m),minmax(0,1fr))] @min-[768px]:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"}
-        style={{ "--cols": cols, "--cols-m": colsMobile } as React.CSSProperties}>
+      <Carrousel accent={accent} largeur={`${colsMobile === 2 ? "w-[46%]" : "w-[82%]"} ${cols === 2 ? "@min-[640px]:w-[calc((100%-1rem)/1.6)]" : cols === 4 ? "@min-[640px]:w-[calc((100%-1rem)/2.3)] @min-[1024px]:w-[calc((100%-3rem)/3.6)]" : "@min-[640px]:w-[calc((100%-1rem)/1.6)] @min-[1024px]:w-[calc((100%-2rem)/2.6)]"}`}>
         {cartes.map((c, i) => {
           const lien = lienSur(c.lien);
           return (
-            <div key={i} className={`flex flex-col gap-3 ${carrousel ? `snap-start shrink-0 ${colsMobile === 2 ? "basis-[46%]" : "basis-[82%]"} @min-[768px]:basis-auto` : ""}`}>
+            <div key={i} className={`w-full flex flex-col gap-3 ${c.image ? "" : "p-5 rounded-2xl"}`} style={c.image ? undefined : { background: surface }}>
               {c.image && <Photo src={c.image} legende={c.titre || config.titre} className="w-full aspect-[4/3] object-cover" style={{ borderRadius: radius, background: surface }} />}
               {c.titre && <h3 className="text-lg font-bold">{tx(c.titre)}</h3>}
               {c.texte && <TexteRiche texte={tx(c.texte)} alignement={config.alignement} className="text-[15px] leading-relaxed opacity-75" />}
@@ -718,7 +766,7 @@ function MulticolonneSection({ config, accent, surface, radius }: { config: Reco
             </div>
           );
         })}
-      </div>
+      </Carrousel>
     </div>
   );
 }
@@ -753,9 +801,9 @@ function FeaturesSection({ config, accent, surface, digital }: { config: Record<
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
       {config.titre && <h3 className="text-2xl font-bold mb-8">{tx(config.titre)}</h3>}
-      <div className="grid @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3 gap-4">
+      <Carrousel accent={accent}>
         {items.map((item, i) => (
-          <div key={i} className="flex gap-4 p-5 rounded-2xl" style={{ background: surface }}>
+          <div key={i} className="w-full flex gap-4 p-5 rounded-2xl" style={{ background: surface }}>
             <div className="text-2xl flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-xl" style={{ background: `${accent}15` }}><IconeAvantage icone={item.icone} couleur={accent} /></div>
             <div>
               {plein(item.titre) && <p className="font-bold text-sm mb-1">{tx(item.titre)}</p>}
@@ -763,7 +811,7 @@ function FeaturesSection({ config, accent, surface, digital }: { config: Record<
             </div>
           </div>
         ))}
-      </div>
+      </Carrousel>
     </div>
   );
 }
@@ -775,7 +823,7 @@ function HowtoSection({ config, accent, surface }: { config: Record<string, any>
   const [open, setOpen] = useState<number | null>(0);
   // Carte d'une étape (carrousel / colonnes) : image en tête, puis numéro, titre, texte.
   const carte = (step: (typeof steps)[number], i: number, classe = "") => (
-    <div key={i} className={`rounded-2xl overflow-hidden flex flex-col ${classe}`} style={{ background: surface }}>
+    <div key={i} className={`w-full rounded-2xl overflow-hidden flex flex-col ${classe}`} style={{ background: surface }}>
       {step.image && <Photo src={step.image} legende={step.titre || config.titre} className="w-full aspect-[4/3] object-cover" />}
       <div className="p-5">
         <span className="font-black text-sm" style={{ color: accent }}>{tx(step.num)}</span>
@@ -787,14 +835,8 @@ function HowtoSection({ config, accent, surface }: { config: Record<string, any>
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
       {config.titre && <h3 className="text-2xl font-bold mb-8">{tx(config.titre)}</h3>}
-      {config.style === "carrousel" ? (
-        <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 -mx-1 px-1">
-          {steps.map((step, i) => carte(step, i, "snap-start flex-shrink-0 w-[78%] @min-[640px]:w-72"))}
-        </div>
-      ) : config.style === "colonnes" ? (
-        <div className="grid gap-4 grid-cols-1 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3">
-          {steps.map((step, i) => carte(step, i))}
-        </div>
+      {config.style === "carrousel" || config.style === "colonnes" ? (
+        <Carrousel accent={accent}>{steps.map((step, i) => carte(step, i))}</Carrousel>
       ) : config.style === "accordeon" ? (
         <div className="space-y-2 max-w-3xl">
           {steps.map((step, i) => (
@@ -814,9 +856,9 @@ function HowtoSection({ config, accent, surface }: { config: Record<string, any>
           ))}
         </div>
       ) : (
-        <div className="flex flex-col gap-3 @min-[640px]:flex-row @min-[640px]:flex-wrap @min-[640px]:gap-4">
+        <Carrousel accent={accent}>
           {steps.map((step, i) => (
-            <div key={i} className="flex gap-4 items-start p-4 rounded-2xl @min-[640px]:flex-col @min-[640px]:gap-3 @min-[640px]:p-5 @min-[640px]:flex-1 @min-[640px]:basis-[230px] @min-[640px]:max-w-[380px]" style={{ background: surface }}>
+            <div key={i} className="w-full flex flex-col gap-3 items-start p-5 rounded-2xl" style={{ background: surface }}>
               <div className="w-11 h-11 rounded-2xl font-black text-sm flex items-center justify-center flex-shrink-0" style={{ background: `${accent}15`, color: accent }}>{tx(step.num)}</div>
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-base mb-1">{tx(step.titre)}</p>
@@ -825,7 +867,7 @@ function HowtoSection({ config, accent, surface }: { config: Record<string, any>
               </div>
             </div>
           ))}
-        </div>
+        </Carrousel>
       )}
     </div>
   );
@@ -971,9 +1013,9 @@ function GuaranteeSection({ config, accent, surface }: { config: Record<string, 
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
       {config.titre && <h3 className="text-2xl font-bold mb-8">{tx(config.titre)}</h3>}
-      <div className="flex flex-wrap gap-4">
+      <Carrousel accent={accent}>
         {items.map((item, i) => (
-          <div key={i} className="flex items-start gap-4 p-5 @min-[900px]:p-6 rounded-2xl flex-1 basis-[280px]" style={{ background: surface }}>
+          <div key={i} className="w-full flex items-start gap-4 p-5 @min-[900px]:p-6 rounded-2xl" style={{ background: surface }}>
             <span className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: `${accent}15` }}><IconeAvantage icone={item.icone} taille={24} couleur={accent} /></span>
             <div className="min-w-0">
               <p className="font-bold text-[15px] mb-1">{tx(item.titre)}</p>
@@ -981,7 +1023,7 @@ function GuaranteeSection({ config, accent, surface }: { config: Record<string, 
             </div>
           </div>
         ))}
-      </div>
+      </Carrousel>
     </div>
   );
 }
@@ -1209,7 +1251,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   // ─── Layout + Boutons (config globale du builder, comme sur la page d'accueil) ──
   const layoutCfg = tenant.layout ?? {};
   // Largeur libre choisie par le marchand : une classe max-w-[…] construite à l'exécution n'est jamais générée par Tailwind.
-  const largeurMax = layoutCfg.largeurContainer || "1280px";
+  const largeurMax = layoutCfg.largeurContainer || "1440px";
 
   const boutonsCfg = tenant.boutons ?? {};
   const btnStyle = boutonsCfg.style || "filled";
@@ -1580,7 +1622,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
 
       {/* Breadcrumb */}
       {showBreadcrumbs && layoutMode !== "fullwidth" && (
-        <div data-axs-id={getSec("info")?.id} className="mx-auto px-4 @min-[640px]:px-6 @min-[1024px]:px-8 py-3" style={{ maxWidth: largeurMax }}>
+        <div data-axs-id={getSec("info")?.id} className="mx-auto px-3 @min-[640px]:px-5 @min-[1024px]:px-6 py-3" style={{ maxWidth: largeurMax }}>
           <div className="flex items-center gap-1 text-xs flex-wrap" style={{ opacity: 0.45 }}>
             <Link href={`/${slug}`} className="hover:opacity-100 transition-opacity">{tx("Accueil")}</Link>
             <ChevronRight size={10} />
@@ -1592,7 +1634,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
         </div>
       )}
 
-      <main className="mx-auto px-4 @min-[640px]:px-6 @min-[1024px]:px-8 pb-20" style={{ maxWidth: largeurMax }}>
+      <main className="mx-auto px-3 @min-[640px]:px-5 @min-[1024px]:px-6 pb-20" style={{ maxWidth: largeurMax }}>
 
         {/* Amazon : galerie gauche + colonne infos droite, sticky */}
         {layoutMode === "amazon" && (

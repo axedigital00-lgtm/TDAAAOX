@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAZAR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--couleur-fond:#f4f7f2;--couleur-texte:#13241a;--couleur-accent:#1e9e3e;--couleur-surface:#ffffff;--police-titre:'Poppins',sans-serif;--police-corps:'Nunito Sans',sans-serif;--lime:#8fd12f;--profond:color-mix(in srgb,var(--couleur-accent) 34%,#03140a);--doux:color-mix(in srgb,var(--couleur-texte) 60%,transparent);--trait:color-mix(in srgb,var(--couleur-texte) 8%,transparent);--ombre:0 6px 22px color-mix(in srgb,var(--couleur-texte) 7%,transparent);--r:20px;--w:1440px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--couleur-fond);color:var(--couleur-texte);font-family:var(--police-corps);font-size:16px;line-height:1.55;overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,h4{font-family:var(--police-titre);font-weight:700;letter-spacing:-.015em;line-height:1.1;text-wrap:balance}
+.view{display:none}.view.active{display:block}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 24px}
+svg{flex:none}
+::selection{background:var(--couleur-accent);color:#fff}
+
+/* Boutons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;font-family:var(--police-titre);font-weight:600;font-size:15px;border:1.5px solid var(--trait);background:var(--couleur-surface);color:var(--couleur-texte);transition:background .25s,color .25s,border-color .25s,transform .25s}
+.btn:hover{border-color:var(--couleur-accent);color:var(--couleur-accent)}
+.btn-primary{background:var(--lime);border-color:var(--lime);color:var(--profond);padding:0 6px 0 22px}
+.btn-primary::after{content:"\2192";display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#fff;color:var(--profond);font-size:17px;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+.btn-primary:hover{color:var(--profond);border-color:var(--lime);filter:brightness(1.05)}
+.btn-primary:hover::after{transform:translateX(3px)}
+.btn-dark{background:var(--profond);border-color:var(--profond);color:#fff;padding:0 8px 0 22px}
+.btn-dark::after{content:"\2192";display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:color-mix(in srgb,#fff 16%,transparent);font-size:15px}
+.btn-dark:hover{color:#fff;border-color:var(--couleur-accent);background:var(--couleur-accent)}
+.link{display:inline-flex;align-items:center;gap:6px;font-family:var(--police-titre);font-weight:600;font-size:15px;color:var(--couleur-accent);white-space:nowrap}
+.link::after{content:"\2192";transition:transform .3s}
+.link:hover::after{transform:translateX(4px)}
+.eyebrow{display:inline-flex;align-items:center;align-self:flex-start;padding:6px 14px;border-radius:999px;background:var(--lime);font-family:var(--police-titre);font-size:12px;font-weight:600;color:var(--profond)}
+
+/* En-tête */
+header{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--couleur-fond) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--trait)}
+.bar{display:flex;flex-wrap:nowrap;align-items:center;gap:24px;max-width:var(--w);margin:0 auto;padding:14px 24px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto}
+.brand-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:linear-gradient(145deg,var(--lime),var(--couleur-accent));color:#fff;flex:none;box-shadow:0 6px 16px color-mix(in srgb,var(--couleur-accent) 32%,transparent)}
+.brand-txt{display:flex;flex-direction:column;min-width:0}
+.logo{font-family:var(--police-titre);font-weight:800;font-size:24px;letter-spacing:-.02em;line-height:1.05;color:var(--couleur-texte);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brand-tag{font-size:12px;font-weight:600;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.head-search{flex:1;min-width:0;max-width:560px;display:flex;align-items:center;gap:12px;height:50px;padding:0 6px 0 18px;border-radius:16px;background:var(--couleur-surface);border:1px solid var(--trait);box-shadow:var(--ombre);color:var(--doux);font-size:15px;white-space:nowrap;overflow:hidden;transition:border-color .2s}
+.head-search:hover{border-color:var(--couleur-accent)}
+.head-search>svg{color:var(--couleur-texte)}
+.head-search em{flex:1;font-style:normal;overflow:hidden;text-overflow:ellipsis}
+.head-search i{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--couleur-accent);color:#fff}
+header nav{display:flex;gap:4px;max-width:var(--w);margin:0 auto;padding:0 24px 10px}
+header nav a{font-family:var(--police-titre);font-size:14px;font-weight:500;color:var(--doux);padding:7px 14px;border-radius:999px;transition:color .2s,background .2s;white-space:nowrap}
+header nav a:first-child{background:color-mix(in srgb,var(--couleur-accent) 12%,transparent);color:var(--couleur-accent);font-weight:600}
+header nav a:hover{color:var(--couleur-accent);background:var(--couleur-surface)}
+.actions{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;margin-left:auto;flex:none}
+.actions a{position:relative;display:inline-grid;place-items:center;width:48px;height:48px;border-radius:15px;background:var(--couleur-surface);box-shadow:var(--ombre);border:1px solid var(--trait);cursor:pointer;transition:color .2s,transform .2s}
+.actions a:hover{color:var(--couleur-accent);transform:translateY(-1px)}
+.actions a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.actions .cart-btn{background:var(--couleur-accent);border-color:var(--couleur-accent);color:#fff}
+.actions .cart-btn:hover{color:#fff}
+/* Bouton menu posé par la plateforme sur téléphone : carré arrondi, à gauche comme dans une appli */
+header [data-axs-menu-btn]{order:-1;width:44px!important;height:44px!important;margin:0!important;border-radius:14px!important;background:var(--couleur-surface)!important;border:1px solid var(--trait)!important;box-shadow:var(--ombre)}
+
+/* Recherche (téléphone) */
+.searchrow{display:none;gap:10px;padding-top:14px}
+.search{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:52px;padding:0 18px;border-radius:999px;background:var(--couleur-surface);border:1px solid var(--trait);box-shadow:var(--ombre);color:var(--doux);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search svg{color:var(--couleur-texte)}
+.filter-btn{display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:16px;background:var(--couleur-surface);border:1px solid var(--trait);box-shadow:var(--ombre)}
+
+/* Bannière */
+.hero{padding:24px 0 0}
+.hero-card{position:relative;display:grid;grid-template-columns:1.05fr 1fr;align-items:stretch;border-radius:30px;overflow:hidden;min-height:400px;color:#fff;background:radial-gradient(90% 120% at 88% 30%,color-mix(in srgb,var(--lime) 55%,var(--couleur-accent)) 0,transparent 60%),linear-gradient(110deg,var(--profond) 0%,color-mix(in srgb,var(--couleur-accent) 55%,var(--profond)) 60%,var(--couleur-accent) 100%)}
+.hero-txt{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px;padding:48px 16px 60px 52px}
+.hero h1{font-size:clamp(34px,4.4vw,58px);font-weight:800;line-height:1.02;letter-spacing:-.03em;overflow-wrap:anywhere;max-width:100%}
+.hero-title{font-family:var(--police-titre);font-weight:700;font-size:clamp(22px,2.4vw,32px);line-height:1.15;max-width:15ch}
+.hero-title em{font-style:normal;color:var(--lime)}
+.hero-desc{font-size:16px;color:color-mix(in srgb,#fff 84%,transparent);max-width:26em}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.hero-media{position:relative}
+.hero-pile{position:absolute;inset:28px 34px 40px 0;display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:1fr 1fr;gap:14px}
+.tile{position:relative;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 18px 40px rgba(0,0,0,.22)}
+.tile img{width:100%;height:100%;object-fit:cover}
+.tile-a{grid-row:1/3;transform:rotate(-3deg)}
+.tile-b{transform:rotate(3deg) translateY(6px)}
+.tile-c{transform:rotate(-2deg)}
+.hero-dots{position:absolute;left:52px;bottom:24px;display:flex;gap:7px;z-index:2}
+.hero-dots i{width:8px;height:8px;border-radius:999px;background:color-mix(in srgb,#fff 50%,transparent)}
+.hero-dots i:first-child{width:24px;background:var(--lime)}
+
+/* Sections */
+.sec{padding:48px 0 0}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.sec-head h2{font-size:clamp(21px,2.4vw,28px)}
+
+/* Catégories en vignettes carrées */
+.cats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:14px;padding:4px 2px 8px}
+.cat{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px 12px;text-align:center;background:var(--couleur-surface);border:1.5px solid transparent;border-radius:20px;box-shadow:var(--ombre);transition:border-color .25s,transform .25s}
+.cat-media{width:72px;height:72px;border-radius:16px;overflow:hidden;background:var(--couleur-fond);display:grid;place-items:center;color:var(--couleur-accent)}
+.cat-media img{width:100%;height:100%;object-fit:cover}
+.cat-label span{font-family:var(--police-titre);font-weight:600;font-size:14px;line-height:1.2}
+.cat.on{border-color:var(--couleur-accent);background:color-mix(in srgb,var(--couleur-accent) 6%,var(--couleur-surface))}
+.cat.on .cat-media{background:color-mix(in srgb,var(--couleur-accent) 14%,transparent)}
+.cat.on .cat-label span{color:var(--couleur-accent)}
+
+/* Cartes produit */
+.product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pcard{position:relative;display:flex;flex-direction:column;background:var(--couleur-surface);border:1px solid var(--trait);border-radius:var(--r);box-shadow:var(--ombre);padding:10px;transition:transform .3s,box-shadow .3s}
+.pcard-media{position:relative;aspect-ratio:1/1;background:var(--couleur-fond);border-radius:15px;overflow:hidden;margin-bottom:12px}
+.pcard-media img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.pcard-badge{position:absolute;left:10px;top:10px;z-index:1;padding:4px 10px;border-radius:999px;background:var(--couleur-accent);color:#fff;font:600 12px/1.4 var(--police-titre)}
+.pcard-badge.promo{background:var(--lime);color:var(--profond)}
+.pcard-fav{position:absolute;right:10px;top:10px;z-index:1;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,#fff 92%,transparent);color:var(--couleur-texte)}
+.pcard-name{font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.3;padding:0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pcard-sub{font-size:13px;color:var(--doux);padding:2px 4px 0}
+.pcard-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:auto;padding:10px 0 2px 4px}
+.pcard-prices{display:flex;flex-direction:column;min-width:0}
+.pcard-old{font-size:12px;color:var(--doux)}
+.pcard-price{font-family:var(--police-titre);font-size:16px;font-weight:700;color:var(--couleur-accent);white-space:nowrap}
+.pcard-add{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;background:var(--couleur-accent);color:#fff;box-shadow:0 6px 14px color-mix(in srgb,var(--couleur-accent) 35%,transparent);transition:transform .25s}
+.featured-foot{display:flex;justify-content:center;margin-top:28px}
+
+/* Bannière livraison */
+.spotlight-card{position:relative;border-radius:28px;overflow:hidden;display:grid;grid-template-columns:1.2fr 1fr;min-height:280px;background:linear-gradient(105deg,#f7f0e1 0%,#f3ead6 50%,color-mix(in srgb,var(--lime) 30%,#f3ead6) 100%)}
+.spotlight-txt{position:relative;z-index:1;padding:40px 44px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px}
+.spotlight-txt h2{font-size:clamp(24px,3vw,38px);color:var(--couleur-texte);max-width:14ch}
+.spotlight-txt h2 em{font-style:normal;color:var(--couleur-accent)}
+.spotlight-txt p{color:color-mix(in srgb,var(--couleur-texte) 72%,transparent);font-size:16px;max-width:26em}
+.spotlight-media{position:relative}
+.spotlight-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%;-webkit-mask-image:linear-gradient(to right,transparent,#000 30%);mask-image:linear-gradient(to right,transparent,#000 30%)}
+.spotlight-truck{position:absolute;right:18px;bottom:18px;z-index:1;display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:var(--couleur-accent);color:#fff;box-shadow:0 10px 24px color-mix(in srgb,var(--couleur-accent) 40%,transparent)}
+
+/* Réassurance */
+.benefits-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.benefit{background:var(--couleur-surface);border:1px solid var(--trait);border-radius:20px;box-shadow:var(--ombre);padding:20px 18px;display:flex;align-items:center;gap:14px}
+.benefit-ico{width:48px;height:48px;flex:none;border-radius:15px;background:color-mix(in srgb,var(--couleur-accent) 12%,var(--couleur-surface));color:var(--couleur-accent);display:grid;place-items:center}
+.benefit h3{font-size:15px;font-weight:600;line-height:1.2}
+.benefit p{font-size:13px;color:var(--doux);margin-top:2px}
+
+/* FAQ */
+.faq-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:48px;align-items:start}
+.faq-grid h2{font-size:clamp(24px,3vw,34px)}
+.faq-aside p{color:var(--doux);margin:14px 0 22px;max-width:24em}
+.faq-list{display:grid;gap:10px}
+.faq-list details{background:var(--couleur-surface);border:1px solid var(--trait);border-radius:18px;padding:0 20px}
+.faq-list summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0;font-family:var(--police-titre);font-size:15px;font-weight:600}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary::after{content:"+";flex:none;width:32px;height:32px;border-radius:10px;background:var(--couleur-fond);display:grid;place-items:center;font-size:20px;font-weight:500;transition:transform .3s,background .3s,color .3s}
+.faq-list details[open] summary::after{transform:rotate(45deg);background:var(--couleur-accent);color:#fff}
+.faq-list details p{color:var(--doux);padding:0 0 18px;font-size:15px}
+
+/* Newsletter */
+.newsletter{padding:48px 0 64px}
+.news-card{position:relative;overflow:hidden;border-radius:28px;padding:44px;display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center;color:#fff;background:linear-gradient(115deg,var(--profond),var(--couleur-accent))}
+.news-card::after{content:"";position:absolute;right:-80px;top:-90px;width:260px;height:260px;border-radius:50%;background:color-mix(in srgb,var(--lime) 35%,transparent)}
+.news-card h2{font-size:clamp(24px,3vw,34px)}
+.news-card p{color:color-mix(in srgb,#fff 84%,transparent);margin-top:10px}
+.news-form{position:relative;z-index:1;display:flex;gap:8px;background:#fff;border-radius:999px;padding:5px}
+.news-form input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:15px;color:var(--couleur-texte);padding:0 18px;min-height:46px;outline:none}
+.news-form .btn{background:var(--lime);border-color:var(--lime);color:var(--profond);min-height:46px}
+.news-note{position:relative;z-index:1;font-size:13px;margin-top:10px;color:color-mix(in srgb,#fff 78%,transparent)}
+
+/* Catalogue */
+.plp-head{max-width:var(--w);margin:0 auto;padding:36px 24px 4px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.plp-head h1{font-size:clamp(28px,3.6vw,44px)}
+.plp-head span{font-family:var(--police-titre);font-weight:500;color:var(--doux);padding-bottom:6px}
+.plp{max-width:var(--w);margin:0 auto;padding:20px 24px 0}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:22px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:14px;background:var(--couleur-surface);border:1px solid var(--trait);font-family:var(--police-titre);font-size:14px;font-weight:500;cursor:pointer;transition:background .2s,color .2s}
+.chip:hover{border-color:var(--couleur-accent)}
+.chip.active{background:var(--couleur-accent);border-color:var(--couleur-accent);color:#fff}
+.plp-help{padding:52px 0 64px}
+.help-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.help-item{display:flex;gap:14px;align-items:flex-start;padding:22px;background:var(--couleur-surface);border:1px solid var(--trait);border-radius:20px}
+.help-item svg{color:var(--couleur-accent);margin-top:2px}
+.help-item h3{font-size:16px;margin-bottom:4px}
+.help-item p{font-size:14px;color:var(--doux)}
+.help-title{font-size:clamp(22px,2.6vw,30px);margin-bottom:20px}
+
+.page-vide{max-width:var(--w);margin:0 auto;padding:100px 24px}
+.page-vide h1{font-size:44px}
+
+/* Pied de page */
+footer{background:var(--profond);color:#fff;border-radius:32px 32px 0 0}
+.foot{max-width:var(--w);margin:0 auto;padding:56px 24px 28px}
+.foot-top{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:36px;padding-bottom:40px;border-bottom:1px solid color-mix(in srgb,#fff 16%,transparent)}
+.foot-brand{font-family:var(--police-titre);font-weight:800;font-size:32px;letter-spacing:-.03em;line-height:1}
+.foot-top p{color:color-mix(in srgb,#fff 70%,transparent);font-size:15px;margin-top:12px;max-width:24em}
+.foot-col h4{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--lime);margin-bottom:14px}
+.foot-col ul{list-style:none;display:grid;gap:2px}
+.foot-col li{color:color-mix(in srgb,#fff 82%,transparent);font-size:15px;padding:4px 0}
+.foot-col a{display:inline-block;padding:4px 0;font-size:15px;color:color-mix(in srgb,#fff 82%,transparent);transition:color .2s}
+.foot-col a:hover{color:#fff}
+.foot-bottom{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-top:22px;font-size:14px;color:color-mix(in srgb,#fff 62%,transparent)}
+.foot-bottom small{font-size:14px}
+.pay{display:flex;gap:8px;flex-wrap:wrap}
+.pay span{border:1px solid color-mix(in srgb,#fff 24%,transparent);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600;color:color-mix(in srgb,#fff 82%,transparent)}
+
+/* Barre d'onglets (téléphone) */
+.tabbar{display:none}
+
+/* Survol */
+@media (hover:hover){
+  .pcard:hover{transform:translateY(-4px);box-shadow:0 14px 34px color-mix(in srgb,var(--couleur-texte) 12%,transparent)}
+  .pcard:hover .pcard-media img{transform:scale(1.06)}
+  .pcard:hover .pcard-add{transform:scale(1.1)}
+  .cat:hover{border-color:var(--couleur-accent);transform:translateY(-3px)}
+}
+
+/* Effets au défilement */
+@supports (animation-timeline:view()){
+  .sec-head h2,.spotlight-txt h2,.faq-aside h2,.news-card h2,.help-title{animation:apparition linear both;animation-timeline:view();animation-range:entry 0% entry 70%}
+  @keyframes apparition{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+}
+
+/* Tablette */
+@media (max-width:1080px){
+  .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .benefits-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .faq-grid,.news-card{grid-template-columns:minmax(0,1fr)}
+  .foot-top{grid-template-columns:1fr 1fr}
+  .help-strip{grid-template-columns:minmax(0,1fr)}
+  .faq-grid{gap:24px}
+  .cats{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory}
+  .cats::-webkit-scrollbar{display:none}
+  .cat{flex:0 0 104px;scroll-snap-align:start}
+}
+@media (max-width:900px){
+  header nav{display:none}
+  .head-search{display:none}
+  .searchrow{display:flex}
+  /* Les icônes rejoignent la rangée : le bouton menu de la plateforme passe à gauche du logo */
+  .actions{display:contents}
+  .actions a:first-child{margin-left:auto}
+}
+/* Mobile */
+@media (max-width:760px){
+  .wrap{padding:0 12px}
+  .bar{gap:10px;padding:10px 16px}
+  .brand{gap:8px}
+  .brand-mark{width:38px;height:38px;border-radius:11px}
+  .logo{font-size:19px}
+  .brand-tag{font-size:11px}
+  .actions a{width:44px;height:44px;border-radius:14px}
+  .actions .act-account{display:none}
+  .searchrow{padding-top:12px}
+  .search{min-height:50px;padding:0 16px;font-size:14px}
+  .filter-btn{width:50px;height:50px;border-radius:15px}
+  .hero{padding:14px 0 0}
+  .hero-card{border-radius:24px;min-height:250px;grid-template-columns:1.2fr 1fr}
+  .hero-txt{padding:22px 0 38px 18px;gap:8px}
+  .hero h1{font-size:clamp(22px,6.6vw,30px)}
+  .hero-title{font-size:16px}
+  .hero-desc{font-size:12.5px;line-height:1.4}
+  .eyebrow{font-size:10px;padding:4px 10px}
+  .hero-cta .btn-primary{min-height:38px;font-size:12px;padding:0 4px 0 12px;gap:6px;white-space:nowrap}
+  .hero-cta .btn-primary::after{width:30px;height:30px;font-size:14px}
+  .hero-pile{inset:20px 14px 34px 6px;gap:8px;grid-template-columns:1fr;grid-template-rows:1.3fr 1fr}
+  .tile{border-radius:16px}
+  .tile-a{grid-row:auto}
+  .tile-c{display:none}
+  .hero-dots{left:18px;bottom:14px}
+  .sec{padding:30px 0 0}
+  .sec-head{margin-bottom:14px}
+  .cats{gap:8px;margin:0 -16px;padding:4px 16px 8px;scroll-padding-inline:16px}
+  .cat{flex:0 0 78px;padding:8px 4px 10px;border-radius:16px;gap:6px}
+  .cat-media{width:52px;height:52px;border-radius:12px}
+  .cat-label span{font-size:11.5px}
+  .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .pcard{padding:8px;border-radius:18px}
+  .pcard-media{border-radius:13px;margin-bottom:10px}
+  .pcard-badge{left:7px;top:7px;font-size:11px;padding:3px 8px}
+  .pcard-fav{right:7px;top:7px;width:30px;height:30px}
+  .pcard-name{font-size:13.5px;padding:0 2px}
+  .pcard-sub{font-size:12px;padding:2px 2px 0}
+  .pcard-foot{padding:8px 0 0 2px}
+  .pcard-price{font-size:14px}
+  .pcard-add{width:34px;height:34px}
+  .spotlight-card{grid-template-columns:1.35fr 1fr;min-height:0;border-radius:24px}
+  .spotlight-txt{padding:24px 0 24px 18px;gap:10px}
+  .spotlight-txt h2{font-size:20px}
+  .spotlight-txt p{font-size:12.5px}
+  .btn-dark{min-height:38px;font-size:12.5px;padding:0 5px 0 14px;gap:8px}
+  .btn-dark::after{width:28px;height:28px}
+  .spotlight-truck{width:42px;height:42px;border-radius:13px;right:10px;bottom:10px}
+  .spotlight-truck svg{width:20px;height:20px}
+  .benefits-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .benefit{flex-direction:column;text-align:center;padding:14px 4px;border-radius:16px;gap:6px}
+  .benefit-ico{width:38px;height:38px;border-radius:12px}
+  .benefit h3{font-size:11px}
+  .benefit p{display:none}
+  .faq-list summary{font-size:14.5px;padding:16px 0}
+  .newsletter{padding:32px 0 40px}
+  .news-card{padding:28px 20px;gap:18px;border-radius:24px}
+  .news-form .btn{padding:0 16px}
+  .plp-head{padding:24px 16px 0}
+  .plp{padding:16px 16px 0}
+  .filters{margin:0 -16px 18px;padding:2px 16px 8px}
+  .plp-help{padding:40px 0 48px}
+  footer{border-radius:26px 26px 0 0}
+  .foot{padding:44px 16px calc(104px + env(safe-area-inset-bottom))}
+  .foot-top{grid-template-columns:1fr 1fr;gap:28px 20px}
+  .foot-top .foot-col:first-child{grid-column:1/-1}
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:50;height:66px;padding:0 6px 8px;border-radius:24px;background:var(--couleur-surface);border:1px solid var(--trait);box-shadow:0 10px 30px color-mix(in srgb,var(--couleur-texte) 16%,transparent)}
+  .tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;font-family:var(--police-titre);font-size:11px;font-weight:500;color:var(--doux)}
+  .tabbar a.on{color:var(--couleur-accent);font-weight:600}
+  .tabbar .tab-cart{align-self:start;color:var(--couleur-accent);font-weight:600}
+  .tabbar .tab-cart i{display:grid;place-items:center;width:60px;height:60px;margin-top:-24px;border-radius:50%;background:var(--couleur-accent);color:#fff;border:4px solid var(--couleur-surface);box-shadow:0 8px 20px color-mix(in srgb,var(--couleur-accent) 40%,transparent)}
+}
+@media (max-width:360px){
+  .brand-tag{display:none}
+  .hero-card{grid-template-columns:1.5fr 1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none;animation:none;scroll-behavior:auto}
+  .pcard-media img{transform:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M9.5 13.5 11 15l3.5-3.5"/></svg></span>
+      <div class="brand-txt">
+        <a class="logo" data-axso-nom href="#" onclick="go('home')">BAZAR</a>
+        <small class="brand-tag">Achetez malin, vivez mieux</small>
+      </div>
+    </div>
+    <a href="#" class="head-search" onclick="go('boutique')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><em>Rechercher un article, une marque, un rayon…</em><i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></i></a>
+    <div class="actions">
+      <a class="act-notif" href="#" onclick="go('compte')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notifications</span></a>
+      <a class="act-account" href="#" onclick="go('compte')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Mon compte</span></a>
+      <a href="#" class="cart-btn" onclick="go('panier')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg><span>Panier</span></a>
+    </div>
+  </div>
+  <nav>
+    <a href="#" onclick="go('home')">Accueil</a>
+    <a href="#" onclick="go('boutique')">Boutique</a>
+    <a href="#" onclick="go('apropos')">À propos</a>
+    <a href="#" onclick="go('contact')">Contact</a>
+  </nav>
+</header>
+
+<div class="view active" id="view-home">
+  <div class="searchrow wrap">
+    <a href="#" class="search" onclick="go('boutique')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Rechercher un article…</a>
+    <a href="#" class="filter-btn" onclick="go('boutique')" aria-label="Filtrer les articles"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a>
+  </div>
+
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-card">
+        <div class="hero-txt">
+          <span class="eyebrow">Boutique en ligne</span>
+          <h1 data-axso-nom>BAZAR</h1>
+          <p class="hero-title">Tout ce dont vous avez besoin, <em>en un seul clic !</em></p>
+          <p class="hero-desc">High-tech, mode, maison, beauté, épicerie et sport : tous vos rayons au même endroit.</p>
+          <div class="hero-cta">
+            <a href="#" class="btn btn-primary" onclick="go('boutique')">Commander maintenant</a>
+          </div>
+        </div>
+        <div class="hero-media">
+          <div class="hero-pile">
+            <div class="tile tile-a"><img src="https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=700&q=80" alt="Casque audio gris sur fond blanc"></div>
+            <div class="tile tile-b"><img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=500&q=80" alt="Montre connectée blanche"></div>
+            <div class="tile tile-c"><img src="https://images.unsplash.com/photo-1560343090-f0409e92791a?auto=format&fit=crop&w=500&q=80" alt="Chaussures en daim vert"></div>
+          </div>
+        </div>
+        <div class="hero-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="categories sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Nos rayons</h2>
+        <a href="#" class="link" onclick="go('boutique')">Voir tout</a>
+      </div>
+      <div class="cats">
+        <a href="#" class="cat on" onclick="go('boutique')"><div class="cat-media"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></div><div class="cat-label"><span>Tout</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=200&q=80" alt="Ordinateur portable sur un bureau" loading="lazy"></div><div class="cat-label"><span>High-Tech</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=200&q=80" alt="Robe longue rouge" loading="lazy"></div><div class="cat-label"><span>Mode</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=200&q=80" alt="Canapé en velours vert" loading="lazy"></div><div class="cat-label"><span>Maison</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=200&q=80" alt="Produits de maquillage" loading="lazy"></div><div class="cat-label"><span>Beauté</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=200&q=80" alt="Rayon de fruits et légumes" loading="lazy"></div><div class="cat-label"><span>Épicerie</span></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1614632537190-23e4146777db?auto=format&fit=crop&w=200&q=80" alt="Ballon de football sur la pelouse" loading="lazy"></div><div class="cat-label"><span>Sport</span></div></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="featured sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Nos coups de cœur</h2>
+        <a href="#" class="link" onclick="go('boutique')">Voir tout</a>
+      </div>
+      <div id="homeGrid" class="product-grid">
+        <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge promo">-20 %</span><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1600294037681-c80b4cb5b434?auto=format&fit=crop&w=600&q=80" alt="Écouteurs sans fil blancs" loading="lazy"></div><h3 class="pcard-name">Écouteurs sans fil Pro</h3><span class="pcard-sub">High-Tech</span><div class="pcard-foot"><div class="pcard-prices"><s class="pcard-old">32 500 FCFA</s><span class="pcard-price">26 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+        <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">Nouveau</span><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80" alt="Montre connectée blanche" loading="lazy"></div><h3 class="pcard-name">Montre connectée X1</h3><span class="pcard-sub">High-Tech</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">39 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+        <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge promo">-15 %</span><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1560343090-f0409e92791a?auto=format&fit=crop&w=600&q=80" alt="Chaussures en daim vert" loading="lazy"></div><h3 class="pcard-name">Baskets en daim</h3><span class="pcard-sub">Sport • du 39 au 45</span><div class="pcard-foot"><div class="pcard-prices"><s class="pcard-old">38 000 FCFA</s><span class="pcard-price">32 300 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+        <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1576426863848-c21f53c60b19?auto=format&fit=crop&w=600&q=80" alt="Flacon de sérum pour le visage" loading="lazy"></div><h3 class="pcard-name">Sérum éclat visage</h3><span class="pcard-sub">Beauté • flacon de 30 ml</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">12 500 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+      </div>
+      <div class="featured-foot"><a href="#" class="btn" onclick="go('boutique')">Voir toute la boutique</a></div>
+    </div>
+  </section>
+
+  <section class="spotlight sec">
+    <div class="wrap">
+      <div class="spotlight-card">
+        <div class="spotlight-txt">
+          <h2>Livraison rapide <em>partout en Afrique</em></h2>
+          <p>Recevez vos commandes en toute sécurité, payez en ligne ou à la livraison selon votre zone.</p>
+          <a href="#" class="btn btn-dark" onclick="go('boutique')">En savoir plus</a>
+        </div>
+        <div class="spotlight-media">
+          <img src="https://images.unsplash.com/photo-1506277886164-e25aa3f4ef7f?auto=format&fit=crop&w=900&q=80" alt="Homme souriant en maillot vert" loading="lazy">
+          <span class="spotlight-truck" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="benefits sec">
+    <div class="wrap">
+      <div class="benefits-grid">
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></div><div><h3>Livraison partout</h3><p>Chez vous ou au point de retrait.</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></div><div><h3>Paiement sécurisé</h3><p>Mobile Money ou carte bancaire.</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></div><div><h3>Retours faciles</h3><p>Un souci ? On trouve une solution.</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></div><div><h3>Assistance réactive</h3><p>Écrivez-nous sur WhatsApp.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq sec">
+    <div class="wrap">
+      <div class="faq-grid">
+        <div class="faq-aside">
+          <h2>Questions fréquentes</h2>
+          <p>Vous ne trouvez pas votre réponse ? Écrivez-nous sur WhatsApp.</p>
+          <a href="#" class="btn" onclick="go('contact')">Nous contacter</a>
+        </div>
+        <div class="faq-list">
+          <details open><summary>Comment passer commande ?</summary><p>Ajoutez vos articles au panier, renseignez votre nom, votre numéro et votre adresse, puis validez. Vous recevez ensuite la confirmation de votre commande.</p></details>
+          <details><summary>Puis-je commander dans plusieurs rayons à la fois ?</summary><p>Oui. Un seul panier pour tous les rayons : high-tech, mode, maison, beauté, épicerie et sport.</p></details>
+          <details><summary>Quels sont les moyens de paiement ?</summary><p>Vous pouvez payer en ligne par Mobile Money ou carte, ou régler à la livraison lorsque cette option est proposée pour votre zone.</p></details>
+          <details><summary>Comment suivre ma livraison ?</summary><p>Après votre commande, nous vous tenons informé de son avancement jusqu'à la remise du colis.</p></details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="newsletter">
+    <div class="wrap">
+      <div class="news-card">
+        <div>
+          <h2>Les bonnes affaires, en premier.</h2>
+          <p>Recevez les nouveautés et les offres de la boutique.</p>
+        </div>
+        <div>
+          <div class="news-form"><input type="email" placeholder="Votre adresse e-mail" aria-label="Adresse e-mail"><a href="#" class="btn" onclick="go('home')">S'inscrire</a></div>
+          <p class="news-note">Pas de spam. Désinscription en un clic.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="view" id="view-boutique">
+  <section class="plp-head"><h1>Tous les rayons</h1><span id="plpCount">8 produits</span></section>
+  <section class="plp"><div class="filters"><span class="chip active" data-cat="all">Tout</span><span class="chip" data-cat="high-tech">High-Tech</span><span class="chip" data-cat="mode">Mode</span><span class="chip" data-cat="maison">Maison</span><span class="chip" data-cat="beaute">Beauté</span><span class="chip" data-cat="epicerie">Épicerie</span><span class="chip" data-cat="sport">Sport</span></div><div id="plpGrid" class="product-grid">
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge promo">-20 %</span><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1600294037681-c80b4cb5b434?auto=format&fit=crop&w=600&q=80" alt="Écouteurs sans fil blancs" loading="lazy"></div><h3 class="pcard-name">Écouteurs sans fil Pro</h3><span class="pcard-sub">High-Tech</span><div class="pcard-foot"><div class="pcard-prices"><s class="pcard-old">32 500 FCFA</s><span class="pcard-price">26 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">Nouveau</span><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80" alt="Montre connectée blanche" loading="lazy"></div><h3 class="pcard-name">Montre connectée X1</h3><span class="pcard-sub">High-Tech</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">39 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge promo">-15 %</span><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1560343090-f0409e92791a?auto=format&fit=crop&w=600&q=80" alt="Chaussures en daim vert" loading="lazy"></div><h3 class="pcard-name">Baskets en daim</h3><span class="pcard-sub">Sport • du 39 au 45</span><div class="pcard-foot"><div class="pcard-prices"><s class="pcard-old">38 000 FCFA</s><span class="pcard-price">32 300 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1576426863848-c21f53c60b19?auto=format&fit=crop&w=600&q=80" alt="Flacon de sérum pour le visage" loading="lazy"></div><h3 class="pcard-name">Sérum éclat visage</h3><span class="pcard-sub">Beauté • flacon de 30 ml</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">12 500 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">Nouveau</span><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=600&q=80" alt="Robe longue rouge" loading="lazy"></div><h3 class="pcard-name">Robe longue fluide</h3><span class="pcard-sub">Mode • du S au XL</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">27 500 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=600&q=80" alt="Canapé en velours vert" loading="lazy"></div><h3 class="pcard-name">Canapé velours trois places</h3><span class="pcard-sub">Maison</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">245 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1506368249639-73a05d6f6488?auto=format&fit=crop&w=600&q=80" alt="Assortiment d'épices" loading="lazy"></div><h3 class="pcard-name">Coffret d'épices du marché</h3><span class="pcard-sub">Épicerie • six saveurs</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">8 500 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge promo">-10 %</span><span class="pcard-fav" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><img src="https://images.unsplash.com/photo-1614632537190-23e4146777db?auto=format&fit=crop&w=600&q=80" alt="Ballon de football sur la pelouse" loading="lazy"></div><h3 class="pcard-name">Ballon de football taille 5</h3><span class="pcard-sub">Sport</span><div class="pcard-foot"><div class="pcard-prices"><s class="pcard-old">15 000 FCFA</s><span class="pcard-price">13 500 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg></span></div></a>
+  </div></section>
+  <section class="plp-help">
+    <div class="wrap">
+      <h2 class="help-title">Acheter en toute simplicité</h2>
+      <div class="help-strip">
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg><div><h3>Besoin d'un conseil ?</h3><p>Une question ? Écrivez-nous sur WhatsApp.</p></div></div>
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg><div><h3>Paiement à la livraison</h3><p>Possible selon votre zone.</p></div></div>
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><div><h3>Paiement sécurisé</h3><p>Commande en quelques clics, paiement protégé.</p></div></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="view" id="view-produit"><section class="page-vide"><h1>Produit</h1></section></div>
+<div class="view" id="view-panier"><section class="page-vide"><h1>Panier</h1></section></div>
+<div class="view" id="view-commande"><section class="page-vide"><h1>Commande</h1></section></div>
+<div class="view" id="view-confirmation"><section class="page-vide"><h1>Merci</h1></section></div>
+
+<footer>
+  <div class="foot">
+    <div class="foot-top">
+      <div class="foot-col">
+        <span class="foot-brand" data-axso-nom>BAZAR</span>
+        <p>High-tech, mode, maison, beauté, épicerie et sport : tous vos rayons dans une seule boutique.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Boutique</h4>
+        <ul>
+          <li><a href="#" onclick="go('boutique')">Tous les rayons</a></li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>La boutique</h4>
+        <ul>
+          <li><a href="#" onclick="go('apropos')">À propos</a></li>
+          <li><a href="#" onclick="go('contact')">Contact</a></li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>Aide</h4>
+        <ul>
+          <li>Commande en quelques clics</li>
+          <li>Paiement à la livraison possible</li>
+          <li>Une question ? Écrivez-nous sur WhatsApp</li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <p><span>© 2026</span> <span data-axso-nom>BAZAR</span></p>
+      <small>Confidentialité — Conditions générales</small>
+      <div class="pay"><span>Mobile money</span><span>Carte bancaire</span><span>À la livraison</span></div>
+    </div>
+  </div>
+</footer>
+
+<div class="tabbar">
+  <a href="#" class="on" onclick="go('home')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>Accueil</a>
+  <a href="#" onclick="go('boutique')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Catégories</a>
+  <a href="#" class="tab-cart" onclick="go('panier')" aria-label="Panier"><i><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></i>Panier</a>
+  <a href="#" onclick="go('boutique')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>Offres</a>
+  <a href="#" onclick="go('compte')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profil</a>
+</div>
+<script>function go(v){document.querySelectorAll('.view').forEach(function(e){e.classList.toggle('active',e.id==='view-'+v)});window.scrollTo(0,0)}</script>
+</body>
+</html>

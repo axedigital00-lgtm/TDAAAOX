@@ -1,6 +1,7 @@
 // Connecteur MCP Gemini (Google) — génération de texte, email HTML, traduction, analyse
 // Chaque tenant peut utiliser sa propre clé API Gemini ou la clé globale Axso
 
+import { nettoyerDescription } from "@/lib/gemini";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 // gemini-3.5-flash refuse thinkingBudget:0 (400) : niveau minimal à la place (voir lib/llm-client.ts).
 
@@ -91,14 +92,14 @@ Produit : ${params.nomProduit}
 Catégorie : ${params.categorie ?? "non spécifiée"}
 ${params.prix ? `Prix : ${params.prix} ${params.devise ?? "XAF"}` : ""}
 
-Style : persuasif, adapté au e-commerce africain, 80-120 mots, mets en avant la qualité et la valeur. Pas de hashtags.`;
+Style : persuasif, adapté au e-commerce africain, 80-120 mots, mets en avant la qualité et la valeur. Pas de hashtags. Réponds UNIQUEMENT par la description (publiée telle quelle) : sans salutation, sans guillemets, sans conseil.`;
 
     const response = await client.models.generateContent({
       model: MODEL,
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       config: { maxOutputTokens: 512, thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } },
     });
-    return { succes: true, resultat: response.text ?? "" };
+    return { succes: true, resultat: nettoyerDescription(response.text ?? "") };
   } catch (err: any) {
     return { succes: false, resultat: `Erreur Gemini : ${err.message}` };
   }

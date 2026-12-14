@@ -41,6 +41,7 @@ import { mouvementStock } from "@/lib/pos/stock";
 import { evaluerPublication } from "@/lib/boutique-completion";
 import { demanderFicheComplete, type InfosFiche } from "@/lib/fiche-complete";
 import { traiterVisuels } from "@/lib/visuels-ia/service";
+import { nettoyerDescription } from "@/lib/gemini";
 
 /** Réponses du marchand pour la fiche complète : texte court par sujet, rien d'autre. */
 const infosFiche = (v: unknown): InfosFiche | undefined => {
@@ -1372,7 +1373,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
 
         const body = {
           actif: manque.length === 0,
-          nom: args.nom, slug, description: args.description || undefined, prix,
+          nom: args.nom, slug, description: args.description ? nettoyerDescription(String(args.description)) || undefined : undefined, prix,
           // Comme le formulaire : un prix barré qui n'est pas au-dessus du prix est ignoré.
           prixCompare: prixCompare && prixCompare > prix ? prixCompare : undefined,
           cout: num(args.cout), categorie: args.categorie ? await categorieBoutique(tenantId, String(args.categorie)) : undefined,
@@ -1435,7 +1436,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
 
       case "enrichir_produit": {
         const data: any = {};
-        if (args.description) data.description = args.description;
+        if (args.description) data.description = nettoyerDescription(String(args.description));
         if (args.metaTitle) data.metaTitle = args.metaTitle.slice(0, 60);
         if (args.metaDesc) data.metaDesc = args.metaDesc.slice(0, 155);
         if (args.tags) data.tags = args.tags;
@@ -1615,7 +1616,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
 
       case "modifier_boutique": {
         const data: any = {};
-        if (args.description) data.description = args.description;
+        if (args.description) data.description = nettoyerDescription(String(args.description));
         if (args.metaTitle) data.metaTitle = args.metaTitle;
         if (args.metaDescription) data.metaDescription = args.metaDescription;
         if (args.whatsapp) data.whatsapp = args.whatsapp;

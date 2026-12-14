@@ -31,11 +31,26 @@ Nom: ${nom}
 Catégorie: ${categorie}
 Prix: ${prix} ${devise}
 
-La description doit faire 2-3 phrases, mettre en valeur les bénéfices, et donner envie d'acheter.`,
+La description doit faire 2-3 phrases, mettre en valeur les bénéfices, et donner envie d'acheter.
+Elle est publiée telle quelle sur la fiche produit : réponds UNIQUEMENT par la description, vouvoiement, sans salutation, sans guillemets, sans titre, sans conseil au marchand, sans emoji. N'invente aucune caractéristique chiffrée, garantie ou délai.`,
       },
     ],
     500
-  );
+  ).then(nettoyerDescription);
+}
+
+/** Filet si le modèle bavarde quand même : retire salutation, guillemets et conseils autour de la description. */
+export function nettoyerDescription(texte: string): string {
+  const bavard = /^\s*(bonjour|salut|hello|voici|super|parfait|d'accord|bien sûr)\b/im.test(texte) || /petit conseil|n'oublie pas/i.test(texte);
+  if (!bavard) return texte.trim();
+  const citation = texte.match(/[«"“]([^"”»]{40,})[»"”]/);
+  const corps = citation ? citation[1] : texte;
+  return corps
+    .split(/\n+/)
+    .filter((l) => !/^\s*(bonjour|salut|voici|\*\*?petit conseil|conseil|astuce|n'oublie)/i.test(l))
+    .join("\n")
+    .replace(/\*\*/g, "")
+    .trim();
 }
 
 // Générer une FAQ produit

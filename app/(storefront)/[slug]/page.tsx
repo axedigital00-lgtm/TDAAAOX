@@ -100,7 +100,8 @@ export default async function StorefrontPage({ params }: Props) {
 
   // ─── Layout (onglet "Layout" du builder) — largeur, espacement, grille produits, cartes ──
   const layoutCfg = cfg.layout ?? {};
-  const CONTAINER = layoutCfg.largeurContainer === "100%" ? "max-w-full" : `max-w-[${layoutCfg.largeurContainer || "1280px"}]`;
+  // Classe par défaut écrite en entier pour Tailwind : max-w-[1440px]
+  const CONTAINER = layoutCfg.largeurContainer === "100%" ? "max-w-full" : `max-w-[${layoutCfg.largeurContainer || "1440px"}]`;
   const SECTION_PY_MAP: Record<string, string> = { sm: "py-8 sm:py-10", md: "py-12 sm:py-16", lg: "py-16 sm:py-20", xl: "py-20 sm:py-28" };
   const SECTION_PY = SECTION_PY_MAP[layoutCfg.paddingSection || "lg"];
 

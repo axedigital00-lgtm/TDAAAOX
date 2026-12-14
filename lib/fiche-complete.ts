@@ -298,10 +298,10 @@ export async function composerFicheComplete(tenantId: string, produitId: string,
 
 /** Met la composition en file (traitée par traiterVisuels). Les réponses du marchand voyagent avec. */
 export async function demanderFicheComplete(tenantId: string, produitId: string, infos?: InfosFiche) {
-  const neuf = { statut: "attente", essais: 0, prochainEssaiAt: new Date(), verrouAt: null, erreur: null, consigne: JSON.stringify(infos ?? {}) };
+  const neuf = { priorite: 0, statut: "attente", essais: 0, prochainEssaiAt: new Date(), verrouAt: null, erreur: null, consigne: JSON.stringify(infos ?? {}) };
   await prisma.visuelIa.upsert({
     where: { tenantId_cle: { tenantId, cle: `fiche:${produitId}` } },
-    create: { tenantId, cle: `fiche:${produitId}`, type: "fiche-texte", priorite: 1, ...neuf },
+    create: { tenantId, cle: `fiche:${produitId}`, type: "fiche-texte", ...neuf }, // priorité 0 : rédigée avant les images en file
     update: neuf,
   });
 }

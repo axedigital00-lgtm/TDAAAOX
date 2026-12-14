@@ -62,7 +62,7 @@ export function Apercu({ config, tree, slug, collections, device, selectedId, on
   const ctx = useMemo(() => ({
     slug,
     colors: config.colors,
-    container: layout.largeurContainer === "100%" ? "max-w-full" : `max-w-[${layout.largeurContainer || "1280px"}]`,
+    container: layout.largeurContainer === "100%" ? "max-w-full" : `max-w-[${layout.largeurContainer || "1440px"}]`,
     sectionPy: SECTION_PY[layout.paddingSection || "lg"],
   }), [slug, config.colors, layout.largeurContainer, layout.paddingSection]);
   // builderTree (réglages par élément du panneau de droite) et fonts en dépendances :

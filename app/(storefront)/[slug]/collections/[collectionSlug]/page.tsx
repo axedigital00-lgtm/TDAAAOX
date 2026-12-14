@@ -45,7 +45,7 @@ export default async function CollectionPage({ params }: Props) {
   const taux = tenant.commissionRate ?? 0.1;
 
   const layoutCfg = cfg.layout ?? {};
-  const CONTAINER = layoutCfg.largeurContainer === "100%" ? "max-w-full" : `max-w-[${layoutCfg.largeurContainer || "1280px"}]`;
+  const CONTAINER = layoutCfg.largeurContainer === "100%" ? "max-w-full" : `max-w-[${layoutCfg.largeurContainer || "1440px"}]`;
   const colonnesDesktop = layoutCfg.colonnesProduits || 4;
   const colonnesMobile = layoutCfg.colonnesMobile || 2;
   const GRID_PRODUITS = `grid-cols-${colonnesMobile} sm:grid-cols-3 lg:grid-cols-${colonnesDesktop}`;

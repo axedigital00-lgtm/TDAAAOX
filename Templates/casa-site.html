@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CASA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--couleur-fond:#f8f3ec;--couleur-texte:#2e2219;--couleur-accent:#c96a3b;--couleur-surface:#efe5d7;--police-titre:'Fraunces',serif;--police-corps:'DM Sans',sans-serif;--bois:#8a5a3a;--profond:color-mix(in srgb,var(--couleur-texte) 88%,#000);--carte:color-mix(in srgb,var(--couleur-fond) 40%,#fff);--doux:color-mix(in srgb,var(--couleur-texte) 62%,transparent);--trait:color-mix(in srgb,var(--couleur-texte) 10%,transparent);--ombre:0 8px 28px color-mix(in srgb,var(--couleur-texte) 9%,transparent);--r:18px;--w:1440px}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--couleur-fond);color:var(--couleur-texte);font-family:var(--police-corps);font-size:16px;line-height:1.55;overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,h4{font-family:var(--police-titre);font-weight:500;letter-spacing:-.01em;line-height:1.1;text-wrap:balance}
+.view{display:none}.view.active{display:block}
+.wrap{max-width:var(--w);margin:0 auto;padding:0 24px}
+svg{flex:none}
+::selection{background:var(--couleur-accent);color:#fff}
+
+/* Boutons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 26px;border-radius:12px;font-family:var(--police-corps);font-weight:600;font-size:15px;border:1.5px solid color-mix(in srgb,var(--couleur-texte) 22%,transparent);background:transparent;color:var(--couleur-texte);transition:background .25s,color .25s,border-color .25s,transform .25s}
+.btn:hover{border-color:var(--couleur-accent);color:var(--couleur-accent)}
+.btn-primary{background:var(--couleur-accent);border-color:var(--couleur-accent);color:#fff;box-shadow:0 8px 20px color-mix(in srgb,var(--couleur-accent) 32%,transparent)}
+.btn-primary::after{content:"\2192";transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+.btn-primary:hover{color:#fff;filter:brightness(1.06)}
+.btn-primary:hover::after{transform:translateX(4px)}
+.btn-sm{min-height:36px;padding:0 16px;border-radius:10px;font-size:13px}
+.link{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:15px;color:var(--couleur-accent);white-space:nowrap}
+.link::after{content:"\2192";transition:transform .3s}
+.link:hover::after{transform:translateX(4px)}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;align-self:flex-start;font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--bois)}
+.eyebrow::before{content:"";width:26px;height:1.5px;background:var(--couleur-accent)}
+
+/* En-tête */
+header{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--couleur-fond) 92%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--trait)}
+.bar{display:flex;flex-wrap:nowrap;align-items:center;gap:28px;max-width:var(--w);margin:0 auto;padding:14px 24px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:0 1 auto}
+.brand-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--couleur-texte);color:var(--couleur-fond);flex:none}
+.brand-txt{display:flex;flex-direction:column;min-width:0}
+.logo{font-family:var(--police-titre);font-weight:600;font-size:25px;letter-spacing:.02em;line-height:1.05;color:var(--couleur-texte);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brand-tag{font-size:12px;color:var(--doux);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header nav{display:flex;gap:4px}
+header nav a{font-size:15px;font-weight:500;color:var(--doux);padding:8px 12px;border-radius:8px;transition:color .2s}
+header nav a:first-child{color:var(--couleur-texte)}
+header nav a:hover{color:var(--couleur-accent)}
+.hsearch{flex:1;min-width:0;max-width:340px;margin-left:auto;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--carte);border:1px solid var(--trait);color:var(--doux);font-size:14px;white-space:nowrap;overflow:hidden;transition:border-color .2s}
+.hsearch:hover{border-color:var(--couleur-accent)}
+.actions{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;flex:none}
+.actions a{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--carte);border:1px solid var(--trait);cursor:pointer;transition:color .2s,transform .2s}
+.actions a:hover{color:var(--couleur-accent);transform:translateY(-1px)}
+.actions a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.actions .cart-btn{background:var(--couleur-accent);border-color:var(--couleur-accent);color:#fff}
+.actions .cart-btn:hover{color:#fff}
+
+/* Recherche (téléphone) */
+.searchrow{display:none}
+.search{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:50px;padding:0 16px;border-radius:14px;background:var(--carte);border:1px solid var(--trait);color:var(--doux);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search svg{color:var(--couleur-texte)}
+.filter-btn{display:grid;place-items:center;width:50px;height:50px;flex:none;border-radius:14px;background:var(--couleur-texte);color:var(--couleur-fond)}
+
+/* Bannière */
+.hero{padding:24px 0 0}
+.hero-card{position:relative;border-radius:28px;overflow:hidden;min-height:500px;display:flex;align-items:center;background:var(--couleur-surface)}
+.hero-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 50%}
+.hero-card::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,color-mix(in srgb,var(--couleur-fond) 96%,transparent) 0%,color-mix(in srgb,var(--couleur-fond) 82%,transparent) 34%,transparent 66%)}
+.hero-txt{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:18px;padding:56px 60px;max-width:600px}
+.hero h1{font-size:clamp(44px,6vw,84px);line-height:1;letter-spacing:-.02em;overflow-wrap:anywhere}
+.hero p{font-size:18px;color:color-mix(in srgb,var(--couleur-texte) 78%,transparent);max-width:26em}
+.hero-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.hero-tag{position:absolute;right:22px;bottom:22px;z-index:2;display:inline-flex;align-items:center;gap:10px;padding:10px 16px 10px 10px;border-radius:14px;background:color-mix(in srgb,#fff 88%,transparent);backdrop-filter:blur(6px);font-size:14px;font-weight:600;box-shadow:var(--ombre)}
+.hero-tag i{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--couleur-accent);color:#fff}
+
+/* Sections */
+.sec{padding:64px 0 0}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:26px}
+.sec-head h2{font-size:clamp(26px,3vw,40px)}
+.sec-head p{color:var(--doux);font-size:15px;margin-top:6px;max-width:32em}
+
+/* Univers en cartes à vignette */
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.cat{display:flex;align-items:center;gap:16px;padding:14px;background:var(--carte);border:1px solid var(--trait);border-radius:var(--r);box-shadow:var(--ombre);transition:transform .3s,box-shadow .3s}
+.cat-media{width:84px;height:84px;flex:none;border-radius:14px;overflow:hidden;background:var(--couleur-surface)}
+.cat-media img{width:100%;height:100%;object-fit:cover;transition:transform .6s}
+.cat-label{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.cat-label span{font-family:var(--police-titre);font-weight:500;font-size:18px;line-height:1.2}
+.cat-label small{font-size:13px;color:var(--doux);line-height:1.35}
+.cat-label em{font-style:normal;margin-top:4px;padding:4px 12px;border-radius:8px;background:var(--couleur-surface);font-size:12px;font-weight:600;color:var(--bois)}
+
+/* Collections par pièce */
+.rooms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.room{display:flex;flex-direction:column;background:var(--carte);border-radius:var(--r);overflow:hidden;box-shadow:var(--ombre);transition:transform .3s}
+.room-media{aspect-ratio:4/3;overflow:hidden;background:var(--couleur-surface)}
+.room-media img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.room-txt{padding:16px 18px 18px}
+.room-txt h3{font-size:20px}
+.room-txt p{font-size:14px;color:var(--doux);margin-top:4px}
+
+/* Nouveautés (bloc sombre) */
+.arrivals-card{position:relative;overflow:hidden;border-radius:28px;padding:48px;color:var(--couleur-fond);background:var(--profond)}
+.arrivals-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+.arrivals-card::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,color-mix(in srgb,var(--profond) 92%,transparent) 0%,color-mix(in srgb,var(--profond) 70%,transparent) 50%,color-mix(in srgb,var(--bois) 45%,transparent) 100%)}
+.arrivals-card>*:not(img){position:relative;z-index:1}
+.arrivals-card .sec-head p{color:color-mix(in srgb,var(--couleur-fond) 76%,transparent)}
+.arrivals-card .link{color:color-mix(in srgb,var(--couleur-accent) 55%,#fff)}
+
+/* Cartes produit */
+.product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.pcard{position:relative;display:flex;flex-direction:column;background:var(--carte);color:var(--couleur-texte);border:1px solid var(--trait);border-radius:var(--r);box-shadow:var(--ombre);padding:10px;transition:transform .3s,box-shadow .3s}
+.pcard-media{position:relative;aspect-ratio:1/1;background:var(--couleur-surface);border-radius:12px;overflow:hidden;margin-bottom:12px}
+.pcard-media img{width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.pcard-badge{position:absolute;left:10px;top:10px;z-index:1;padding:4px 10px;border-radius:8px;background:var(--couleur-texte);color:var(--couleur-fond);font:600 12px/1.4 var(--police-corps)}
+.pcard-badge.promo{background:var(--couleur-accent);color:#fff}
+.pcard-name{font-family:var(--police-titre);font-size:17px;font-weight:500;line-height:1.25;padding:0 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pcard-sub{font-size:13px;color:var(--doux);padding:2px 4px 0}
+.pcard-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:auto;padding:10px 0 2px 4px}
+.pcard-prices{display:flex;flex-direction:column;min-width:0}
+.pcard-old{font-size:12px;color:var(--doux)}
+.pcard-price{font-size:16px;font-weight:700;color:var(--couleur-texte);white-space:nowrap}
+.pcard-add{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:10px;background:var(--couleur-accent);color:#fff;transition:transform .25s}
+.featured-foot{display:flex;justify-content:center;margin-top:30px}
+.arrivals-card .featured-foot .btn{border-color:color-mix(in srgb,var(--couleur-fond) 45%,transparent);color:var(--couleur-fond)}
+.arrivals-card .featured-foot .btn:hover{background:var(--couleur-fond);color:var(--couleur-texte)}
+
+/* Bannière livraison */
+.spotlight-card{position:relative;border-radius:28px;overflow:hidden;display:grid;grid-template-columns:1.1fr 1fr;min-height:280px;background:var(--couleur-surface)}
+.spotlight-txt{position:relative;z-index:1;padding:44px 48px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px}
+.spotlight-ico{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:var(--couleur-accent);color:#fff}
+.spotlight-txt h2{font-size:clamp(26px,3vw,40px);max-width:15ch}
+.spotlight-txt p{color:var(--doux);font-size:16px;max-width:28em}
+.spotlight-media{position:relative}
+.spotlight-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(to right,transparent,#000 30%);mask-image:linear-gradient(to right,transparent,#000 30%)}
+
+/* Réassurance */
+.benefits-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:22px;border-radius:22px;background:var(--carte);border:1px solid var(--trait)}
+.benefit{display:flex;align-items:center;gap:14px;padding:6px}
+.benefit-ico{width:48px;height:48px;flex:none;border-radius:50%;background:var(--couleur-surface);color:var(--couleur-accent);display:grid;place-items:center}
+.benefit h3{font-family:var(--police-corps);font-size:15px;font-weight:700;line-height:1.2}
+.benefit p{font-size:13px;color:var(--doux);margin-top:2px}
+
+/* FAQ */
+.faq-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:48px;align-items:start}
+.faq-grid h2{font-size:clamp(26px,3vw,40px)}
+.faq-aside p{color:var(--doux);margin:14px 0 22px;max-width:24em}
+.faq-list{display:grid;gap:10px}
+.faq-list details{background:var(--carte);border:1px solid var(--trait);border-radius:16px;padding:0 20px}
+.faq-list summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0;font-family:var(--police-titre);font-size:18px;font-weight:500}
+.faq-list summary::-webkit-details-marker{display:none}
+.faq-list summary::after{content:"+";flex:none;width:32px;height:32px;border-radius:10px;background:var(--couleur-surface);display:grid;place-items:center;font:500 20px/1 var(--police-corps);transition:transform .3s,background .3s,color .3s}
+.faq-list details[open] summary::after{transform:rotate(45deg);background:var(--couleur-accent);color:#fff}
+.faq-list details p{color:var(--doux);padding:0 0 18px;font-size:15px}
+
+/* Lettre d'information */
+.newsletter{padding:64px 0 72px}
+.news-card{position:relative;overflow:hidden;border-radius:28px;padding:48px;display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center;background:var(--couleur-surface);border:1px solid var(--trait)}
+.news-card::after{content:"";position:absolute;right:-80px;top:-80px;width:240px;height:240px;border-radius:50%;background:color-mix(in srgb,var(--couleur-accent) 18%,transparent)}
+.news-card h2{font-size:clamp(26px,3vw,40px)}
+.news-card p{color:var(--doux);margin-top:10px}
+.news-form{position:relative;z-index:1;display:flex;gap:8px;background:var(--carte);border:1px solid var(--trait);border-radius:16px;padding:6px}
+.news-form input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:15px;color:var(--couleur-texte);padding:0 14px;min-height:46px;outline:none}
+.news-form .btn{background:var(--couleur-accent);border-color:var(--couleur-accent);color:#fff;min-height:46px}
+.news-note{position:relative;z-index:1;font-size:13px;margin-top:10px;color:var(--doux)}
+
+/* Catalogue */
+.plp-head{max-width:var(--w);margin:0 auto;padding:40px 24px 4px;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.plp-head h1{font-size:clamp(32px,4vw,52px)}
+.plp-head span{font-weight:600;color:var(--doux);padding-bottom:6px}
+.plp{max-width:var(--w);margin:0 auto;padding:20px 24px 0}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:22px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:10px;background:var(--carte);border:1px solid var(--trait);font-size:14px;font-weight:600;cursor:pointer;transition:background .2s,color .2s}
+.chip:hover{border-color:var(--couleur-accent)}
+.chip.active{background:var(--couleur-texte);border-color:var(--couleur-texte);color:var(--couleur-fond)}
+.plp-help{padding:56px 0 72px}
+.help-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.help-item{display:flex;gap:14px;align-items:flex-start;padding:22px;background:var(--carte);border:1px solid var(--trait);border-radius:18px}
+.help-item svg{color:var(--couleur-accent);margin-top:2px}
+.help-item h3{font-size:18px;margin-bottom:4px}
+.help-item p{font-size:14px;color:var(--doux)}
+.help-title{font-size:clamp(26px,3vw,36px);margin-bottom:20px}
+
+.page-vide{max-width:var(--w);margin:0 auto;padding:100px 24px}
+.page-vide h1{font-size:48px}
+
+/* Pied de page */
+footer{background:var(--profond);color:var(--couleur-fond)}
+.foot{max-width:var(--w);margin:0 auto;padding:60px 24px 28px}
+.foot-top{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:36px;padding-bottom:40px;border-bottom:1px solid color-mix(in srgb,#fff 14%,transparent)}
+.foot-brand{font-family:var(--police-titre);font-weight:500;font-size:36px;letter-spacing:.02em;line-height:1}
+.foot-top p{color:color-mix(in srgb,#fff 68%,transparent);font-size:15px;margin-top:12px;max-width:24em}
+.foot-col h4{font-family:var(--police-corps);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--couleur-accent) 60%,#fff);margin-bottom:14px}
+.foot-col ul{list-style:none;display:grid;gap:2px}
+.foot-col li{color:color-mix(in srgb,#fff 80%,transparent);font-size:15px;padding:4px 0}
+.foot-col a{display:inline-block;padding:4px 0;font-size:15px;color:color-mix(in srgb,#fff 80%,transparent);transition:color .2s}
+.foot-col a:hover{color:#fff}
+.foot-bottom{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-top:22px;font-size:14px;color:color-mix(in srgb,#fff 60%,transparent)}
+.foot-bottom small{font-size:14px}
+.pay{display:flex;gap:8px;flex-wrap:wrap}
+.pay span{border:1px solid color-mix(in srgb,#fff 22%,transparent);border-radius:8px;padding:4px 10px;font-size:12px;color:color-mix(in srgb,#fff 80%,transparent)}
+
+/* Barre d'onglets (téléphone) */
+.tabbar{display:none}
+
+/* Survol */
+@media (hover:hover){
+  .pcard:hover,.cat:hover,.room:hover{transform:translateY(-4px);box-shadow:0 16px 36px color-mix(in srgb,var(--couleur-texte) 14%,transparent)}
+  .pcard:hover .pcard-media img,.room:hover .room-media img,.cat:hover .cat-media img{transform:scale(1.06)}
+  .pcard:hover .pcard-add{transform:scale(1.1)}
+}
+
+/* Effets au défilement */
+@supports (animation-timeline:view()){
+  .sec-head h2,.spotlight-txt h2,.faq-aside h2,.news-card h2,.help-title{animation:apparition linear both;animation-timeline:view();animation-range:entry 0% entry 70%}
+  @keyframes apparition{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+}
+
+/* Tablette */
+@media (max-width:1180px){
+  .hsearch{display:none}
+  .actions{margin-left:auto}
+}
+@media (max-width:1080px){
+  .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cats,.rooms{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .benefits-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .faq-grid,.news-card{grid-template-columns:minmax(0,1fr)}
+  .foot-top{grid-template-columns:1fr 1fr}
+  .help-strip{grid-template-columns:minmax(0,1fr)}
+  .faq-grid{gap:24px}
+}
+@media (max-width:900px){
+  header nav{display:none}
+}
+/* Mobile : version appli */
+@media (max-width:760px){
+  .wrap{padding:0 12px}
+  header{border-bottom:0}
+  .bar{gap:10px;padding:10px 16px}
+  .brand{gap:8px}
+  .brand-mark{width:38px;height:38px}
+  .logo{font-size:21px}
+  .brand-tag{font-size:11px}
+  .actions{gap:8px}
+  .actions a{width:42px;height:42px}
+  .actions .act-search,.actions .act-account{display:none}
+  .searchrow{display:flex;gap:10px;padding-top:4px}
+  .hero{padding:16px 0 0}
+  .hero-card{border-radius:24px;min-height:440px;align-items:flex-end}
+  .hero-card>img{object-position:62% 50%}
+  .hero-card::before{background:linear-gradient(0deg,color-mix(in srgb,var(--couleur-fond) 97%,transparent) 0%,color-mix(in srgb,var(--couleur-fond) 86%,transparent) 42%,transparent 72%)}
+  .hero-txt{padding:24px 20px 26px;gap:10px;max-width:none}
+  .hero h1{font-size:clamp(38px,12vw,52px)}
+  .hero p{font-size:14px;line-height:1.45}
+  .eyebrow{font-size:11px}
+  .hero-cta .btn-primary{min-height:44px;font-size:14px;padding:0 20px}
+  .hero-tag{right:12px;top:12px;bottom:auto;font-size:12px;padding:6px 12px 6px 6px}
+  .hero-tag i{width:28px;height:28px;border-radius:8px}
+  .sec{padding:36px 0 0}
+  .sec-head{margin-bottom:16px}
+  .sec-head h2{font-size:25px}
+  .sec-head p{display:none}
+  .cats{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:4px 16px 10px;scroll-padding-inline:16px}
+  .cats::-webkit-scrollbar{display:none}
+  .cat{flex:0 0 236px;scroll-snap-align:start;padding:10px;gap:12px}
+  .cat-media{width:70px;height:70px;border-radius:12px}
+  .cat-label span{font-size:16px}
+  .cat-label small{font-size:12px}
+  .rooms{gap:12px}
+  .room-txt{padding:10px 12px 12px}
+  .room-txt h3{font-size:16px}
+  .room-txt p{font-size:12px}
+  .arrivals-card{border-radius:24px;padding:24px 12px 20px;margin:0 -4px}
+  .arrivals-card .sec-head{padding:0 6px}
+  .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .pcard{padding:8px;border-radius:16px}
+  .pcard-media{border-radius:11px;margin-bottom:10px}
+  .pcard-badge{left:7px;top:7px;font-size:11px;padding:3px 8px}
+  .pcard-name{font-size:15px;padding:0 2px}
+  .pcard-sub{font-size:12px;padding:2px 2px 0}
+  .pcard-foot{padding:8px 0 0 2px}
+  .pcard-price{font-size:14px}
+  .pcard-add{width:34px;height:34px}
+  .spotlight-card{grid-template-columns:1.5fr 1fr;min-height:0;border-radius:24px}
+  .spotlight-txt{padding:24px 0 24px 20px;gap:10px}
+  .spotlight-ico{width:42px;height:42px;border-radius:12px}
+  .spotlight-txt h2{font-size:22px}
+  .spotlight-txt p{font-size:13px}
+  .spotlight-txt .btn{min-height:40px;font-size:13px;padding:0 16px}
+  .benefits-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:14px 8px;border-radius:18px}
+  .benefit{flex-direction:column;text-align:center;gap:6px;padding:2px}
+  .benefit-ico{width:40px;height:40px}
+  .benefit h3{font-size:11.5px}
+  .benefit p{display:none}
+  .faq-list summary{font-size:16px;padding:16px 0}
+  .newsletter{padding:36px 0 40px}
+  .news-card{padding:28px 20px;gap:18px;border-radius:24px}
+  .news-form .btn{padding:0 16px}
+  .plp-head{padding:24px 16px 0}
+  .plp{padding:16px 16px 0}
+  .filters{margin:0 -16px 18px;padding:2px 16px 8px}
+  .plp-help{padding:40px 0 48px}
+  .foot{padding:44px 16px calc(104px + env(safe-area-inset-bottom))}
+  .foot-top{grid-template-columns:1fr 1fr;gap:28px 20px}
+  .foot-top .foot-col:first-child{grid-column:1/-1}
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:50;height:66px;padding:0 6px 9px;border-radius:22px;background:var(--couleur-texte);box-shadow:0 12px 30px color-mix(in srgb,var(--couleur-texte) 30%,transparent)}
+  .tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;color:color-mix(in srgb,var(--couleur-fond) 62%,transparent)}
+  .tabbar a.on{color:var(--couleur-fond)}
+  .tabbar a.on svg{color:color-mix(in srgb,var(--couleur-accent) 70%,#fff)}
+  .tabbar .tab-cart{align-self:start}
+  .tabbar .tab-cart i{display:grid;place-items:center;width:58px;height:58px;margin-top:-22px;border-radius:18px;background:var(--couleur-accent);color:#fff;border:4px solid var(--couleur-fond);box-shadow:0 8px 20px color-mix(in srgb,var(--couleur-accent) 40%,transparent)}
+}
+@media (max-width:360px){
+  .brand-tag{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none;animation:none;scroll-behavior:auto}
+  .pcard-media img,.room-media img,.cat-media img{transform:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg></span>
+      <div class="brand-txt">
+        <a class="logo" data-axso-nom href="#" onclick="go('home')">CASA</a>
+        <small class="brand-tag">Maison &amp; décoration</small>
+      </div>
+    </div>
+    <nav>
+      <a href="#" onclick="go('home')">Accueil</a>
+      <a href="#" onclick="go('boutique')">Boutique</a>
+      <a href="#" onclick="go('apropos')">À propos</a>
+      <a href="#" onclick="go('contact')">Contact</a>
+    </nav>
+    <a href="#" class="hsearch" onclick="go('boutique')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Un fauteuil, une lampe, un vase…</a>
+    <div class="actions">
+      <a class="act-search" href="#" onclick="go('boutique')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Rechercher</span></a>
+      <a class="act-account" href="#" onclick="go('compte')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Mon compte</span></a>
+      <a href="#" class="cart-btn" onclick="go('panier')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Panier</span></a>
+    </div>
+  </div>
+</header>
+
+<div class="view active" id="view-home">
+  <div class="searchrow wrap">
+    <a href="#" class="search" onclick="go('boutique')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Un fauteuil, une lampe, un vase…</a>
+    <a href="#" class="filter-btn" onclick="go('boutique')" aria-label="Filtrer les produits"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a>
+  </div>
+
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-card">
+        <img src="https://images.unsplash.com/photo-1631679706909-1844bbd07221?auto=format&fit=crop&w=1800&q=80" alt="Salon lumineux aux tons crème avec canapé et miroirs ronds">
+        <div class="hero-txt">
+          <span class="eyebrow">Votre intérieur, votre refuge</span>
+          <h1>CASA</h1>
+          <p>Mobilier, luminaires, objets de déco et linge de maison choisis pour créer un intérieur chaleureux qui vous ressemble.</p>
+          <div class="hero-cta">
+            <a href="#" class="btn btn-primary" onclick="go('boutique')">Explorer</a>
+          </div>
+        </div>
+        <span class="hero-tag"><i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3M18.4 5.6l-2.1 2.1M21 12h-3"/><path d="M8 16a4 4 0 1 1 8 0"/><path d="M4 20h16"/></svg></i>Nouvelle collection</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="categories sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><h2>Nos univers</h2><p>Tout pour habiller chaque coin de la maison.</p></div>
+        <a href="#" class="link" onclick="go('boutique')">Voir tout</a>
+      </div>
+      <div class="cats">
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=300&q=80" alt="Fauteuil capitonné blanc" loading="lazy"></div><div class="cat-label"><span>Mobilier</span><small>Fauteuils, tables, rangements</small><em>Découvrir</em></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=300&q=80" alt="Vases en céramique gris" loading="lazy"></div><div class="cat-label"><span>Décoration</span><small>Vases, miroirs, bougies</small><em>Découvrir</em></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1540932239986-30128078f3c5?auto=format&fit=crop&w=300&q=80" alt="Suspensions cuivrées allumées" loading="lazy"></div><div class="cat-label"><span>Luminaires</span><small>Suspensions, lampes, appliques</small><em>Découvrir</em></div></a>
+        <a href="#" class="cat" onclick="go('boutique')"><div class="cat-media"><img src="https://images.unsplash.com/photo-1616627561950-9f746e330187?auto=format&fit=crop&w=300&q=80" alt="Coussins en lin rayés" loading="lazy"></div><div class="cat-label"><span>Linge de maison</span><small>Coussins, plaids, draps</small><em>Découvrir</em></div></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="collections sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><h2>Collections</h2><p>Des idées pièce par pièce pour composer votre intérieur.</p></div>
+        <a href="#" class="link" onclick="go('boutique')">Tout voir</a>
+      </div>
+      <div class="rooms">
+        <a href="#" class="room" onclick="go('boutique')"><div class="room-media"><img src="https://images.unsplash.com/photo-1615529182904-14819c35db37?auto=format&fit=crop&w=600&q=80" alt="Salon beige avec canapé et suspensions en rotin" loading="lazy"></div><div class="room-txt"><h3>Salon</h3><p>Canapés, tables basses, tapis</p></div></a>
+        <a href="#" class="room" onclick="go('boutique')"><div class="room-media"><img src="https://images.unsplash.com/photo-1593062096033-9a26b09da705?auto=format&fit=crop&w=600&q=80" alt="Bureau en bois avec lampe" loading="lazy"></div><div class="room-txt"><h3>Bureau</h3><p>Bureaux, chaises, lampes</p></div></a>
+        <a href="#" class="room" onclick="go('boutique')"><div class="room-media"><img src="https://images.unsplash.com/photo-1617104678098-de229db51175?auto=format&fit=crop&w=600&q=80" alt="Chambre douce aux tons naturels" loading="lazy"></div><div class="room-txt"><h3>Chambre</h3><p>Têtes de lit, linge, chevets</p></div></a>
+        <a href="#" class="room" onclick="go('boutique')"><div class="room-media"><img src="https://images.unsplash.com/photo-1604578762246-41134e37f9cc?auto=format&fit=crop&w=600&q=80" alt="Salle à manger avec table en bois" loading="lazy"></div><div class="room-txt"><h3>Salle à manger</h3><p>Tables, chaises, vaisselle</p></div></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="featured sec">
+    <div class="wrap">
+      <div class="arrivals-card">
+        <img src="https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=1600&q=70" alt="" loading="lazy">
+        <div class="sec-head">
+          <div><h2>Nouveautés</h2><p>Les dernières pièces arrivées en boutique, à adopter sans attendre.</p></div>
+          <a href="#" class="link" onclick="go('boutique')">Voir tout</a>
+        </div>
+        <div id="homeGrid" class="product-grid">
+          <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">Nouveau</span><img src="https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=600&q=80" alt="Fauteuil capitonné crème" loading="lazy"></div><h3 class="pcard-name">Fauteuil capitonné crème</h3><span class="pcard-sub">Velours doux • pieds bois</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">145 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+          <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge promo">-15 %</span><img src="https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=600&q=80" alt="Pots en céramique émaillée" loading="lazy"></div><h3 class="pcard-name">Pots en céramique émaillée</h3><span class="pcard-sub">Lot de trois</span><div class="pcard-foot"><div class="pcard-prices"><s class="pcard-old">20 000 FCFA</s><span class="pcard-price">17 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+          <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=600&q=80" alt="Lampe sur pied orientable" loading="lazy"></div><h3 class="pcard-name">Lampe sur pied orientable</h3><span class="pcard-sub">Métal mat</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">48 500 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+          <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">Nouveau</span><img src="https://images.unsplash.com/photo-1616627561950-9f746e330187?auto=format&fit=crop&w=600&q=80" alt="Housses de coussin en lin" loading="lazy"></div><h3 class="pcard-name">Housses de coussin en lin</h3><span class="pcard-sub">Terracotta et rayé</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">12 500 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+        </div>
+        <div class="featured-foot"><a href="#" class="btn" onclick="go('boutique')">Voir toute la boutique</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="spotlight sec">
+    <div class="wrap">
+      <div class="spotlight-card">
+        <div class="spotlight-txt">
+          <span class="spotlight-ico" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></span>
+          <h2>Livré chez vous, avec soin.</h2>
+          <p>Meubles et objets fragiles emballés avec attention. Paiement à la livraison possible selon votre zone.</p>
+          <a href="#" class="btn" onclick="go('boutique')">Commander</a>
+        </div>
+        <div class="spotlight-media"><img src="https://images.unsplash.com/photo-1616046229478-9901c5536a45?auto=format&fit=crop&w=1000&q=80" alt="Entrée décorée avec console en bois et miroir rond" loading="lazy"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="benefits sec">
+    <div class="wrap">
+      <div class="benefits-grid">
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg></div><div><h3>Livraison partout</h3><p>Jusqu'à votre porte.</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><div><h3>Paiement sécurisé</h3><p>Mobile Money ou carte.</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></div><div><h3>Retours faciles</h3><p>Une pièce ne convient pas ? Parlons-en.</p></div></div>
+        <div class="benefit"><div class="benefit-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></div><div><h3>Conseil déco</h3><p>Écrivez-nous sur WhatsApp.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="faq sec">
+    <div class="wrap">
+      <div class="faq-grid">
+        <div class="faq-aside">
+          <h2>Questions fréquentes</h2>
+          <p>Vous ne trouvez pas votre réponse ? Écrivez-nous sur WhatsApp.</p>
+          <a href="#" class="btn" onclick="go('contact')">Nous contacter</a>
+        </div>
+        <div class="faq-list">
+          <details open><summary>Comment connaître les dimensions d'un meuble ?</summary><p>Chaque fiche indique les dimensions et les matières. En cas de doute, envoyez-nous une photo de votre pièce sur WhatsApp : on vous aide à choisir.</p></details>
+          <details><summary>Comment passer commande ?</summary><p>Ajoutez l'article à votre panier, renseignez votre nom, votre numéro et votre adresse, puis validez. Vous recevez ensuite la confirmation de votre commande.</p></details>
+          <details><summary>Quels sont les moyens de paiement ?</summary><p>Vous pouvez payer en ligne par Mobile Money ou carte, ou régler à la livraison lorsque cette option est proposée pour votre zone.</p></details>
+          <details><summary>Pouvez-vous me conseiller pour ma déco ?</summary><p>Oui. Décrivez-nous votre pièce et l'ambiance souhaitée, on vous propose des pièces qui s'accordent.</p></details>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="newsletter">
+    <div class="wrap">
+      <div class="news-card">
+        <div>
+          <h2>Inspirations et nouveautés.</h2>
+          <p>Recevez nos idées déco et les derniers arrivages.</p>
+        </div>
+        <div>
+          <div class="news-form"><input type="email" placeholder="Votre adresse e-mail" aria-label="Adresse e-mail"><a href="#" class="btn" onclick="go('home')">S'inscrire</a></div>
+          <p class="news-note">Pas de spam. Désinscription en un clic.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="view" id="view-boutique">
+  <section class="plp-head"><h1>Toute la maison</h1><span id="plpCount">8 produits</span></section>
+  <section class="plp"><div class="filters"><span class="chip active" data-cat="all">Tout</span><span class="chip" data-cat="mobilier">Mobilier</span><span class="chip" data-cat="deco">Décoration</span><span class="chip" data-cat="luminaires">Luminaires</span><span class="chip" data-cat="linge">Linge de maison</span><span class="chip" data-cat="tapis">Tapis</span></div><div id="plpGrid" class="product-grid">
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">Nouveau</span><img src="https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=600&q=80" alt="Fauteuil capitonné crème" loading="lazy"></div><h3 class="pcard-name">Fauteuil capitonné crème</h3><span class="pcard-sub">Velours doux • pieds bois</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">145 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge promo">-15 %</span><img src="https://images.unsplash.com/photo-1610701596007-11502861dcfa?auto=format&fit=crop&w=600&q=80" alt="Pots en céramique émaillée" loading="lazy"></div><h3 class="pcard-name">Pots en céramique émaillée</h3><span class="pcard-sub">Lot de trois</span><div class="pcard-foot"><div class="pcard-prices"><s class="pcard-old">20 000 FCFA</s><span class="pcard-price">17 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=600&q=80" alt="Lampe sur pied orientable" loading="lazy"></div><h3 class="pcard-name">Lampe sur pied orientable</h3><span class="pcard-sub">Métal mat</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">48 500 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">Nouveau</span><img src="https://images.unsplash.com/photo-1616627561950-9f746e330187?auto=format&fit=crop&w=600&q=80" alt="Housses de coussin en lin" loading="lazy"></div><h3 class="pcard-name">Housses de coussin en lin</h3><span class="pcard-sub">Terracotta et rayé</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">12 500 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=600&q=80" alt="Canapé en velours vert sapin" loading="lazy"></div><h3 class="pcard-name">Canapé en velours vert sapin</h3><span class="pcard-sub">Trois places</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">385 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1540932239986-30128078f3c5?auto=format&fit=crop&w=600&q=80" alt="Suspension cuivrée" loading="lazy"></div><h3 class="pcard-name">Suspension cuivrée</h3><span class="pcard-sub">Abat-jour en métal</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">32 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><span class="pcard-badge">Nouveau</span><img src="https://images.unsplash.com/photo-1581783342308-f792dbdd27c5?auto=format&fit=crop&w=600&q=80" alt="Vase en grès blanc" loading="lazy"></div><h3 class="pcard-name">Vase en grès blanc</h3><span class="pcard-sub">Fait main</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">9 500 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+    <a href="#" class="pcard"><div class="pcard-media"><img src="https://images.unsplash.com/photo-1600166898405-da9535204843?auto=format&fit=crop&w=600&q=80" alt="Tapis tissé à motifs" loading="lazy"></div><h3 class="pcard-name">Tapis tissé à motifs</h3><span class="pcard-sub">Tons sable</span><div class="pcard-foot"><div class="pcard-prices"><span class="pcard-price">68 000 FCFA</span></div><span class="pcard-add" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></div></a>
+  </div></section>
+  <section class="plp-help">
+    <div class="wrap">
+      <h2 class="help-title">Acheter en toute simplicité</h2>
+      <div class="help-strip">
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/></svg><div><h3>Un doute sur une dimension ?</h3><p>Une question ? Écrivez-nous sur WhatsApp.</p></div></div>
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg><div><h3>Paiement à la livraison</h3><p>Paiement à la livraison possible.</p></div></div>
+        <div class="help-item"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><div><h3>Paiement sécurisé</h3><p>Commande en quelques clics, paiement protégé.</p></div></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="view" id="view-produit"><section class="page-vide"><h1>Produit</h1></section></div>
+<div class="view" id="view-panier"><section class="page-vide"><h1>Panier</h1></section></div>
+<div class="view" id="view-commande"><section class="page-vide"><h1>Commande</h1></section></div>
+<div class="view" id="view-confirmation"><section class="page-vide"><h1>Merci</h1></section></div>
+
+<footer>
+  <div class="foot">
+    <div class="foot-top">
+      <div class="foot-col">
+        <span class="foot-brand" data-axso-nom>CASA</span>
+        <p>Mobilier, luminaires, décoration et linge de maison pour un intérieur chaleureux.</p>
+      </div>
+      <div class="foot-col">
+        <h4>Boutique</h4>
+        <ul>
+          <li><a href="#" onclick="go('boutique')">Boutique</a></li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>La maison</h4>
+        <ul>
+          <li><a href="#" onclick="go('apropos')">À propos</a></li>
+          <li><a href="#" onclick="go('contact')">Contact</a></li>
+        </ul>
+      </div>
+      <div class="foot-col">
+        <h4>Aide</h4>
+        <ul>
+          <li>Commande en quelques clics</li>
+          <li>Paiement à la livraison possible</li>
+          <li>Une question ? Écrivez-nous sur WhatsApp</li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <p><span>© 2026</span> <span data-axso-nom>CASA</span></p>
+      <small>Confidentialité — Conditions générales</small>
+      <div class="pay"><span>Mobile money</span><span>Carte bancaire</span><span>À la livraison</span></div>
+    </div>
+  </div>
+</footer>
+
+<div class="tabbar">
+  <a href="#" class="on" onclick="go('home')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg>Accueil</a>
+  <a href="#" onclick="go('boutique')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Univers</a>
+  <a href="#" class="tab-cart" onclick="go('panier')" aria-label="Panier"><i><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></i></a>
+  <a href="#" onclick="go('boutique')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Favoris</a>
+  <a href="#" onclick="go('compte')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profil</a>
+</div>
+<script>function go(v){document.querySelectorAll('.view').forEach(function(e){e.classList.toggle('active',e.id==='view-'+v)});window.scrollTo(0,0)}</script>
+</body>
+</html>

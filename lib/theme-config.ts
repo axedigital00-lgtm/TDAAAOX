@@ -464,7 +464,7 @@ const DEFAULT_BOUTONS: ThemeBoutons = {
 };
 
 const DEFAULT_LAYOUT: ThemeLayout = {
-  largeurContainer: "1280px",
+  largeurContainer: "1440px",
   paddingSection: "lg",
   colonnesProduits: 4,
   colonnesMobile: 2,
