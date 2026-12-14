@@ -529,7 +529,7 @@ export default function CreerFichierPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ actif: true }),
         });
-        if (!resPub.ok) throw new Error(tr("Produit créé en brouillon, mais la publication a échoué"));
+        if (!resPub.ok) throw new Error((await resPub.json().catch(() => ({}))).error || tr("Produit créé en brouillon, mais la publication a échoué"));
         toast.success(tr("Produit publié avec succès !"));
         router.push(`/dashboard/produits/${id}`);
       } else {
@@ -552,10 +552,10 @@ export default function CreerFichierPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ actif: true }),
         });
-        if (!res.ok) throw new Error();
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error);
         toast.success(tr("Produit publié !"));
         router.push(`/dashboard/produits/${produitId}`);
-      } catch { toast.error(tr("Erreur lors de la publication")); }
+      } catch (e: any) { toast.error(tr(e.message || "Erreur lors de la publication")); }
       finally { setSaving(false); }
     } else {
       await creerProduit(true);

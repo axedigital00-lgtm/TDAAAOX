@@ -1,6 +1,8 @@
 // Outils Stella de Releasit COD AXSO — tous préfixés `releasit_`. Lecture : file d'appel, chiffres,
 // diagnostic, suggestions d'offres. Écriture : créer une offre de quantité (passe par la confirmation du
 // marchand, ./confirmation.ts). Droits : module « commandes » (./droits.ts).
+import { CHAMPS_CA } from "@/lib/commandes";
+import { sommeCA } from "@/lib/ventes";
 import type { AgentTool, ToolExecutor } from "@/lib/agent-runner";
 import { prisma } from "@/lib/prisma";
 import { formatMontant } from "@/lib/utils";
@@ -44,14 +46,14 @@ export const executerOutilReleasit: ToolExecutor = async (nom, args, tenantId) =
       case "releasit_statistiques": {
         const jours = [7, 30, 90].includes(Number(args.jours)) ? Number(args.jours) : 30;
         const fiches = await prisma.commandeExpress.findMany({ where: { tenantId, commandeId: { not: null }, createdAt: { gte: new Date(Date.now() - jours * 86_400_000) } }, select: { commandeId: true, statutConfirmation: true } });
-        const cmds = await prisma.commande.findMany({ where: { tenantId, id: { in: fiches.map((f) => f.commandeId!) } }, select: { statut: true, montantTotal: true, devise: true } });
+        const cmds = await prisma.commande.findMany({ where: { tenantId, id: { in: fiches.map((f) => f.commandeId!) } }, select: { ...CHAMPS_CA, statut: true, devise: true } });
         if (!cmds.length) return ok(`Aucune commande Releasit sur ${jours} jours.`);
         const devise = cmds[0].devise, valides = cmds.filter((c) => c.statut !== "annulee"), livrees = cmds.filter((c) => c.statut === "livree");
         const tranchees = fiches.filter((f) => ["confirmee", "annulee", "faux_numero"].includes(f.statutConfirmation));
         const conf = fiches.filter((f) => f.statutConfirmation === "confirmee").length;
-        const ca = valides.reduce((n, c) => n + c.montantTotal, 0);
+        const ca = sommeCA(valides);
         return ok([`Releasit COD AXSO, ${jours} derniers jours :`, `- ${cmds.length} commandes, ${conf} confirmées${tranchees.length ? ` (taux de confirmation ${Math.round((conf / tranchees.length) * 100)} %)` : ""}, ${livrees.length} livrées`,
-          `- CA commandé : ${formatMontant(ca, devise)} · encaissé : ${formatMontant(livrees.reduce((n, c) => n + c.montantTotal, 0), devise)}`, `- Panier moyen : ${formatMontant(valides.length ? ca / valides.length : 0, devise)}`].join("\n"));
+          `- CA commandé : ${formatMontant(ca, devise)} · encaissé : ${formatMontant(sommeCA(livrees), devise)}`, `- Panier moyen : ${formatMontant(valides.length ? ca / valides.length : 0, devise)}`].join("\n"));
       }
       case "releasit_diagnostic": {
         const [r, t, offres] = await Promise.all([

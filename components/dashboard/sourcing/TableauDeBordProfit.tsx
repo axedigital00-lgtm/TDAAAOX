@@ -23,7 +23,7 @@ const POSTES: { cle: keyof TableauDeBord["postes"]; libelle: string }[] = [
   { cle: "produit", libelle: "Coût des produits" },
   { cle: "transport", libelle: "Transport international" },
   { cle: "taxes", libelle: "Douane et taxes" },
-  { cle: "livraison", libelle: "Livraison au client" },
+  { cle: "livraison", libelle: "Livraisons refusées" },
   { cle: "publicite", libelle: "Publicité" },
   { cle: "paiements", libelle: "Commissions et frais de paiement" },
   { cle: "retours", libelle: "Retours (avoirs, retours partiels)" },

@@ -12,6 +12,8 @@ import { clientPawapay, type ClientPawapay, type EtatDepot } from "./pawapay";
 import { appliquerDepotCommande, convertir, libererSequestresLivres } from "./commande-numerique";
 import { preparerDepot, lancerDepot, ErreurMobileMoney } from "./depot-direct";
 import { tauxDuJour } from "@/lib/taux-change";
+import { versXAF } from "@/lib/devise-convert";
+import { crediterPlateforme } from "@/lib/wallet";
 
 const JOURS = 30, ABANDON_MS = 15 * 60_000;
 export class ErreurPaiement extends Error { constructor(message: string, public status = 400) { super(message); } }
@@ -68,6 +70,7 @@ export async function appliquerDepot(id: string, d: EtatDepot, maintenant = new 
       console.error("[pawapay] montant différent", id);
     } else {
       const { proprietaire } = await boutiquesDuCompte(userId);
+      const taux = await tauxDuJour(); // hors transaction
       const ids = [...new Set([...proprietaire, p.tenantId])];
       await prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`abonnement:${userId}`}))`;
@@ -77,6 +80,7 @@ export async function appliquerDepot(id: string, d: EtatDepot, maintenant = new 
         const essai = boutiques.reduce<Date | null>((m, b) => (b.essaiFinLe && (!m || b.essaiFinLe > m) ? b.essaiFinLe : m), null);
         const fin = expirationApresPaiement(boutiques, plan, jours, maintenant, essai);
         await tx.tenant.updateMany({ where: { id: { in: ids } }, data: { planType: plan, planExpiresAt: fin, planRappel: null } });
+        await crediterPlateforme(tx, { type: "CREDIT", montant: p.montant, devise: p.devise, taux, reference: `SUB-${p.tenantId}-${plan}-${id}`, description: `Abonnement ${NOMS_PALIERS[plan as Palier] ?? plan}` });
       });
     }
   }
@@ -87,7 +91,7 @@ export async function appliquerDepot(id: string, d: EtatDepot, maintenant = new 
 async function traiterParrain(id: string) {
   const p = await prisma.paiementPawapay.findUnique({ where: { id } });
   if (p?.statut !== "paye" || p.parrainTraite || p.type !== "abonnement" || !p.plan || !p.jours) return;
-  await crediterParrainSurAbonnement({ tenantId: p.tenantId, plan: p.plan, jours: p.jours, montant: p.montant, reference: `pawapay:${p.id}` });
+  await crediterParrainSurAbonnement({ tenantId: p.tenantId, plan: p.plan, jours: p.jours, montant: versXAF(p.montant, p.devise, await tauxDuJour()), reference: `pawapay:${p.id}` }); // payé dans la monnaie du numéro : ramené en FCFA
   await prisma.paiementPawapay.update({ where: { id }, data: { parrainTraite: true } });
 }
 

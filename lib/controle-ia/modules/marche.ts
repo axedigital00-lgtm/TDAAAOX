@@ -5,6 +5,7 @@
 // rangé à part et marqué « estimation » avec son niveau de confiance ; ce qui vient de la
 // boutique (catalogue, ventes, veille, fournisseurs saisis) est réel ; scores, coûts, marges
 // et scénarios sont CALCULÉS (lib/sourcing, ../simulateur), jamais générés.
+import { chiffreAffaires } from "@/lib/ventes";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { completionAuto, hasGemini } from "@/lib/llm-client";
@@ -83,17 +84,17 @@ const FORME_PLAN = `,
 /** Données RÉELLES de la boutique. Les ventes ne sont lues que si la connexion a un droit sur la finance. */
 async function donneesBoutique(ctx: CtxOutil) {
   const tenantId = ctx.tenantId, finance = ctx.grille.finance !== "aucun";
-  const ventes90j = { tenantId, createdAt: { gte: new Date(Date.now() - 90 * 86400_000) }, statut: { in: ["confirmee", "livree"] } };
+  const ventes90j = { tenantId, createdAt: { gte: new Date(Date.now() - 90 * 86400_000) } };
   const [tenant, produits, veille, commandes] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { categorie: true, pays: true, devise: true } }),
     prisma.produit.findMany({ where: { tenantId, actif: true }, select: { nom: true, categorie: true, prix: true, ventes: true }, orderBy: { ventes: "desc" }, take: 300 }),
     prisma.veilleConcurrentielle.findMany({ where: { tenantId }, orderBy: { detectedAt: "desc" }, take: 30, select: { nomConcurrent: true, produitNom: true, categorie: true, prixDetecte: true, detectedAt: true } }),
-    finance ? prisma.commande.aggregate({ where: ventes90j, _sum: { montantTotal: true }, _count: true }) : null,
+    finance ? chiffreAffaires(ventes90j) : null,
   ]);
   const categories = new Map<string, number>();
   for (const p of produits) if (p.categorie) categories.set(p.categorie, (categories.get(p.categorie) ?? 0) + 1);
   const prix = produits.map((p) => p.prix).filter((p) => p > 0);
-  const ca = commandes?._sum.montantTotal ?? 0;
+  const ca = commandes?.ca ?? 0;
   return {
     pays: tenant?.pays ?? "Cameroun", devise: tenant?.devise ?? "XAF",
     donnees: {
@@ -101,7 +102,7 @@ async function donneesBoutique(ctx: CtxOutil) {
       secteur: tenant?.categorie ?? null,
       catalogue: { nb_produits_actifs: produits.length, categories: [...categories].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([nom, n]) => ({ nom, nb_produits: n })), prix: prix.length ? { min: Math.min(...prix), median: mediane(prix), max: Math.max(...prix) } : null },
       ventes: commandes
-        ? { periode_jours: 90, commandes: commandes._count, chiffre_affaires: Math.round(ca), panier_moyen: commandes._count ? Math.round(ca / commandes._count) : null, meilleures_ventes: produits.filter((p) => p.ventes > 0).slice(0, 5).map((p) => ({ nom: p.nom, unites_vendues: p.ventes })) }
+        ? { periode_jours: 90, commandes: commandes.nb, chiffre_affaires: Math.round(ca), panier_moyen: commandes.nb ? Math.round(ca / commandes.nb) : null, meilleures_ventes: produits.filter((p) => p.ventes > 0).slice(0, 5).map((p) => ({ nom: p.nom, unites_vendues: p.ventes })) }
         : { non_lues: "Cette connexion n'a aucun droit sur la finance : les ventes n'ont pas été lues." },
       veille_concurrentielle: veille.map((v) => ({ concurrent: v.nomConcurrent, produit: v.produitNom, categorie: v.categorie, prix_releve: v.prixDetecte, date: v.detectedAt.toISOString().slice(0, 10) })),
     },

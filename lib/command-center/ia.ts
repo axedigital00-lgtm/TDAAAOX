@@ -29,7 +29,7 @@ export function analyseIA(v: Vue, w: Fenetre) {
   for (const c of v.payees(w)) { gmv.set(c.marchandId, (gmv.get(c.marchandId) ?? 0) + c.montant); commandes.set(c.marchandId, (commandes.get(c.marchandId) ?? 0) + 1); }
   const sv = sousVue(v, utilisateurs);
   const gmvUtilisateurs = [...utilisateurs].reduce((s, id) => s + (gmv.get(id) ?? 0), 0);
-  const revenuUtilisateurs = sv.revenuAbonnements(w) + sv.revenuCommissions(w);
+  const revenuUtilisateurs = sv.revenu(w);
 
   // Comparaison parmi les marchands actifs : utilisateurs de Stella vs les autres.
   const payants = new Set(v.mrrParMarchand(w.fin).keys());

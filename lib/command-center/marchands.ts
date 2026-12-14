@@ -12,14 +12,14 @@ export const risqueChurn = (score: number) => Math.round(Math.max(0, Math.min(0.
 
 export interface FicheMarchand {
   m: Marchand; s: StatsMarchand; sante: Sante; churn: number;
-  /** Revenu Axso 30 j : commissions + paiements d'abonnement. */
+  /** Revenu Axso 30 j : commissions, abonnements, coins et domaines. */
   revenu30: number; expansion: Expansion | null;
 }
 
 export function fichesMarchands(v: Vue, poids: PoidsSante): FicheMarchand[] {
   const stats = statsMarchands(v);
   const abo = new Map<string, number>();
-  for (const p of tranche(v.abonnements, { debut: v.maintenant - 30 * JOUR, fin: v.maintenant + 1 })) abo.set(p.marchandId, (abo.get(p.marchandId) ?? 0) + p.montant);
+  for (const p of [v.abonnements, v.autres].flatMap((l) => tranche<{ marchandId: string; date: number; montant: number }>(l, { debut: v.maintenant - 30 * JOUR, fin: v.maintenant + 1 }))) abo.set(p.marchandId, (abo.get(p.marchandId) ?? 0) + p.montant);
   const exp = new Map(radarExpansion(v, stats).map((e) => [e.marchand.id, e]));
   return v.marchands.map((m) => {
     const s = stats.get(m.id)!;

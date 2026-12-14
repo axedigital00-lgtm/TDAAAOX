@@ -30,7 +30,7 @@ const VUES = [
 const FILTRES_VUE: Record<string, Prisma.ProduitWhereInput> = {
   actifs: { actif: true },
   brouillon: { actif: false },
-  stock_bas: { type: { not: "digital" }, suivreStock: true, stock: { lte: SEUIL_STOCK_BAS } },
+  stock_bas: { type: "physique", suivreStock: true, stock: { lte: SEUIL_STOCK_BAS } },
 };
 // Anciens liens (?filtre=actif…) : toujours acceptés.
 const FILTRES_HISTORIQUES: Record<string, string> = { actif: "actifs", inactif: "brouillon", faible: "stock_bas", epuise: "stock_bas" };
@@ -75,7 +75,7 @@ export default async function ProduitsPage({ searchParams }: { searchParams: Pro
       where: { commande: { tenantId, createdAt: { gte: depuis }, statut: { not: "annulee" } } },
       select: { produitId: true, quantite: true, prix: true },
     }),
-    prisma.produit.findMany({ where: { tenantId, actif: true, type: { not: "digital" }, suivreStock: true }, select: { id: true, nom: true, stock: true } }),
+    prisma.produit.findMany({ where: { tenantId, actif: true, type: "physique", suivreStock: true }, select: { id: true, nom: true, stock: true } }),
   ]);
 
   // Taux de vente : unités vendues / (unités vendues + unités en stock).
@@ -128,7 +128,7 @@ export default async function ProduitsPage({ searchParams }: { searchParams: Pro
       image: <span className="axd-thumb">{p.images[0] ? <img src={p.images[0]} alt="" loading="lazy" /> : <Icon name="image" />}</span>,
       produit: <span className="axd-ix-clamp">{p.nom}</span>,
       statut: <MappedBadge {...productBadge(p.actif ? "active" : "draft")} />,
-      stock: p.type === "digital" || !p.suivreStock ? <span className="axd-subdued"><Traduit>Stock non suivi</Traduit></span>
+      stock: p.type !== "physique" || !p.suivreStock ? <span className="axd-subdued"><Traduit>Stock non suivi</Traduit></span>
         : <span className={p.stock <= SEUIL_STOCK_BAS ? "axd-critical-text" : undefined}>{nombre(p.stock)} en stock</span>,
       categorie: p.categorie ?? "",
       type: TYPES[p.type] ?? p.type,

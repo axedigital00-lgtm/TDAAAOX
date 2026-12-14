@@ -1,4 +1,5 @@
 "use client";
+import type { ChampCommande } from "@/lib/reglages-produit";
 import { useState, useEffect, useMemo } from "react";
 import { reductionPromo, TYPES_NUMERIQUES, MAJORATION_EN_LIGNE } from "@/lib/pricing";
 import { formatMontant } from "@/lib/utils";
@@ -132,6 +133,22 @@ function Field({ label, required, children }: { label: string; required?: boolea
   );
 }
 
+/** Informations demandées par le marchand pour ce produit (fiche produit › Champs à la commande). */
+function ChampsProduit({ champs, valeurs, set, className, style }: { champs: ChampCommande[]; valeurs: Record<string, string>; set: (v: Record<string, string>) => void; className: string; style: React.CSSProperties }) {
+  const t = useT();
+  return champs.map((c) => {
+    const commun = { className, style, value: valeurs[c.label] ?? "", required: c.requis, onChange: (e: { target: { value: string } }) => set({ ...valeurs, [c.label]: e.target.value }) };
+    return (
+      <Field key={c.label} label={c.label} required={c.requis}>
+        {c.type === "choix"
+          ? <select {...commun}><option value="">{t("Choisissez")}</option>{c.options!.map((o) => <option key={o} value={o}>{t(o)}</option>)}</select>
+          : <input {...commun} maxLength={300} type={c.type === "email" ? "email" : c.type === "telephone" ? "tel" : "text"} />}
+      </Field>
+    );
+  });
+}
+const champManquant = (champs: ChampCommande[], valeurs: Record<string, string>) => champs.find((c) => c.requis && !valeurs[c.label]?.trim())?.label;
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // CHECKOUT PHYSIQUE — Paiement à la livraison → WhatsApp
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -156,6 +173,8 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
   const paysClient = useVisiteur()?.pays;
   const [form, setForm] = useState({ nom: "", telephone: "", adresse: "", ville: "", pays: paysParDefaut(paysClient, paysBoutique), email: "" });
   const [champPersoValeur, setChampPersoValeur] = useState("");
+  const champsProduit: ChampCommande[] = items[0]?.champs ?? [];
+  const [reponses, setReponses] = useState<Record<string, string>>({});
   const [gps, setGps] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsBloque, setGpsBloque] = useState(false);
@@ -302,6 +321,8 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
 
   async function commander(canal: Canal) {
     if (!form.nom.trim() || !form.telephone.trim()) { toast.error(t("Nom et téléphone obligatoires")); return; }
+    const manque = champManquant(champsProduit, reponses);
+    if (manque) { toast.error(t("Renseignez « {0} »", t(manque))); return; }
     if (attendQuartier) { toast.error(t("Sélectionnez votre zone de livraison")); return; }
     // Sans liste de zones, la ville dit où livrer et fixe les frais (revérifié par le serveur).
     if (!zonesActives.length && !form.ville.trim()) { toast.error(t("Indiquez votre ville de livraison")); return; }
@@ -322,6 +343,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
           total, devise, codePromo, zone: zoneEnvoyee || undefined,
           codeAffiliation: codeRef || undefined,
           localisation: gps ? { lat: gps.lat, lng: gps.lng, adresseExacte: adresseExacte || form.adresse } : null,
+          reponses: champsProduit.length ? reponses : undefined,
           champPersonnalise: champPerso && champPersoValeur.trim() ? { label: champPerso, valeur: champPersoValeur.trim() } : undefined,
         }),
       });
@@ -482,6 +504,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
                 </Field>
               </div>
             )}
+            <ChampsProduit champs={champsProduit} valeurs={reponses} set={setReponses} className={inp} style={inpStyle} />
           </div>
         </div>
 
@@ -829,6 +852,8 @@ function CheckoutNumerique({ theme, slug, devise, tenantId, items, total, codePr
   const indicatif = INDICATIFS[form.pays] ?? "";
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState("");
+  const champsProduit: ChampCommande[] = article.champs ?? [];
+  const [reponses, setReponses] = useState<Record<string, string>>({});
   const codeRef = useMemo(() => {
     const fromUrl = searchParams?.get("ref") ?? null;
     if (fromUrl) { memoriserRef(fromUrl); return fromUrl; }
@@ -851,11 +876,13 @@ function CheckoutNumerique({ theme, slug, devise, tenantId, items, total, codePr
     setErreur("");
     if (!form.nom.trim() || !form.telephone.trim()) return setErreur(t("Indiquez votre nom et votre numéro Mobile Money."));
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return setErreur(t("Indiquez un e-mail valide : votre accès y sera envoyé."));
+    const manque = champManquant(champsProduit, reponses);
+    if (manque) return setErreur(t("Renseignez « {0} »", t(manque)));
     setEnvoi(true);
     try {
       const r = await fetch("/api/commandes/numerique", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tenantId, produitId: article.produitId, codePromo, codeAffiliation: codeRef || undefined, client: { ...form, telephone: numeroComplet(form.telephone, indicatif) } }),
+        body: JSON.stringify({ tenantId, produitId: article.produitId, codePromo, codeAffiliation: codeRef || undefined, reponses: champsProduit.length ? reponses : undefined, client: { ...form, telephone: numeroComplet(form.telephone, indicatif) } }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.id) throw new Error(d.error || t("Paiement indisponible pour le moment"));
@@ -889,6 +916,7 @@ function CheckoutNumerique({ theme, slug, devise, tenantId, items, total, codePr
         <Field label={t("E-mail (pour recevoir votre accès)")} required>
           <input className={champ} style={style} type="email" inputMode="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" placeholder={t("vous@exemple.com")} />
         </Field>
+        <ChampsProduit champs={champsProduit} valeurs={reponses} set={setReponses} className={champ} style={style} />
         <Field label={t("Pays")} required>
           <select className={champ} style={style} value={form.pays} onChange={(e) => setForm({ ...form, pays: e.target.value })} disabled={!pays}>
             {(pays ?? []).map((p) => <option key={p.code} value={p.code}>{t(nomPays(p.code))}</option>)}
@@ -897,8 +925,8 @@ function CheckoutNumerique({ theme, slug, devise, tenantId, items, total, codePr
         </Field>
         <Field label={t("Numéro Mobile Money")} required>
           <div className="flex gap-2">
-            {indicatif && <span className={`${champ} flex-none w-auto`} style={{ ...style, opacity: 0.75 }}>+{indicatif}</span>}
-            <input className={champ} style={style} type="tel" inputMode="tel" value={form.telephone} onChange={(e) => setForm({ ...form, telephone: e.target.value })} autoComplete="tel" placeholder={exempleTelephone(form.pays || "CM")} />
+            {indicatif && <span className={`${champ} flex-none`} style={{ ...style, width: "auto", opacity: 0.75 }}>+{indicatif}</span>}
+            <input className={`${champ} min-w-0`} style={style} type="tel" inputMode="tel" value={form.telephone} onChange={(e) => setForm({ ...form, telephone: e.target.value })} autoComplete="tel" placeholder={exempleTelephone(form.pays || "CM").replace(indicatif ? /^\+\d+\s*/ : "", "")} />
           </div>
           <p className="mt-1.5 text-xs opacity-60">{t("Vous validerez le paiement sur ce téléphone avec votre code secret Mobile Money.")}</p>
         </Field>
@@ -924,6 +952,7 @@ function CheckoutNumerique({ theme, slug, devise, tenantId, items, total, codePr
 export interface ArticleCommande {
   produitId: string; nom: string; prix: number; quantite: number;
   imageUrl?: string; type: string; variante?: string;
+  champs?: ChampCommande[]; // informations demandées par le marchand pour ce produit
 }
 
 // Pas de panier : on commande UN produit, choisi sur sa fiche (Commander →

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { refusVenteNumerique } from "@/lib/livraison-numerique";
 import bcrypt from "@/lib/mots-de-passe";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -54,6 +55,11 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if (!existant) return NextResponse.json({ error: "Produit introuvable" }, { status: 404 });
 
     const body = await req.json();
+    // En vente seulement si le client reçoit quelque chose après avoir payé (même règle que la commande).
+    if (body.actif === true && !existant.actif) {
+      const refus = await refusVenteNumerique([id]);
+      if (refus) return NextResponse.json({ error: refus.replace("le vendeur doit ajouter son fichier", "ajoutez d'abord le fichier à livrer") }, { status: 409 });
+    }
 
     // Champs produit de base
     const champsProduit: Record<string, any> = {};

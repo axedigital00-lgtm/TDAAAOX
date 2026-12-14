@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { PAIEMENT } from "./commandes";
+import { chiffreAffaires } from "./ventes";
 
 export type TypeObjectif = "ca" | "commandes" | "clients" | "panier_moyen";
 
@@ -17,14 +17,10 @@ export async function calculerProgression(params: {
     return prisma.client.count({ where: { tenantId, createdAt: { gte: depuis } } });
   }
 
-  const agg = await prisma.commande.aggregate({
-    where: { tenantId, createdAt: { gte: depuis }, paiementStatut: PAIEMENT.PAYE },
-    _sum: { montantTotal: true },
-    _count: true,
-  });
+  const { ca, nb } = await chiffreAffaires({ tenantId, createdAt: { gte: depuis } });
 
-  if (type === "commandes") return agg._count;
-  if (type === "panier_moyen") return agg._count > 0 ? Math.round(((agg._sum.montantTotal ?? 0) / agg._count) * 100) / 100 : 0;
+  if (type === "commandes") return nb;
+  if (type === "panier_moyen") return nb > 0 ? Math.round((ca / nb) * 100) / 100 : 0;
   // "ca" par défaut
-  return Math.round((agg._sum.montantTotal ?? 0) * 100) / 100;
+  return ca;
 }

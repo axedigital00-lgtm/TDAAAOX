@@ -90,6 +90,8 @@ export interface Dataset {
   marchands: Marchand[];
   commandes: Commande[]; // triées par date croissante
   abonnements: PaiementAbonnement[]; // triés par date croissante
+  /** Autres encaissements d'Axso (packs de coins, domaines), en XAF, triés par date. Absents de la démo. */
+  autres?: { marchandId: string; date: number; montant: number }[];
   ia: EvtIA[];
   fonctions: EvtFonction[];
   visites: Visites[];

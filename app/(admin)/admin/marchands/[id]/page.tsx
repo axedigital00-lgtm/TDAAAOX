@@ -102,7 +102,7 @@ export default async function Marchand360({ params, searchParams }: { params: Pr
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Stat nom="GMV" valeur={formatValeur(s.gmv30, "xaf")} sous={tx("30 j préc. : {0}", formatValeur(s.gmvPrec30, "xaf"))} />
             <Stat nom={tx("Commandes payées")} valeur={formatValeur(s.commandes30, "nombre", true)} sous={tx("30 j préc. : {0}", s.commandesPrec30)} />
-            {voirRevenu && <Stat nom={tx("Revenu Axso")} valeur={formatValeur(revenu30, "xaf")} sous={tx("commissions + abonnement")} />}
+            {voirRevenu && <Stat nom={tx("Revenu Axso")} valeur={formatValeur(revenu30, "xaf")} sous={tx("commissions, abonnement, coins, domaines")} />}
             <Stat nom={tx("Panier moyen")} valeur={formatValeur(s.commandes30 ? s.gmv30 / s.commandes30 : null, "xaf")} />
           </div>
           <p className="cc-eyebrow mt-4 mb-1">{tx("GMV sur 90 jours (par semaine)")}</p>

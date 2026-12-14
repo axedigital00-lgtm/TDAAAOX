@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { CHAMPS_CA, PAIEMENT, caMarchand } from "@/lib/commandes";
 import { exigerModule } from "@/lib/permissions-server";
 import { planActif } from "@/lib/abonnement";
 import { aAcces } from "@/lib/plans";
@@ -25,11 +26,11 @@ export default async function VueEnDirect() {
   if (!aAcces(plan, "analytics_temps_reel")) return <Page>{header}<UpgradeGate titre="Vue en direct" description="Suivez les visites et les commandes de votre boutique en temps réel." /></Page>;
 
   const fin = new Date(), debut = new Date(+fin - 30 * 60000);
-  const filtre = { tenantId, createdAt: { gte: debut, lte: fin }, statut: { not: "annulee" } };
+  const filtre = { tenantId, createdAt: { gte: debut, lte: fin }, statut: { not: "annulee" }, paiementStatut: { notIn: [PAIEMENT.REMBOURSE, PAIEMENT.EN_REMBOURSEMENT] } };
   const [boutique, pages, commandes, produits, sessions, interactions] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { devise: true } }),
     prisma.analytics.findMany({ where: { tenantId, type: "page_view", date: { gte: debut, lte: fin } }, select: { date: true, valeur: true } }),
-    prisma.commande.findMany({ where: filtre, select: { createdAt: true, montantTotal: true, ville: true, latitudeClient: true, longitudeClient: true } }),
+    prisma.commande.findMany({ where: filtre, select: { createdAt: true, ...CHAMPS_CA, ville: true, latitudeClient: true, longitudeClient: true } }),
     prisma.ligneCommande.groupBy({ by: ["nom"], where: { commande: filtre }, _sum: { quantite: true }, orderBy: { _sum: { quantite: "desc" } }, take: 5 }),
     prisma.pixelEvent.findMany({ where: {tenantId, type: "PageView", sessionId: {not: null}, createdAt: {gte: debut, lte: fin}}, select: {sessionId: true, createdAt: true} }),
     prisma.pixelEvent.groupBy({ by: ["type"], where: {tenantId, type: {in:["AddToCart","InitiateCheckout"]}, createdAt: {gte: debut, lte: fin}}, _count: true }),
@@ -40,7 +41,7 @@ export default async function VueEnDirect() {
   for (const p of pages) visites[minute(p.date)] += p.valeur;
   for (const c of commandes) {
     const i = minute(c.createdAt);
-    ventes[i] += c.montantTotal; volume[i]++;
+    ventes[i] += caMarchand(c); volume[i]++;
     const nom = c.ville?.trim() || t("Ville inconnue");
     const v = villes.get(nom) ?? { total: 0, lat: 0, lng: 0, gps: 0 };
     v.total++;

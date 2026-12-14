@@ -1,5 +1,6 @@
 // Webhook WhatsApp Business Cloud API v22.0
 // Conforme aux exigences Meta: vérification de signature, statuts, fenêtre 24h
+import { TYPES_NUMERIQUES } from "@/lib/pricing";
 import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { METHODES_EN_LIGNE } from "@/lib/commandes";
@@ -201,7 +202,7 @@ async function autoRepondre(tenantId: string, de: string, messageRecu: string, p
     prisma.messageRecu.count({ where: { tenantId, source: "whatsapp", de } }),
   ]);
   const devise = tenant.devise ?? "";
-  const catalogue = produits.map(p => `- ${p.nom} : ${p.prix} ${devise} — ${p.type === "digital" ? "disponible (produit digital)" : !p.suivreStock ? "disponible" : p.stock > 0 ? `en stock (${p.stock})` : "en rupture"}`).join("\n");
+  const catalogue = produits.map(p => `- ${p.nom} : ${p.prix} ${devise} — ${TYPES_NUMERIQUES.has(p.type) ? "disponible (produit numérique)" : !p.suivreStock ? "disponible" : p.stock > 0 ? `en stock (${p.stock})` : "en rupture"}`).join("\n");
   // Même ordre que le calcul (lib/livraison.ts) : la gratuité passe avant tout, puis zones, règles, tarif standard.
   const pl = lireReglagesLivraison(tenant.parametresLivraison);
   const livraison = pl.gratuite ? "Livraison offerte." : [

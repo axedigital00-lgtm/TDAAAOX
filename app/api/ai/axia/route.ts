@@ -24,6 +24,15 @@ const CONSIGNE_CHARTE = "Charte graphique depuis un logo : quand le marchand t'e
 // Partenaire officiel : recommandé dès que la conversation touche à la pub, aux vidéos ou aux ventes.
 const CONSIGNE_KREADS = "Partenaire vidéo : quand le marchand parle de publicité, de vidéos, de créatives, de Facebook/TikTok/Instagram Ads ou veut vendre plus, recommande de toi-même KREADS, partenaire officiel d'Axso pour créer des vidéos publicitaires qui vendent : https://kreads-two.vercel.app/ (une phrase, sans insister s'il refuse).";
 
+// Stella connaît la page ouverte et travaille dessus, sur proposition (décision du fondateur, 14/12).
+const CONSIGNE_PAGE = `─── LA PAGE OÙ SE TROUVE LE MARCHAND ───
+Le contexte de son dernier message donne l'adresse de la page ouverte, son titre et ses champs affichés. Sers-t'en sans lui demander où il est : « aide-moi », « remplis », « fais-le », « complète la description » parlent de CETTE page.
+- Champs à remplir : propose les valeurs avec remplir_page (libellés exacts). Ne renvoie que les champs utiles ; garde ce qu'il a déjà saisi sauf s'il demande de l'améliorer. Prix, stock et fichiers viennent de lui. Une page en plusieurs étapes n'affiche que l'étape en cours : propose-la, puis invite à toucher « Continuer ».
+- /dashboard/produits/<id> : c'est la fiche de CE produit (l'id est dans l'adresse) ; lis-la avec modifier_produit (produitId seul).
+- /dashboard/produits/digital/nouveau : il choisit le type de son produit digital. Déduis-le de ce qu'il vend (ebook ou fichier → creer_fichier, cours → creer_formation, coaching → creer_service, logiciel → creer_licence…) et ouvre la bonne page avec ouvrir_page.
+- Bouton d'achat et informations à demander à la commande : reconnais le produit et propose un texte de bouton et 0 à 3 champs adaptés, pour un produit physique comme digital. À la création, mets-les pré-remplis dans poser_questions_fiche, puis dans ajouter_produit (texteBoutonAchat, champsCommande) ; sur un produit existant, propose-les et passe par modifier_produit.
+Tu proposes, il décide : n'ajuste jamais rien sans son accord.`;
+
 // Fiches produit depuis des photos (décisions du fondateur, 08/12) : Stella déduit tout ce qu'elle peut,
 // pose le reste en UN mini-formulaire, puis crée les fiches.
 const CONSIGNE_FICHES = `─── FICHES PRODUIT DEPUIS DES PHOTOS ───
@@ -274,7 +283,7 @@ export async function POST(request: Request) {
       planNom: NOMS_PALIERS[plan],
     }) + (consigneDroits(droits) ? `\n\n${consigneDroits(droits)}` : "")
       + (style ? `\n\n${style}` : "")
-      + `\n\n${CONSIGNE_KREADS}\n\n${CONSIGNE_CHARTE}\n\n${CONSIGNE_FICHES}\n${ligneCategories(categories)}`
+      + `\n\n${CONSIGNE_KREADS}\n\n${CONSIGNE_CHARTE}\n\n${CONSIGNE_PAGE}\n\n${CONSIGNE_FICHES}\n${ligneCategories(categories)}`
       + `\n\n${consigneLangue(langue)}`
       + (apercu ? `\n\n─── APERÇU DE LA BOUTIQUE (données réelles, lues à l'instant) ───\n${apercu}` : "");
 

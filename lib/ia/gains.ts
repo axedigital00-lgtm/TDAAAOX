@@ -7,12 +7,14 @@ const JOUR = 86_400_000;
 
 export async function vueGainsCoins(jours = 30, maintenant = new Date()) {
   const depuis = new Date(maintenant.getTime() - jours * JOUR);
-  const [r, ecritures, depenses, soldes, depMois] = await Promise.all([
+  const [r, ecritures, depenses, soldes, depMois, encaisse] = await Promise.all([
     reglagesIa(),
     prisma.ecritureCoins.findMany({ where: { createdAt: { gte: depuis } }, select: { tenantId: true, type: true, source: true, montant: true, action: true, createdAt: true } }),
     prisma.depenseIa.findMany({ where: { createdAt: { gte: depuis } }, select: { tenantId: true, action: true, modele: true, coutUsd: true, coins: true, statut: true, createdAt: true } }),
     prisma.ecritureCoins.groupBy({ by: ["source"], _sum: { montant: true } }),
     depenseDuMois(maintenant),
+    // Argent réellement reçu : les packs de 30 et 100 coins sont remisés, compter coins × 200 F le surestimait.
+    prisma.walletTransaction.aggregate({ where: { reference: { startsWith: "COINS-" }, createdAt: { gte: depuis } }, _sum: { montant: true } }),
   ]);
   const taux = r.tauxXaf, fcfa = (usd: number) => usd * taux;
   const conso = ecritures.filter((e) => e.type === "consommation"), rembourse = ecritures.filter((e) => e.type === "remboursement");
@@ -20,7 +22,7 @@ export async function vueGainsCoins(jours = 30, maintenant = new Date()) {
   const coinsAchetesConsommes = net("achete"), coinsInclusConsommes = net("inclus");
   const achats = ecritures.filter((e) => e.type === "achat").reduce((s, e) => s + e.montant, 0);
   const coutTotalUsd = depenses.reduce((s, d) => s + Number(d.coutUsd), 0);
-  const revenuEncaisse = achats * COIN_FCFA, valeurConsommee = (coinsAchetesConsommes + coinsInclusConsommes) * COIN_FCFA;
+  const revenuEncaisse = encaisse._sum.montant ?? 0, valeurConsommee = (coinsAchetesConsommes + coinsInclusConsommes) * COIN_FCFA;
 
   const parJour = new Map<string, { x: string; cout: number; valeur: number }>();
   for (let i = jours - 1; i >= 0; i--) { const k = new Date(maintenant.getTime() - i * JOUR).toISOString().slice(0, 10); parJour.set(k, { x: k.slice(5), cout: 0, valeur: 0 }); }
@@ -35,7 +37,7 @@ export async function vueGainsCoins(jours = 30, maintenant = new Date()) {
     a.cout += fcfa(Number(d.coutUsd)); parAction.set(d.action, a);
   }
   const parBoutique = new Map<string, { coins: number; cout: number }>();
-  for (const e of conso) { const b = parBoutique.get(e.tenantId) ?? { coins: 0, cout: 0 }; b.coins += -e.montant; parBoutique.set(e.tenantId, b); }
+  for (const e of [...conso, ...rembourse]) { const b = parBoutique.get(e.tenantId) ?? { coins: 0, cout: 0 }; b.coins += -e.montant; parBoutique.set(e.tenantId, b); }
   for (const d of depenses) if (d.tenantId) { const b = parBoutique.get(d.tenantId) ?? { coins: 0, cout: 0 }; b.cout += fcfa(Number(d.coutUsd)); parBoutique.set(d.tenantId, b); }
   const top = [...parBoutique.entries()].sort((a, b) => b[1].coins - a[1].coins).slice(0, 10);
   const noms = new Map((await prisma.tenant.findMany({ where: { id: { in: top.map(([id]) => id) } }, select: { id: true, nomBoutique: true } })).map((t) => [t.id, t.nomBoutique]));

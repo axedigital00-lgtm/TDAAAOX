@@ -138,6 +138,10 @@ type ProduitLivrable = {
   formation: { id: string; accesDureeJours: number | null; mode: string } | null;
 };
 
+/** Produit à télécharger dont le fichier n'a pas encore été ajouté. */
+const sansFichier = (p: Pick<ProduitLivrable, "type" | "fichierUrl" | "produitFichier">) =>
+  p.type === "digital" ? !p.fichierUrl : p.type === "fichier" ? !p.produitFichier?._count.fichiers : false;
+
 const SELECT_LIVRABLE = {
   id: true, nom: true, type: true, fichierUrl: true, instructionsTelechargement: true,
   produitFichier: { select: { _count: { select: { fichiers: true } } } },
@@ -150,8 +154,7 @@ async function livrerProduit(commande: { id: string; tenantId: string; clientEma
   const dejaJeton = () => prisma.telechargement.findFirst({ where: { commandeId: commande.id, produitId: p.id }, select: { id: true } });
 
   if (p.type === "digital" || p.type === "fichier") {
-    const aUnFichier = p.type === "digital" ? !!p.fichierUrl : (p.produitFichier?._count.fichiers ?? 0) > 0;
-    if (!aUnFichier) return "manque";
+    if (sansFichier(p)) return "manque";
     if (await dejaJeton()) {
       if (opts.expireAt) await prisma.telechargement.updateMany({ where: { commandeId: commande.id, produitId: p.id, revoqueAt: null, expireAt: { lt: opts.expireAt } }, data: { expireAt: opts.expireAt } });
       return "ok";
@@ -468,6 +471,9 @@ export async function refusVenteNumerique(produitIds: string[]): Promise<string 
       licenceProduit: { select: { cles: { where: { statut: "disponible" }, select: { id: true }, take: 1 } } },
     },
   });
+  // Rien à livrer : on refuse de faire payer un client qui ne recevrait rien (packs, parcours et leurs contenus compris).
+  const vide = (await produitsALivrer(produitIds)).find(sansFichier);
+  if (vide) return `"${vide.nom}" n'est pas encore disponible : le vendeur doit ajouter son fichier`;
   for (const p of produits) {
     if (p.type === "fichier" && p.produitFichier?.limitAchats != null) {
       const ventes = await prisma.commande.count({ where: { paiementStatut: PAIEMENT.PAYE, lignes: { some: { produitId: p.id } } } });

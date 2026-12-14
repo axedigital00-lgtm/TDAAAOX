@@ -18,8 +18,10 @@ test("ouvrir_page : la dernière page demandée, jamais une adresse hors dashboa
   for (const [chemin] of Object.values(PAGES_DASHBOARD)) assert.match(chemin, /^\/dashboard(\/|$)/);
 });
 
-test("modifier_produit n'attend l'accord que s'il touche un prix", () => {
-  assert.equal(estSensible("modifier_produit", { produitId: "x", description: "…", stock: 4 }), false);
+test("un produit ne change jamais sans l'accord du marchand", () => {
+  assert.equal(estSensible("modifier_produit", { produitId: "x", description: "…", stock: 4 }), true);
+  assert.equal(estSensible("enrichir_produit", { produitId: "x", metaTitle: "…" }), true);
+  assert.equal(estSensible("modifier_produit", { produitId: "x" }), false); // simple lecture
   assert.equal(estSensible("modifier_produit", { produitId: "x", prix: 5000 }), true);
   assert.equal(estSensible("modifier_produit", { produitId: "x", prixCompare: 0 }), true);
   assert.equal(estSensible("modifier_produit", { produitId: "x", variantes: [{ valeur: "XL", prix: 6000 }] }), true);

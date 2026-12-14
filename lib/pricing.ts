@@ -8,6 +8,8 @@ import { AVEC_CENTIMES } from "./changement-devise";
 // - dropshipping payé en ligne (hors service pour l'instant) : +`taux` ajouté au prix.
 // Texte public : page /legal/politique-prix.
 export const COMMISSION_NUMERIQUE = 0.13;
+/** Catégorie de la fenêtre « Nouvelle boutique » qui crée une boutique digitale. */
+export const CATEGORIE_NUMERIQUE = "Produits numériques";
 export const TYPES_NUMERIQUES = new Set(["digital", "fichier", "formation", "licence", "bundle", "evenement", "bootcamp", "service", "abonnement", "parcours"]);
 
 /** Produit physique payé EN LIGNE (Mobile Money) : +10 % ajoutés au prix du marchand, figés dans Commande.tauxCommission. */

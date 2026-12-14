@@ -23,7 +23,8 @@ export async function emettreFacture(commandeId: string) {
 
   const tauxTVA = commande.tenant.tauxTVA ?? 0;
   const ht = (ttc: number) => (tauxTVA > 0 ? ttc / (1 + tauxTVA) : ttc);
-  const montantHT = ht(commande.montantSousTotal);
+  const produits = commande.montantSousTotal - commande.montantReduction; // une remise réduit aussi la TVA
+  const montantHT = ht(produits);
   try {
     const rang = (await prisma.facture.count({ where: { tenantId: commande.tenantId } })) + 1;
     return await avecRepriseCollision(() => prisma.facture.create({
@@ -31,7 +32,7 @@ export async function emettreFacture(commandeId: string) {
         tenantId: commande.tenantId, commandeId, numero: genererNumeroFacture(rang),
         clientNom: commande.clientNom, clientEmail: commande.clientEmail ?? "", clientAdresse: commande.adresseLivraison,
         lignes: commande.lignes.map((l) => ({ nom: l.nom, quantite: l.quantite, prixHT: ht(l.prix), tauxTVA, prixTTC: l.prix, variante: l.variante ?? null })),
-        montantHT, tauxTVA, montantTVA: commande.montantSousTotal - montantHT,
+        montantHT, tauxTVA, montantTVA: produits - montantHT,
         montantTTC: commande.montantTotal, devise: commande.devise, statut,
       },
     }));

@@ -123,8 +123,6 @@ export async function changerStatutCommande(p: {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   // Encaissé à la livraison (COD…) : jamais une commande à payer en ligne.
   const encaisseeALaLivraison = statut === "livree" && payeeALaLivraison(commande);
-  // dejaCommission : livraison déjà traitée (analytics déjà enregistrée)
-  const dejaCommission = commande.commission?.statut === "captured";
 
   const applique = await prisma.$transaction(async (tx) => {
     // Conditionnel sur le statut lu : deux clics simultanés (ou livreur + marchand)
@@ -158,12 +156,10 @@ export async function changerStatutCommande(p: {
       if (commande.commission && commande.commission.statut !== "captured") {
         await tx.commission.update({ where: { commandeId: id }, data: { statut: "captured", capturedAt: now } });
       }
-      // Vente comptée dans le CA à la livraison confirmée (garde dejaCommission contre les doublons)
-      if (!dejaCommission) {
-        await tx.analytics.create({
-          data: { tenantId: commande.tenantId, type: "purchase", date: today, valeur: commande.montantTotal / 10000, metadata: { commandeId: id, source: "marchand_livree" } },
-        });
-      }
+      // Une seule fois par commande : « livree » est un statut final et la mise à jour ci-dessus est conditionnelle.
+      await tx.analytics.create({
+        data: { tenantId: commande.tenantId, type: "purchase", date: today, valeur: commande.montantTotal / 10000, metadata: { commandeId: id, source: "marchand_livree" } },
+      });
       // Rémunération du livreur (lib/gains-livreur.ts) : dans la transaction, une seule fois par commande.
       await enregistrerGainCourse(tx, commande);
     }

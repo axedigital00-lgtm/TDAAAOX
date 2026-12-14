@@ -17,7 +17,7 @@ import type { ThemeProductPageConfig } from "@/lib/theme-config";
 
 /** Réponses du marchand (formulaire de Stella), par sujet. Clés libres, texte court. */
 export type InfosFiche = Record<string, string>;
-export const IMAGES_IA_MAX = 3;
+export const IMAGES_IA_MAX = 4;
 
 type Element = Record<string, any>;
 type Emplacement = { bloc: string; index: number | null; illustration: string; format: "carre" | "large" };
@@ -99,16 +99,22 @@ export function poserImage(contenus: Record<string, Record<string, any>>, em: Pi
 
 /**
  * Photos du marchand : chacune une seule fois (les secondaires d'abord, la principale est déjà en haut),
- * puis jusqu'à IMAGES_IA_MAX emplacements à générer. Les autres restent sans image (carte texte).
+ * puis jusqu'à IMAGES_IA_MAX emplacements à générer, par bloc entier : jamais une carte nue à côté de cartes
+ * illustrées. Les autres blocs restent en cartes texte.
  */
 export function repartirImages(contenus: Record<string, Record<string, any>>, photos: string[], dejaPretes: Record<string, string> = {}) {
   const libres = [...photos.slice(1), ...photos.slice(0, 1)];
-  const aGenerer: Emplacement[] = [];
+  const manquants: Emplacement[] = [];
   for (const em of emplacements(contenus)) {
     const pret = dejaPretes[`${em.bloc}:${em.index ?? "x"}`];
     if (libres.length) poserImage(contenus, em, libres.shift()!);
     else if (pret) poserImage(contenus, em, pret);
-    else if (aGenerer.length < IMAGES_IA_MAX) aGenerer.push(em);
+    else manquants.push(em);
+  }
+  const aGenerer: Emplacement[] = [];
+  for (const bloc of new Set(manquants.map((em) => em.bloc))) {
+    const duBloc = manquants.filter((em) => em.bloc === bloc);
+    if (aGenerer.length + duBloc.length <= IMAGES_IA_MAX) aGenerer.push(...duBloc);
   }
   return aGenerer;
 }
@@ -132,12 +138,15 @@ export function badgesReassurance(p: { numerique: boolean; parametresPaiement: u
   if (p.numerique) {
     badges.push({ icone: "⚡", texte: "Accès immédiat après paiement" });
     if (ops.length) badges.push({ icone: "📱", texte: `Paiement ${ops.join(" / ")}` });
+    badges.push({ icone: "💻", texte: "Sur téléphone et ordinateur" });
   } else {
     const m = moyensPhysique(lireReglagesPaiement(p.parametresPaiement), { paysBoutique: p.pays, paysClient: p.pays });
     if (m.livraison || m.whatsapp) badges.push({ icone: "💵", texte: "Paiement à la livraison" });
     if (m.enLigne) badges.push({ icone: "📱", texte: `Paiement ${ops.join(" / ")}` });
   }
-  for (const r of (p.reassurance ?? []).map((x) => txt(x, 40)).filter(Boolean).slice(0, 2)) badges.push({ icone: /retour|rembours|garanti|[ée]chang|ab[iî]m/i.test(r) ? "🛡️" : "🚚", texte: r });
+  const garantie = /retour|rembours|garanti|[ée]chang|ab[iî]m/i;
+  // Numérique : rien à livrer, seule une garantie donnée par le marchand s'ajoute.
+  for (const r of (p.reassurance ?? []).map((x) => txt(x, 40)).filter((r) => r && (!p.numerique || garantie.test(r))).slice(0, 2)) badges.push({ icone: garantie.test(r) ? "🛡️" : "🚚", texte: r });
   if (badges.length < 2) badges.push({ icone: "🔒", texte: "Commande sécurisée" });
   return badges.slice(0, 4);
 }
@@ -193,12 +202,13 @@ Blocs possibles${blocs ? ` pour cette famille : ${blocs.map((b) => b.cle).join("
 Réponds uniquement en JSON :
 {"famille": "...",
  "accroche": "1 phrase qui donne envie (max 200 caractères)",
+ "description": "présentation du produit en 2 ou 3 paragraphes (80 à 140 mots) séparés par une ligne vide : ce que c'est, à quoi il sert, pourquoi le choisir ; texte simple, sans titre ni émoji",
  "benefices": ["3 bénéfices clés, 8 mots max chacun"],
  "reassurance": ["0 à 2 badges très courts tirés des réponses du marchand, ex. « Livré en 24 h à Douala », « Retour sous 7 jours »"],
  "blocs": {
   "pointsForts": {"titre": "...", "items": [{"icone": "un émoji", "titre": "...", "texte": "..."}]} (3 items),
   "probleme": {"titre": "...", "items": [{"titre": "...", "texte": "...", "illustration": "scène à photographier, en anglais"}]} (3 items : le problème vécu par le client),
-  "cible": {"titre": "Pour qui ?", "items": [ même forme ]} (3 ou 4 profils),
+  "cible": {"titre": "Pour qui ?", "items": [ même forme ]} (3 profils),
   "apprendre": {"titre": "...", "items": [ même forme ]} (numérique : 3 ou 4 acquis),
   "mecanisme": {"titre": "...", "texte": "2 à 4 phrases, puces « - » permises", "illustration": "..."},
   "chronologie": {"titre": "...", "items": [{"titre": "Jour 1", "texte": "...", "illustration": "..."}]} (seulement si le marchand a décrit les résultats),
@@ -275,6 +285,11 @@ export async function composerFicheComplete(tenantId: string, produitId: string,
   // Relu juste avant d'écrire : le marchand a pu enregistrer autre chose pendant la rédaction.
   const actuel = ((await prisma.tenant.findUnique({ where: { id: tenantId }, select: { themeConfig: true } }))?.themeConfig ?? {}) as Record<string, any>;
   await prisma.tenant.update({ where: { id: tenantId }, data: { themeConfig: { ...actuel, productPagesParProduit: { ...actuel.productPagesParProduit, [produit.id]: fiche } } } });
+
+  // Description d'une seule phrase (saisie vite ou proposée à l'inscription) : complétée à la suite, jamais remplacée.
+  const suite = typeof r.description === "string" ? r.description.trim().slice(0, 2000) : "";
+  const courte = produit.description?.trim() ?? "";
+  if (courte.length < 160 && suite.length > 160) await prisma.produit.update({ where: { id: produit.id }, data: { description: courte ? `${courte}\n\n${suite}` : suite } });
 
   if (aGenerer.length) {
     await prisma.visuelIa.deleteMany({ where: { tenantId, type: "fiche", cle: { in: aGenerer.map((em) => cleImage(produit.id, em)) }, statut: { not: "pret" } } });

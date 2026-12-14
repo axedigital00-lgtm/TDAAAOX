@@ -22,6 +22,7 @@ import { clientPawapay } from "@/lib/paiements/pawapay";
 import { preparerPaiementCommande, lancerPaiementCommande, ErreurVente } from "@/lib/paiements/commande-numerique";
 import { RuptureStock, sortirStock } from "@/lib/stock";
 import { COOKIE_XP, noterConversion } from "@/lib/builder/experiences";
+import { noterReponses } from "@/lib/reglages-produit";
 import { lireReglagesPaiement, moyensPhysique } from "@/lib/paiement-pays";
 
 function genToken() { return randomBytes(20).toString("hex"); }
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
     const rl = limiteCommande.check(getClientIp(req));
     if (!rl.success) return rateLimitResponse(rl.reset);
     // Prix, total, remise et devise NE viennent JAMAIS du navigateur : recalculés depuis la base.
-    const { tenantId, slug, client, items: itemsClient, codePromo: codeSaisi, localisation, canal, champPersonnalise, zone, codeAffiliation } = await req.json();
+    const { tenantId, slug, client, items: itemsClient, codePromo: codeSaisi, localisation, canal, champPersonnalise, reponses, zone, codeAffiliation } = await req.json();
     const enLigne = canal === "en_ligne";
     const viaWhatsapp = !enLigne && canal !== "direct";
 
@@ -61,8 +62,9 @@ export async function POST(req: NextRequest) {
 
     const produits = await prisma.produit.findMany({
       where: { id: { in: itemsClient.map((i: any) => String(i.produitId)) }, tenantId, actif: true },
-      select: { id: true, nom: true, type: true, prix: true, images: true, venteGros: true, variantes: { where: { actif: true }, select: { nom: true, valeur: true, prix: true } } },
+      select: { id: true, nom: true, type: true, prix: true, images: true, venteGros: true, champsCommande: true, variantes: { where: { actif: true }, select: { nom: true, valeur: true, prix: true } } },
     });
+    const notes: string[] = [];
     const items: { produitId: string; nom: string; prix: number; quantite: number; imageUrl: string | null; variante: string | null }[] = [];
     for (const item of itemsClient) {
       const p = produits.find((x) => x.id === String(item.produitId));
@@ -70,6 +72,9 @@ export async function POST(req: NextRequest) {
       if (TYPES_NUMERIQUES.has(p.type)) {
         return NextResponse.json({ error: "Ce produit se paie en ligne" }, { status: 400 });
       }
+      const { note, erreur } = noterReponses(p.champsCommande, reponses);
+      if (erreur) return NextResponse.json({ error: erreur }, { status: 400 });
+      if (note) notes.push(note);
       const variante = item.variante ? p.variantes.find((v) => `${v.nom}: ${v.valeur}` === item.variante) : null;
       if (item.variante && !variante) return NextResponse.json({ error: `Variante « ${item.variante} » introuvable pour ${p.nom}` }, { status: 400 });
       const quantite = Math.min(Math.max(Math.floor(Number(item.quantite) || 1), 1), 99999);
@@ -84,6 +89,7 @@ export async function POST(req: NextRequest) {
         imageUrl: p.images[0] ?? null, variante: variante ? item.variante : null,
       });
     }
+    if (champPersonnalise?.valeur) notes.push(`${String(champPersonnalise.label ?? "").slice(0, 80)} : ${String(champPersonnalise.valeur).slice(0, 300)}`);
     const sousTotal = items.reduce((s, i) => s + i.prix * i.quantite, 0);
     const devise = tenant.devise;
 
@@ -149,6 +155,7 @@ export async function POST(req: NextRequest) {
         paiementStatut: "pending",
         methodePaiement: enLigne ? "pawapay" : viaWhatsapp ? "whatsapp_cod" : "direct_cod",
         codeAffiliation: codeAffiliation || null,
+        noteClient: notes.join("\n") || null,
         trackingToken,
         livreurToken,
         latitudeClient: localisation?.lat ?? null,
@@ -191,7 +198,7 @@ export async function POST(req: NextRequest) {
       `📞 *Tél :* ${client.telephone}`,
       adresseLivraison ? `📍 *Adresse :* ${adresseLivraison}` : null,
       mapsLien ? `🗺️ *Google Maps :* ${mapsLien}` : null,
-      champPersonnalise?.valeur ? `📝 *${champPersonnalise.label} :* ${champPersonnalise.valeur}` : null,
+      ...notes.map((n) => `📝 ${n}`),
       ``,
       `🛒 *Articles :*`,
       lignesTexte,

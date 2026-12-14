@@ -48,7 +48,7 @@ export function GuideMaBoutique() {
       <button type="button" className="axd-mb__revoir" onClick={() => relancerVisite("ma-boutique")}><Icon name="help" size={16} />{t("Visite guidée")}</button>
       <VisiteGuidee cle="ma-boutique" etapes={[
         { titre: "Bienvenue dans Ma boutique", texte: "Ici, vous configurez votre boutique et trouvez tous ses outils. Suivez le guide : en quelques minutes, vous êtes prêt à vendre." },
-        { cible: "mb-lancement", titre: "Votre parcours de lancement", texte: "Cinq étapes simples, dans l'ordre. Après chaque étape, touchez « Continuer à configurer ma boutique » en haut de la page pour revenir ici." },
+        { cible: "mb-lancement", titre: "Votre parcours de lancement", texte: "Quelques étapes simples, dans l'ordre. Après chaque étape, touchez « Continuer à configurer ma boutique » en haut de la page pour revenir ici." },
         { cible: "mb-prochaine", titre: "Touchez ici pour continuer", texte: "Ce bouton vous emmène directement à la prochaine étape à faire. Pas besoin de chercher dans les menus." },
         { cible: "mb-partage", titre: "Partagez votre boutique", texte: "Copiez le lien ou envoyez-le sur WhatsApp en un geste : c'est comme ça que les premiers clients arrivent." },
         { cible: "mb-fonctions", titre: "Tous les outils de la boutique", texte: "Thèmes, constructeur, livraison, promotions, publicité… tout est rangé ici, par besoin." },

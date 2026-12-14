@@ -1,4 +1,5 @@
 // Orchestrateur central Axso — coordonne tous les agents vers les objectifs revenus
+import { chiffreAffaires } from "./ventes";
 import { prisma } from "./prisma";
 import { clientsInactifs } from "./commandes";
 import { publierTache } from "./agent-bus";
@@ -39,16 +40,7 @@ export async function majProgressObjectif(tenantId: string) {
   debut.setDate(1);
   debut.setHours(0, 0, 0, 0);
 
-  const { _sum } = await prisma.commande.aggregate({
-    where: {
-      tenantId,
-      paiementStatut: "completed",
-      createdAt: { gte: debut },
-    },
-    _sum: { montantTotal: true },
-  });
-
-  const actuel = _sum.montantTotal ?? 0;
+  const { ca: actuel } = await chiffreAffaires({ tenantId, createdAt: { gte: debut } });
 
   await prisma.agentGoal.updateMany({
     where: { tenantId, type: "revenu_mensuel", statut: "actif" },
@@ -79,15 +71,12 @@ export async function orchestrerAutonomie(tenantId: string): Promise<string[]> {
   const produitsStockBas = produits.filter((p) => p.type === "physique" && p.suivreStock && p.stock <= 5);
   // À réactiver : clients ayant déjà commandé, sans commande depuis 30 jours (pas la date d'inscription).
   const nbClientsInactifs = await prisma.client.count({ where: { tenantId, ...clientsInactifs(30) } });
-  const totalCA = await prisma.commande.aggregate({
-    where: { tenantId, paiementStatut: "completed" },
-    _sum: { montantTotal: true },
-  });
+  const { ca: caTotal } = await chiffreAffaires({ tenantId });
 
   // 1. Agent Revenue — toujours activé (analyse + opportunités)
   await publierTache(tenantId, "orchestrator", "agent-revenue", "analyser_et_optimiser", {
     nb_commandes_attente: commandes.length,
-    ca_total: totalCA._sum.montantTotal ?? 0,
+    ca_total: caTotal,
     objectifs: objectifs.map((o) => ({ titre: o.titre, progression: o.cible > 0 ? Math.round((o.actuel / o.cible) * 100) : 0 })),
   }, 2);
   actionsLancees.push(`Agent Revenue — analyse des opportunités de CA en cours`);

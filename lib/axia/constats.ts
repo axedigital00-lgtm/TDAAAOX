@@ -2,6 +2,7 @@
 // boutique (jamais par l'IA), puis reformulés en 1-2 phrases dans le style du
 // marchand. Lancé au plus toutes les 15 min par boutique, quand un marchand a
 // le dashboard ouvert (app/api/axia/propositions) — pas besoin de cron.
+import { chiffreAffaires, especesARemettre } from "@/lib/ventes";
 import { prisma } from "@/lib/prisma";
 import { completionAuto } from "@/lib/llm-client";
 import { calculerProgression } from "@/lib/objectifs";
@@ -33,12 +34,7 @@ interface Ctx {
 // ─── Ventes : hausse / baisse sur 7 jours, avec causes probables ─────────────
 
 async function caPeriode(tenantId: string, de: number, a: number) {
-  const r = await prisma.commande.aggregate({
-    where: { tenantId, paiementStatut: "completed", createdAt: { gte: il_y_a(de), lt: il_y_a(a) } },
-    _sum: { montantTotal: true },
-    _count: true,
-  });
-  return { ca: r._sum.montantTotal ?? 0, nb: r._count };
+  return chiffreAffaires({ tenantId, createdAt: { gte: il_y_a(de), lt: il_y_a(a) } });
 }
 
 async function ventesParProduit(tenantId: string, de: number, a: number) {
@@ -324,21 +320,15 @@ async function echecsAReplanifier(ctx: Ctx): Promise<Constat | null> {
 }
 
 async function especesNonRemises(ctx: Ctx): Promise<Constat | null> {
-  const r = await prisma.commande.groupBy({
-    by: ["livreurId"],
-    where: { tenantId: ctx.tenantId, livreurId: { not: null }, methodePaiement: COD, statut: "livree", codRemis: false, livreeAt: { lt: il_y_a(2) } },
-    _sum: { montantTotal: true },
-    _count: true,
-    orderBy: { _sum: { montantTotal: "desc" } },
-    take: 3,
-  });
+  const { parLivreur } = await especesARemettre({ tenantId: ctx.tenantId, livreurId: { not: null }, livreeAt: { lt: il_y_a(2) } });
+  const r = [...parLivreur].map(([livreurId, du]) => ({ livreurId, du })).filter((x) => x.du > 0).sort((a, b) => b.du - a.du).slice(0, 3);
   if (!r.length) return null;
   const livreurs = await prisma.livreur.findMany({ where: { id: { in: r.map((x) => x.livreurId!) } }, select: { id: true, nom: true } });
   const nom = (id: string | null) => livreurs.find((l) => l.id === id)?.nom ?? "un livreur";
-  const total = r.reduce((s, x) => s + (x._sum.montantTotal ?? 0), 0);
+  const total = [...parLivreur.values()].reduce((s, x) => s + x, 0);
   return {
     type: "especes_non_remises", cle: `especes:${semaineCle()}`, priorite: 6, cooldownJours: 3,
-    texte: `${ctx.fmt(total)} encaissés en espèces par tes livreurs depuis plus de 2 jours ne t'ont pas encore été remis (${r.map((x) => `${nom(x.livreurId)} : ${ctx.fmt(x._sum.montantTotal ?? 0)}`).join(", ")}).`,
+    texte: `${ctx.fmt(total)} encaissés en espèces par tes livreurs depuis plus de 2 jours ne t'ont pas encore été remis (${r.map((x) => `${nom(x.livreurId)} : ${ctx.fmt(x.du)}`).join(", ")}).`,
     action: { lien: "/dashboard/logistique/encaissements", libelle: "Voir les encaissements" },
   };
 }

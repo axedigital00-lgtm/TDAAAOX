@@ -5,7 +5,8 @@
 // commissions, retours) vient de lib/sourcing/profit.ts, le même calcul que l'écran Profit.
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { PAIEMENT } from "@/lib/commandes";
+import { CHAMPS_CA, METHODES_EN_LIGNE, PAIEMENT } from "@/lib/commandes";
+import { sommeCA } from "@/lib/ventes";
 import { produitsDormants, stockActuel } from "@/lib/pos/analytics/ventes";
 import { tableauDeBord } from "@/lib/sourcing/profit";
 import type { ModuleKey } from "@/lib/permissions";
@@ -20,31 +21,33 @@ const devise = async (tenantId: string) => (await prisma.tenant.findUnique({ whe
 
 // ─── Ventes ──────────────────────────────────────────────────────────────────
 async function synthese(tenantId: string, debut: Date, fin: Date) {
-  const [payees, commandes, annulees, visites, canaux] = await Promise.all([
-    prisma.commande.aggregate({ where: { tenantId, paiementStatut: PAIEMENT.PAYE, createdAt: { gte: debut, lt: fin } }, _sum: { montantTotal: true }, _count: true }),
+  const [payees, commandes, annulees, visites] = await Promise.all([
+    prisma.commande.findMany({ where: { tenantId, paiementStatut: PAIEMENT.PAYE, createdAt: { gte: debut, lt: fin } }, select: { ...CHAMPS_CA, canal: true } }),
     prisma.commande.count({ where: { tenantId, statut: { not: "annulee" }, createdAt: { gte: debut, lt: fin } } }),
     prisma.commande.count({ where: { tenantId, statut: "annulee", createdAt: { gte: debut, lt: fin } } }),
     prisma.analytics.aggregate({ where: { tenantId, type: "page_view", date: { gte: debut, lt: fin } }, _sum: { valeur: true } }),
-    prisma.commande.groupBy({ by: ["canal"], where: { tenantId, paiementStatut: PAIEMENT.PAYE, createdAt: { gte: debut, lt: fin } }, _sum: { montantTotal: true }, _count: true }),
   ]);
-  const ca = payees._sum.montantTotal ?? 0, vues = visites._sum.valeur ?? 0;
+  const canaux = [...new Set(payees.map((c) => c.canal))].map((canal) => { const l = payees.filter((c) => c.canal === canal); return { canal, ca: sommeCA(l), nb: l.length }; });
+  const ca = sommeCA(payees), vues = visites._sum.valeur ?? 0;
   return {
-    revenue: Math.round(ca), paid_orders: payees._count, orders: commandes, cancelled: annulees,
-    average_order: payees._count ? Math.round(ca / payees._count) : null,
+    revenue: Math.round(ca), paid_orders: payees.length, orders: commandes, cancelled: annulees,
+    average_order: payees.length ? Math.round(ca / payees.length) : null,
     visits: vues || null,
     // Visites de la vitrine en ligne seulement : la conversion ne compte que les commandes en ligne.
-    conversion_rate: vues ? arrondi(((canaux.find((c) => c.canal === "en_ligne")?._count ?? 0) / vues) * 100) : null,
-    by_channel: canaux.map((c) => ({ channel: c.canal, revenue: Math.round(c._sum.montantTotal ?? 0), orders: c._count })),
+    conversion_rate: vues ? arrondi(((canaux.find((c) => c.canal === "en_ligne")?.nb ?? 0) / vues) * 100) : null,
+    by_channel: canaux.map((c) => ({ channel: c.canal, revenue: Math.round(c.ca), orders: c.nb })),
   };
 }
 
 /** Ventes payées par produit sur une période ; coût = coût figé sur la ligne, sinon celui de la fiche (null = inconnu). */
+// Payé en ligne : le prix de la ligne porte la majoration Axso (prixMarchand, lib/commandes.ts).
+const horsMajoration = Prisma.sql`(1 + CASE WHEN c."methodePaiement" IN (${Prisma.join(METHODES_EN_LIGNE)}) THEN COALESCE(c."tauxCommission", 0) ELSE 0 END)`;
 async function ventesParProduit(tenantId: string, debut: Date, fin = new Date()) {
   const lignes = await prisma.$queryRaw<{ id: string; unites: number; ca: number; ca_couvert: number; cout: number }[]>(Prisma.sql`
     SELECT lc."produitId" AS id,
       SUM(GREATEST(lc."quantite" - lc."quantiteRetournee", 0))::float8 AS unites,
-      SUM(lc."prix" * lc."quantite" - lc."remise")::float8 AS ca,
-      SUM(CASE WHEN COALESCE(lc."cout", p."cout") IS NULL THEN 0 ELSE lc."prix" * lc."quantite" - lc."remise" END)::float8 AS ca_couvert,
+      SUM((lc."prix" * lc."quantite" - lc."remise") / ${horsMajoration})::float8 AS ca,
+      SUM(CASE WHEN COALESCE(lc."cout", p."cout") IS NULL THEN 0 ELSE (lc."prix" * lc."quantite" - lc."remise") / ${horsMajoration} END)::float8 AS ca_couvert,
       SUM(COALESCE(lc."cout", p."cout", 0) * lc."quantite")::float8 AS cout
     FROM "LigneCommande" lc JOIN "Commande" c ON c."id" = lc."commandeId" JOIN "Produit" p ON p."id" = lc."produitId"
     WHERE c."tenantId" = ${tenantId} AND c."paiementStatut" = ${PAIEMENT.PAYE} AND c."createdAt" >= ${debut} AND c."createdAt" < ${fin}

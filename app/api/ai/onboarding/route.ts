@@ -202,6 +202,8 @@ export async function POST(request: Request) {
           let produitSlug = base;
           for (let n = 2; slugsPris.has(produitSlug); n++) produitSlug = `${base}-${n}`;
           slugsPris.add(produitSlug);
+          // Boutique digitale : tous ses produits sont numériques, même si l'IA a oublié de le dire.
+          const numerique = modeBoutique === "digital" || p.type === "digital";
           const cree = await tx.produit.create({
             data: {
               tenantId: tenant.id,
@@ -211,10 +213,12 @@ export async function POST(request: Request) {
               prix: p.prix,
               // Produits proposés par l'IA : brouillons à vérifier (prix, photo, stock) par le marchand.
               // Stock strict : 0 tant qu'il n'a pas saisi son vrai stock ; inactifs → jamais publiés tels quels.
-              stock: 0,
+              // Numérique : jamais de stock (même valeur que les autres créations).
+              stock: numerique ? 99999 : 0,
+              suivreStock: !numerique,
               categorie: p.categorie,
               images: p.imageUrl ? [p.imageUrl] : [],
-              type: p.type ?? "physique",
+              type: numerique ? "digital" : "physique",
               actif: false,
               featured: true,
             },
@@ -249,7 +253,9 @@ export async function POST(request: Request) {
           tenantId: tenant.id,
           type: "boutique_a_completer",
           titre: "Ta boutique n'est pas encore publiée",
-          message: "Vérifie tes infos (WhatsApp, description) dans le Constructeur. Les produits proposés par l'IA sont en brouillon avec un stock à 0 : vérifie prix, photos et stock puis active-les avant de publier ta boutique.",
+          message: modeBoutique === "digital"
+            ? "Vérifie tes infos (WhatsApp, description) dans le Constructeur. Les produits proposés par l'IA sont en brouillon : vérifie le prix, ajoute le fichier à livrer puis active-les avant de publier ta boutique."
+            : "Vérifie tes infos (WhatsApp, description) dans le Constructeur. Les produits proposés par l'IA sont en brouillon avec un stock à 0 : vérifie prix, photos et stock puis active-les avant de publier ta boutique.",
           lien: "/dashboard/builder",
         }));
         await etape("annonce", () => annoncerInscription({ name: compte.name, email: compte.email, role: "owner", tenantId: tenant.id }));

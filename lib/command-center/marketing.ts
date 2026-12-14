@@ -21,7 +21,7 @@ export interface Canal {
 /** Revenu Axso cumulé par marchand jusqu'à `fin`. */
 function revenuCumule(v: Vue, fin: number) {
   const r = new Map<string, number>();
-  for (const p of v.abonnements) if (p.date < fin) r.set(p.marchandId, (r.get(p.marchandId) ?? 0) + p.montant);
+  for (const p of [...v.abonnements, ...v.autres]) if (p.date < fin) r.set(p.marchandId, (r.get(p.marchandId) ?? 0) + p.montant);
   for (const c of v.commandes) if (c.date < fin && c.statut === "payee" && c.commission) r.set(c.marchandId, (r.get(c.marchandId) ?? 0) + c.commission);
   return r;
 }

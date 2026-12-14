@@ -9,6 +9,7 @@ import { useAbonnementOverlay } from "@/components/dashboard/AbonnementOverlayPr
 import { palierAuMoins } from "@/lib/plans";
 import { pageAOuvrir, ouvrirPage } from "@/lib/axia/pages";
 import { formulaireDansActions } from "@/lib/axia/formulaire";
+import { lireEcran, remplirEcran, remplissageDansActions, type Valeur } from "@/lib/axia/ecran";
 import { FormulaireStella } from "@/components/dashboard/FormulaireStella";
 import { envoyerImagesCarrees } from "@/lib/images-carrees";
 import { ACCEPT_STELLA, joindreFichiers } from "@/lib/televerser";
@@ -160,6 +161,7 @@ export function AxiaBulle() {
     const jointes = texte === undefined ? photos : [];
     const contenu = (texte ?? saisie).trim() || (jointes.length ? "Voici mes photos." : "");
     if (!contenu || reflechit || envoiPhotos) return;
+    const ecran = lireEcran();
     const historique = [...messages, { role: "user" as const, content: contenu, ...(jointes.length > 0 && { images: jointes }) }];
     setMessages(historique);
     setSaisie("");
@@ -168,7 +170,7 @@ export function AxiaBulle() {
     try {
       const envoyes = historique.map(({ role, content, images }, i) => ({
         role, ...(images && { images }),
-        content: i === historique.length - 1 ? `[Contexte : le marchand est sur la page ${pathname} du dashboard et te parle depuis la fenêtre Stella, sans la quitter.] ${content}` : content,
+        content: i === historique.length - 1 ? `[Contexte : le marchand est sur la page ${pathname} du dashboard et te parle depuis la fenêtre Stella, sans la quitter. ${ecran}] ${content}` : content,
       }));
       const res = await fetch("/api/ai/axia", {
         method: "POST",
@@ -190,6 +192,12 @@ export function AxiaBulle() {
     }
   }
   envoyerRef.current = envoyer;
+
+  // Accord du marchand : les valeurs proposées par Stella sont écrites dans la page (il enregistre lui-même).
+  function remplir(valeurs: Valeur[]) {
+    const faits = remplirEcran(valeurs);
+    setMessages((m) => [...m.map((x, i) => (i === m.length - 1 ? { ...x, actions: undefined } : x)), { role: "assistant", content: faits.length ? t("C'est rempli : {0}. Vérifiez, puis enregistrez.", faits.join(", ")) : t("Ces champs ne sont plus affichés sur la page.") }]);
+  }
 
   // Photos jointes : envoyées tout de suite au stockage (navigateur → stockage, comme le formulaire produit).
   async function joindre(e: React.ChangeEvent<HTMLInputElement>) {
@@ -301,6 +309,7 @@ export function AxiaBulle() {
             {!liste.length && !messages.length && <p style={{ color: "var(--color-text-secondary)", margin: 0 }}>{t("Rien à signaler pour le moment. Pose-moi une question ou demande-moi d'agir, sans quitter cette page.")}</p>}
             {messages.map((m, i) => {
               const formulaire = m.role === "assistant" && i === messages.length - 1 && !reflechit ? formulaireDansActions(m.actions) : null;
+              const valeurs = m.role === "assistant" && i === messages.length - 1 && !reflechit ? remplissageDansActions(m.actions) : null;
               return (
                 <div key={i} style={{ display: "contents" }}>
                   {!!m.images?.length && (
@@ -310,6 +319,18 @@ export function AxiaBulle() {
                   )}
                   <div className={`axd-axia-msg axd-axia-msg--${m.role === "user" ? "me" : "ai"}`}>{m.content}</div>
                   {formulaire && <FormulaireStella formulaire={formulaire} onEnvoyer={(texte) => envoyer(texte)} />}
+                  {valeurs && (
+                    <div className="axd-axia-card">
+                      <p className="axd-axia-card__tag">{t("Ton accord est nécessaire")}</p>
+                      <dl style={{ margin: 0, display: "grid", gap: 8, maxHeight: 260, overflowY: "auto" }}>
+                        {valeurs.map((v) => <div key={v.libelle}><dt className="axd-muted" style={{ fontSize: 12 }}>{v.libelle}</dt><dd style={{ margin: 0, color: "var(--color-text-strong)", whiteSpace: "pre-line" }}>{v.valeur}</dd></div>)}
+                      </dl>
+                      <div className="axd-axia-card__actions">
+                        <button onClick={() => remplir(valeurs)} className="axd-btn axd-btn--primary axd-btn--sm"><Check size={12} />{t("Remplir la page")}</button>
+                        <button onClick={() => setMessages((l) => l.map((x, j) => (j === i ? { ...x, actions: undefined } : x)))} className="axd-btn axd-btn--ghost axd-btn--sm">{t("Non merci")}</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

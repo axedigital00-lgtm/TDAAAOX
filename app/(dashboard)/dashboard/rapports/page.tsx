@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { exigerModule } from "@/lib/permissions-server";
 import { prisma } from "@/lib/prisma";
-import { PAIEMENT, caMarchand } from "@/lib/commandes";
+import { PAIEMENT, caMarchand, prixMarchand } from "@/lib/commandes";
 import { redirect } from "next/navigation";
 import { formatMontant } from "@/lib/utils";
 import Link from "next/link";
@@ -72,8 +72,8 @@ export default async function RapportsPage({ searchParams }: { searchParams: Pro
       _count: true,
     }),
     prisma.ligneCommande.findMany({
-      where: { commande: { tenantId, createdAt: { gte: debutPeriode }, statut: { not: "annulee" } } },
-      select: { produitId: true, nom: true, prix: true, quantite: true },
+      where: { commande: { tenantId, createdAt: { gte: debutPeriode }, paiementStatut: PAIEMENT.PAYE } }, // même base que « Revenus générés »
+      select: { produitId: true, nom: true, prix: true, quantite: true, commande: { select: { tauxCommission: true, methodePaiement: true } } },
     }),
   ]);
 
@@ -92,7 +92,7 @@ export default async function RapportsPage({ searchParams }: { searchParams: Pro
   for (const l of lignesPeriode) {
     const cur = parProduit.get(l.produitId) ?? { nom: l.nom, quantite: 0, revenu: 0 };
     cur.quantite += l.quantite;
-    cur.revenu += l.prix * l.quantite;
+    cur.revenu += prixMarchand(l.prix * l.quantite, l.commande);
     parProduit.set(l.produitId, cur);
   }
   const topProduits = [...parProduit.values()].sort((a, b) => b.revenu - a.revenu).slice(0, 5);

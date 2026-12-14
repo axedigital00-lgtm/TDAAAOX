@@ -667,7 +667,7 @@ export default function DigitalProduitsPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, actif }),
     }).catch(() => null);
-    if (!res?.ok) { alert(tr("Changement de statut impossible")); return; }
+    if (!res?.ok) { alert(tr((await res?.json().catch(() => null))?.error || "Changement de statut impossible")); return; }
     setProduits((prev) => prev.map((p) => (p.id === id ? { ...p, actif } : p)));
     if (stats) {
       setStats({

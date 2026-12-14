@@ -208,7 +208,7 @@ export default async function CommandeDetailPage({ params }: { params: Promise<{
         </>}
         aside={<>
           <Card title="Notes">
-            <p className={commande.noteClient ? undefined : "axd-muted"} style={{ margin: 0 }}>{commande.noteClient ?? "Aucune note du client"}</p>
+            <p className={commande.noteClient ? undefined : "axd-muted"} style={{ margin: 0, whiteSpace: "pre-line" }}>{commande.noteClient ?? "Aucune note du client"}</p>
           </Card>
 
           <Card title="Client">

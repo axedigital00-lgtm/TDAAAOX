@@ -23,7 +23,7 @@ export type Lien = { de: string; vers: string; valeur: number };
 const groupeMethode = (m: string) => {
   const x = m.toLowerCase();
   if (x.includes("cod") || x.includes("livraison")) return "À la livraison";
-  if (x.includes("mobile") || x.includes("momo") || x.includes("orange") || x.includes("mtn") || x.includes("wave")) return "Mobile Money";
+  if (x.includes("mobile") || x.includes("pawapay") || x.includes("notchpay") || x.includes("momo") || x.includes("orange") || x.includes("mtn") || x.includes("wave")) return "Mobile Money";
   if (x.includes("espece") || x.includes("cash")) return "Espèces";
   if (x.includes("carte") || x.includes("card")) return "Carte";
   if (x.includes("terme")) return "À terme";

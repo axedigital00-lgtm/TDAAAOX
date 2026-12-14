@@ -10,7 +10,8 @@ import type { AgentTool, ToolExecutor } from "@/lib/agent-runner";
 import { getAxiaAgentById, AXIA_AGENTS } from "./agents";
 import { notifierMarchand } from "@/lib/notifications-marchand";
 import { changerStatutCommande, assignerLivreurCommande, marquerEspecesRemises } from "@/lib/cycle-livraison";
-import { PAIEMENT, STATUTS_COURSE_ACTIVE, clientsInactifs } from "@/lib/commandes";
+import { CHAMPS_CA, METHODES_EN_LIGNE, PAIEMENT, STATUTS_COURSE_ACTIVE, clientsInactifs } from "@/lib/commandes";
+import { chiffreAffaires, especesARemettre, sommeCA } from "@/lib/ventes";
 import { executerOutilMcp } from "@/lib/mcp/executor";
 import { generateProductImage, buildProductImagePrompt } from "@/lib/image-gen";
 import { generateSpeechGemini, startVideoGemini, GEMINI_TTS_VOICES } from "@/lib/llm-client";
@@ -26,6 +27,8 @@ import { SECTIONS_FICHE, TYPES_FICHE, LAYOUTS_FICHE, MODELE_PAGE_LONGUE, appliqu
 import { lireReglages as lireReglagesExpress } from "@/lib/commande-express/reglages";
 import { BLOCS_PAGE, appliquerActionPage, resumerPage, type ActionPage, type CleePage } from "@/lib/pages-annexes";
 import { estSensible, demanderConfirmation } from "./confirmation";
+import { nettoyerValeurs, resultatRemplissage } from "./ecran";
+import { nettoyerChamps } from "@/lib/reglages-produit";
 import { assurerSections, decrireAccueil, appliquerActionDesign, type ActionDesign } from "@/lib/design-accueil";
 import { reglagesTheme } from "./reglages-theme";
 import { findNode } from "@/lib/block-tree";
@@ -140,6 +143,18 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
     },
   },
   {
+    name: "remplir_page",
+    tier: "palier1",
+    description: "Propose de remplir les champs de la page que le marchand a sous les yeux (liste « Champs affichés » du contexte de son message). Il voit tes valeurs et touche « Remplir la page » : rien n'est écrit avant. Reprends les libellés EXACTEMENT. N'invente ni prix, ni stock, ni mot de passe : demande-les.",
+    parameters: {
+      type: "object" as const,
+      properties: {
+        champs: { type: "array", items: { type: "object", properties: { libelle: { type: "string", description: "Libellé exact du champ affiché" }, valeur: { type: "string", description: "Valeur proposée (choix : une des options ; case : oui ou non)" } }, required: ["libelle", "valeur"] } },
+      },
+      required: ["champs"],
+    },
+  },
+  {
     name: "ajouter_produit",
     tier: "palier1",
     description: "Crée une fiche produit complète, comme le formulaire « Nouveau produit » du dashboard (un appel par fiche). Le prix vient TOUJOURS du marchand. Stock facultatif : sans stock donné, le produit est créé sans suivi de stock (toujours en vente) ; si tu donnes un stock avec des variantes, donne-le pour chaque variante. Si le type (physique, digital, dropshipping) n'est pas évident, demande-le : les infos diffèrent (stock/poids pour physique, fichier à livrer pour digital, fournisseur pour dropshipping).",
@@ -176,6 +191,8 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
         // Produit physique
         stock: { type: "number", description: "Quantité en stock donnée par le marchand (facultatif)" },
         poids: { type: "number", description: "Poids en kg (frais de livraison), seulement s'il est évident ou donné" },
+        texteBoutonAchat: { type: "string", description: "Texte du bouton d'achat validé par le marchand dans le formulaire" },
+        champsCommande: { type: "array", items: { type: "object", properties: { label: { type: "string" }, type: { type: "string", enum: ["texte", "email", "telephone", "choix"] }, requis: { type: "boolean" }, options: { type: "array", items: { type: "string" }, description: "Pour choix" } }, required: ["label", "type"] }, description: "Informations demandées au client quand il commande ce produit (0 à 3, seulement l'indispensable ; jamais nom, téléphone, e-mail ni adresse, déjà demandés), validées par le marchand dans le formulaire" },
         // Produit digital
         fichierUrl: { type: "string", description: "URL du fichier téléchargeable livré après achat (produit digital)" },
         fichierNom: { type: "string", description: "Nom du fichier affiché au client (produit digital)" },
@@ -253,6 +270,7 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
         visibleListage: { type: "boolean", description: "false = absent du catalogue, accessible par son lien" },
         masquerVentes: { type: "boolean", description: "Masquer le compteur de ventes" },
         texteBoutonAchat: { type: "string", description: "Texte du bouton d'achat" },
+        champsCommande: { type: "array", items: { type: "object", properties: { label: { type: "string" }, type: { type: "string", enum: ["texte", "email", "telephone", "choix"] }, requis: { type: "boolean" }, options: { type: "array", items: { type: "string" }, description: "Pour choix" } }, required: ["label", "type"] }, description: "Informations demandées au client quand il commande ce produit (0 à 3, seulement l'indispensable ; jamais nom, téléphone, e-mail ni adresse, déjà demandés). Remplace la liste" },
         type: { type: "string", enum: ["physique", "digital", "dropshipping"] },
         stock: { type: "number", description: "Nouvelle quantité en stock (produit physique sans variantes)" },
         suivreStock: { type: "boolean", description: "Suivre le stock (physique) : false = quantité non suivie, toujours en vente ; mets true quand le marchand donne une quantité à suivre" },
@@ -1219,7 +1237,7 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
 // Champs du formulaire produit recopiés tels quels par modifier_produit (les autres sont traités à part).
 const CHAMPS_PRODUIT = [
   "nom", "description", "prix", "cout", "categorie", "tags", "actif", "featured", "visibleListage", "masquerVentes",
-  "texteBoutonAchat", "type", "suivreStock", "poids", "sku", "codeBarres", "videos", "ogImage", "fichierUrl", "fichierNom",
+  "texteBoutonAchat", "champsCommande", "type", "suivreStock", "poids", "sku", "codeBarres", "videos", "ogImage", "fichierUrl", "fichierNom",
   "instructionsTelechargement", "prixFournisseur", "urlFournisseur", "nomFournisseur", "affiliationActive", "faq",
 ];
 
@@ -1227,6 +1245,7 @@ function ficheProduit(p: Prisma.ProduitGetPayload<{ include: { variantes: true }
   return [
     `Produit « ${p.nom} » (${p.type}) — ${p.actif ? "en vente" : "brouillon (invisible)"} | prix ${p.prix}${p.prixCompare ? ` (barré ${p.prixCompare})` : ""} | stock ${p.type === "physique" && p.suivreStock ? p.stock : "non suivi"} | catégorie : ${p.categorie || "aucune"}`,
     `Description : ${p.description?.slice(0, 400) || "aucune"}`,
+    `Bouton d'achat : ${p.texteBoutonAchat || "par défaut"} | Demandé à la commande : ${nettoyerChamps(p.champsCommande).map((c) => `${c.label}${c.requis ? " (obligatoire)" : ""}`).join(", ") || "rien de plus"}`,
     `Tags : ${p.tags.join(", ") || "aucun"} | SEO : ${p.metaTitle || "—"} / ${p.metaDesc || "—"}`,
     `Images : ${p.images.length ? p.images.map((u, i) => `${i + 1}. ${u}`).join(" ; ") : "aucune"}`,
     `Variantes : ${p.variantes.length ? p.variantes.map((v) => `[${v.id}] ${v.nom} ${v.valeur} — stock ${v.stock}${v.prix ? `, prix ${v.prix}` : ""}${v.actif ? "" : ", inactive"}`).join(" ; ") : "aucune"}`,
@@ -1260,7 +1279,7 @@ async function categorieBoutique(tenantId: string, nom: string): Promise<string>
 /** Œil général de Stella : tout ce qui demande l'attention du marchand, en une lecture. */
 async function etatGeneral(tenantId: string): Promise<string> {
   const ilYA = (jours: number) => new Date(Date.now() - jours * 86_400_000);
-  const ca = (jours: number) => prisma.commande.aggregate({ where: { tenantId, paiementStatut: PAIEMENT.PAYE, createdAt: { gte: ilYA(jours) } }, _sum: { montantTotal: true }, _count: true });
+  const ca = (jours: number) => chiffreAffaires({ tenantId, createdAt: { gte: ilYA(jours) } });
   const [tenant, publication, { plan }, commandesMois, enAttente, aAssigner, bloquees, enRoute, echecs, especes, produitsBas, paiementsEnAttente, retours, messages, avisAttente, avisNegatifs, ca7, ca30] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true, statut: true, devise: true, planType: true, planExpiresAt: true } }),
     evaluerPublication(tenantId),
@@ -1271,9 +1290,9 @@ async function etatGeneral(tenantId: string): Promise<string> {
     prisma.commande.count({ where: { tenantId, statut: { in: ["en_attente", "confirmee", "en_preparation"] }, updatedAt: { lt: ilYA(2) }, createdAt: { gte: ilYA(30) } } }),
     prisma.commande.count({ where: { tenantId, statut: "expediee" } }),
     prisma.commande.count({ where: { tenantId, statut: "tentative_echouee" } }),
-    prisma.commande.aggregate({ where: { tenantId, methodePaiement: { in: ["whatsapp_cod", "direct_cod"] }, statut: "livree", codRemis: false }, _sum: { montantTotal: true }, _count: true }),
+    especesARemettre({ tenantId }),
     prisma.produit.findMany({ where: { tenantId, actif: true, type: "physique", suivreStock: true, stock: { lte: 10 } }, select: { nom: true, stock: true, stockMin: true }, orderBy: { stock: "asc" }, take: 100 }),
-    prisma.commande.count({ where: { tenantId, paiementStatut: PAIEMENT.ATTENTE, statut: { not: "annulee" }, methodePaiement: { not: { contains: "cod" } }, createdAt: { gte: ilYA(3) } } }),
+    prisma.commande.count({ where: { tenantId, paiementStatut: PAIEMENT.ATTENTE, statut: { not: "annulee" }, methodePaiement: { in: METHODES_EN_LIGNE }, createdAt: { gte: ilYA(3) } } }),
     prisma.retourRMA.count({ where: { tenantId, statut: { in: ["ouvert", "en_cours"] } } }),
     prisma.messageRecu.count({ where: { tenantId, direction: "entrant", repondu: false, createdAt: { gte: ilYA(7) } } }),
     prisma.avis.count({ where: { tenantId, approuve: false } }),
@@ -1293,12 +1312,12 @@ async function etatGeneral(tenantId: string): Promise<string> {
     `Boutique « ${tenant?.nomBoutique ?? "?"} » : ${statut}${manque.length ? ` — manque pour publier : ${manque.join(", ")}` : ""}`,
     `Plan : ${NOMS_PALIERS[plan]}${echeance} — commandes ce mois : ${commandesMois}${limite !== null ? `/${limite}${commandesMois >= limite ? " (QUOTA ATTEINT : le marchand ne peut plus traiter ses commandes sans passer au Pro)" : ""}` : " (illimité)"}`,
     `Commandes : ${enAttente} en attente de confirmation, ${aAssigner} à assigner à un livreur, ${bloquees} sans mouvement depuis plus de 2 jours`,
-    `Livraisons : ${enRoute} en route, ${echecs} en échec à replanifier${especes._count ? `, espèces non remises par les livreurs : ${Math.round(especes._sum.montantTotal ?? 0)} ${dev} (${especes._count} commande(s))` : ""}`,
+    `Livraisons : ${enRoute} en route, ${echecs} en échec à replanifier${especes.nb ? `, espèces non remises par les livreurs : ${Math.round(especes.total)} ${dev} (${especes.nb} commande(s))` : ""}`,
     `Stock : ruptures — ${liste(ruptures)} ; stock bas — ${liste(bas)}`,
     `Paiements en ligne non finalisés (3 derniers jours) : ${paiementsEnAttente}`,
     `Retours à traiter : ${retours}`,
     `Messages clients sans réponse (7 j) : ${messages} | Avis en attente de validation : ${avisAttente} | Avis négatifs cette semaine : ${avisNegatifs}`,
-    `Revenus encaissés : 7 j ${Math.round(ca7._sum.montantTotal ?? 0)} ${dev} (${ca7._count} commande(s)) | 30 j ${Math.round(ca30._sum.montantTotal ?? 0)} ${dev} (${ca30._count} commande(s))`,
+    `Revenus encaissés : 7 j ${Math.round(ca7.ca)} ${dev} (${ca7.nb} commande(s)) | 30 j ${Math.round(ca30.ca)} ${dev} (${ca30.nb} commande(s))`,
   ].join("\n");
 }
 
@@ -1341,6 +1360,11 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         const f = nettoyerFormulaire(args);
         if (!f) return { succes: false, resultat: "Formulaire vide : donne au moins une question (libellé, type, et options pour choix/cases)." };
         return { succes: true, resultat: resultatFormulaire(f) };
+      }
+
+      case "remplir_page": {
+        const v = nettoyerValeurs(args.champs);
+        return v.length ? { succes: true, resultat: resultatRemplissage(v) } : { succes: false, resultat: "Aucune valeur : donne au moins un champ (libellé exact et valeur)." };
       }
 
       case "ajouter_produit": {
@@ -1402,7 +1426,8 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         if (!cree) return { succes: false, resultat: "Un produit avec ce nom existe déjà — réessaie. Rien n'a été créé." };
         // La FAQ ne fait pas partie de la création : elle passe par la même mise à jour que le formulaire.
         const faq = (Array.isArray(args.faq) ? args.faq : []).filter((q: any) => q?.question && q?.reponse).map((q: any) => ({ question: String(q.question), reponse: String(q.reponse) }));
-        if (faq.length) await modifierProduit(tenantId, cree.id, { faq }).catch(() => null);
+        const champsCommande = nettoyerChamps(args.champsCommande), texteBoutonAchat = String(args.texteBoutonAchat ?? "").trim().slice(0, 40);
+        if (faq.length || champsCommande.length || texteBoutonAchat) await modifierProduit(tenantId, cree.id, { ...(faq.length && { faq }), ...(champsCommande.length && { champsCommande }), ...(texteBoutonAchat && { texteBoutonAchat }) }).catch(() => null);
         // Fiche complète : rédigée en arrière-plan avec les réponses du marchand (lib/fiche-complete.ts).
         await demanderFicheComplete(tenantId, cree.id, infosFiche(args.infos_fiche)).catch(() => null);
         lancerFile(tenantId);
@@ -1462,6 +1487,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         // Mêmes champs que le formulaire produit ; seuls ceux fournis sont envoyés.
         const body: Record<string, any> = {};
         for (const c of CHAMPS_PRODUIT) if (args[c] !== undefined) body[c] = args[c];
+        if (body.champsCommande !== undefined) body.champsCommande = nettoyerChamps(body.champsCommande);
         // Comme le formulaire : un prix barré qui n'est pas au-dessus du prix est retiré.
         if (args.prixCompare !== undefined) body.prixCompare = Number(args.prixCompare) > Number(args.prix ?? p.prix) ? Number(args.prixCompare) : null;
         if (args.tauxCommissionAff !== undefined) body.tauxCommissionAff = args.tauxCommissionAff ? Number(args.tauxCommissionAff) / 100 : null;
@@ -1869,14 +1895,14 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         const jours = args.periode === "7j" ? 7 : args.periode === "30j" ? 30 : args.periode === "90j" ? 90 : 365;
         const depuis = new Date(Date.now() - jours * 86400000);
         const [commandes, clients, tenant] = await Promise.all([
-          prisma.commande.findMany({ where: { tenantId, createdAt: { gte: depuis } }, select: { montantTotal: true, statut: true, devise: true, paiementStatut: true } }),
+          prisma.commande.findMany({ where: { tenantId, createdAt: { gte: depuis } }, select: { ...CHAMPS_CA, statut: true, paiementStatut: true } }),
           prisma.client.count({ where: { tenantId, createdAt: { gte: depuis } } }),
           prisma.tenant.findUnique({ where: { id: tenantId }, select: { devise: true, nomBoutique: true } }),
         ]);
         // CA = commandes payées (définition officielle, lib/commandes.ts) ; confirmées = suivi opérationnel.
         const payees = commandes.filter(c => c.paiementStatut === PAIEMENT.PAYE);
         const conf = commandes.filter(c => ["confirmee", "livree"].includes(c.statut));
-        const ca = payees.reduce((s, c) => s + c.montantTotal, 0);
+        const ca = sommeCA(payees);
         const dev = tenant?.devise ?? "XAF";
         return { succes: true, resultat: `Stats ${args.periode} — CA (payé): ${Math.round(ca)} ${dev} | Commandes: ${commandes.length} (${payees.length} payées, ${conf.length} confirmées/livrées) | Taux de confirmation: ${commandes.length ? Math.round(conf.length / commandes.length * 100) : 0}% | Panier moyen: ${payees.length ? Math.round(ca / payees.length) : 0} ${dev} | Nouveaux clients: ${clients}` };
       }
@@ -1884,14 +1910,14 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
       case "rapport_complet": {
         const depuis = new Date(Date.now() - 30 * 86400000);
         const [commandes, clients, topProduits, tenant] = await Promise.all([
-          prisma.commande.findMany({ where: { tenantId, createdAt: { gte: depuis } }, select: { montantTotal: true, statut: true, devise: true, paiementStatut: true } }),
+          prisma.commande.findMany({ where: { tenantId, createdAt: { gte: depuis } }, select: { ...CHAMPS_CA, statut: true, paiementStatut: true } }),
           prisma.client.aggregate({ where: { tenantId }, _count: true, _sum: { totalDepense: true } }),
           prisma.produit.findMany({ where: { tenantId, actif: true }, orderBy: { ventes: "desc" }, take: 5, select: { nom: true, ventes: true, prix: true } }),
           prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true, devise: true, pays: true } }),
         ]);
         const payees = commandes.filter(c => c.paiementStatut === PAIEMENT.PAYE);
         const conf = commandes.filter(c => ["confirmee", "livree"].includes(c.statut));
-        const ca = payees.reduce((s, c) => s + c.montantTotal, 0);
+        const ca = sommeCA(payees);
         const dev2 = tenant?.devise ?? "XAF";
         const topStr = topProduits.map(p => `${p.nom} (${p.ventes} ventes, ${p.prix} ${dev2})`).join(", ");
         return { succes: true, resultat: `Rapport 30j — ${tenant?.nomBoutique} | CA (payé): ${Math.round(ca)} ${dev2} | Commandes: ${commandes.length} (${payees.length} payées, ${conf.length} confirmées/livrées) | Taux de confirmation: ${commandes.length ? Math.round(conf.length / commandes.length * 100) : 0}% | Clients total: ${clients._count} | LTV cumulé: ${Math.round(clients._sum.totalDepense ?? 0)} ${dev2} | Top produits: ${topStr || "aucun"}` };
@@ -1938,7 +1964,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
           prisma.commande.count({ where: { tenantId, statut: "expediee" } }),
           prisma.commande.findMany({ where: { tenantId, statut: "expediee", expedieeAt: { lt: uneHeure } }, select: { numero: true, livreurNom: true, expedieeAt: true }, take: 5 }),
           prisma.commande.findMany({ where: { tenantId, statut: "tentative_echouee" }, select: { numero: true, echecRaison: true, echecCount: true }, take: 5 }),
-          prisma.commande.aggregate({ where: { tenantId, methodePaiement: { in: ["whatsapp_cod", "direct_cod"] }, statut: "livree", codRemis: false }, _sum: { montantTotal: true }, _count: true }),
+          especesARemettre({ tenantId }),
           // Livreurs disponibles avec leur charge : de quoi proposer une assignation sans autre appel
           prisma.livreur.findMany({
             where: { actif: true, disponible: true, OR: [{ tenantId }, { tenantId: null, agenceId: null }] },
@@ -1953,7 +1979,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
           `Courses en route : ${enRoute}`,
           enRouteLongtemps.length && `En route depuis plus d'une heure : ${enRouteLongtemps.map(c => `#${c.numero} (${c.livreurNom ?? "livreur"}, parti à ${c.expedieeAt!.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })})`).join(", ")}`,
           echecs.length && `Échecs à replanifier : ${echecs.map(c => `#${c.numero}${c.echecRaison ? ` (${c.echecRaison})` : ""}${c.echecCount > 1 ? ` ×${c.echecCount}` : ""}`).join(", ")}`,
-          especes._count && `Espèces encaissées par les livreurs, pas encore remises : ${especes._sum.montantTotal ?? 0} ${dev} sur ${especes._count} commande(s)`,
+          especes.nb && `Espèces encaissées par les livreurs, pas encore remises (leur part déduite) : ${especes.total} ${dev} sur ${especes.nb} commande(s)`,
         ].filter(Boolean);
         return { succes: true, resultat: lignes.join("\n") };
       }
@@ -1986,12 +2012,7 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
           },
         });
         if (!livreurs.length) return { succes: true, resultat: "Aucun livreur assignable. Le marchand peut en créer dans Logistique → Livreurs." };
-        const especes = await prisma.commande.groupBy({
-          by: ["livreurId"],
-          where: { tenantId, livreurId: { in: livreurs.map(l => l.id) }, methodePaiement: { in: ["whatsapp_cod", "direct_cod"] }, statut: "livree", codRemis: false },
-          _sum: { montantTotal: true },
-        });
-        const du = new Map(especes.map(e => [e.livreurId, e._sum.montantTotal ?? 0]));
+        const { parLivreur: du } = await especesARemettre({ tenantId, livreurId: { in: livreurs.map(l => l.id) } });
         return { succes: true, resultat: livreurs.map(l => [
           `${l.nom} (id ${l.id})`,
           l.tenantId ? "livreur de la boutique" : "indépendant",
@@ -2235,11 +2256,11 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
       case "verifier_badges": {
         const [nbCommandes, caTotal, nbProduits, avisStats] = await Promise.all([
           prisma.commande.count({ where: { tenantId, paiementStatut: PAIEMENT.PAYE } }),
-          prisma.commande.aggregate({ where: { tenantId, paiementStatut: PAIEMENT.PAYE }, _sum: { montantTotal: true } }),
+          chiffreAffaires({ tenantId }),
           prisma.produit.count({ where: { tenantId, actif: true } }),
           prisma.avis.aggregate({ where: { tenantId, approuve: true }, _avg: { note: true }, _count: true }),
         ]);
-        const ca = caTotal._sum.montantTotal ?? 0;
+        const ca = caTotal.ca;
         const existing = await (prisma as any).badgeMarchand.findMany({ where: { tenantId } }).catch(() => []);
         const obtenuTypes = new Set(existing.map((b: any) => b.type));
         const BADGES = [

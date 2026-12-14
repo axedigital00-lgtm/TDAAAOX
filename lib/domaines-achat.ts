@@ -12,6 +12,7 @@ import { ErreurRegistraire, enregistrerDomaine, pointerVersAxso, renouvelerDomai
 import { notifierMarchand } from "@/lib/notifications-marchand";
 import { ajouterDomaineVercel, normaliserDomaine, oublierDomaine } from "@/lib/domaines";
 import { envoyerEmail } from "@/lib/email";
+import { crediterPlateforme } from "@/lib/wallet";
 
 const ALERTE = process.env.ALERTE_EMAIL || "axedigital00@gmail.com";
 
@@ -41,6 +42,16 @@ export async function demarrerAchatDomaine(p: { tenantId: string; userId: string
   return { id, montant, devise: depot.devise };
 }
 
+/** Marque le paiement payé et l'inscrit au portefeuille Axso, une seule fois. Renvoie 0 si c'était déjà fait. */
+async function encaisserDomaine(p: { id: string; tenantId: string; type: string; montant: number; devise: string }, d: EtatDepot, maintenant: Date) {
+  const taux = await tauxDuJour();
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.paiementPawapay.updateMany({ where: { id: p.id, statut: { in: ["cree", "echoue"] } }, data: { statut: "paye", payeLe: maintenant, referenceOperateur: d.reference, motifEchec: null } });
+    if (count) await crediterPlateforme(tx, { type: "CREDIT", montant: p.montant, devise: p.devise, taux, reference: `DOM-${p.tenantId}-${p.id}`, description: p.type === "domaine" ? "Achat de domaine" : "Renouvellement de domaine" });
+    return count;
+  });
+}
+
 /** Appelé pour tout dépôt de type « domaine » (rappel pawaPay ou passe de rattrapage). Idempotent. */
 export async function appliquerDepotDomaine(id: string, d: EtatDepot, maintenant = new Date()) {
   const p = await prisma.paiementPawapay.findUnique({ where: { id } });
@@ -55,7 +66,7 @@ export async function appliquerDepotDomaine(id: string, d: EtatDepot, maintenant
     await prisma.paiementPawapay.updateMany({ where: { id, statut: { in: ["cree", "echoue"] } }, data: { statut: "a_verifier", motifEchec: `Reçu ${d.montant} ${d.devise}`, referenceOperateur: d.reference } });
     return;
   }
-  const { count } = await prisma.paiementPawapay.updateMany({ where: { id, statut: { in: ["cree", "echoue"] } }, data: { statut: "paye", payeLe: maintenant, referenceOperateur: d.reference, motifEchec: null } });
+  const count = await encaisserDomaine(p, d, maintenant);
   if (count) await enregistrerAchat(id);
 }
 
@@ -134,7 +145,7 @@ export async function appliquerDepotRenouvellement(id: string, d: EtatDepot, mai
     await prisma.paiementPawapay.updateMany({ where: { id, statut: { in: ["cree", "echoue"] } }, data: { statut: "a_verifier", motifEchec: `Reçu ${d.montant} ${d.devise}`, referenceOperateur: d.reference } });
     return;
   }
-  const { count } = await prisma.paiementPawapay.updateMany({ where: { id, statut: { in: ["cree", "echoue"] } }, data: { statut: "paye", payeLe: maintenant, referenceOperateur: d.reference, motifEchec: null } });
+  const count = await encaisserDomaine(p, d, maintenant);
   if (!count) return;
   const achat = await prisma.domaineAchete.findUnique({ where: { id: p.plan } });
   if (!achat) return;

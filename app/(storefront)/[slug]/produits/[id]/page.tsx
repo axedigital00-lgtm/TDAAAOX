@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { metaDigital } from "@/lib/commandes";
 import { commandeExpressSurFiche, ficheDuProduit } from "@/lib/fiche-produit";
 import { lireReglages } from "@/lib/commande-express/reglages";
 import { TYPES_NUMERIQUES } from "@/lib/pricing";
@@ -139,6 +140,20 @@ export default async function ProduitPage({ params }: Props) {
       })
     : null;
 
+  // Ce que le client reçoit : uniquement ce que le marchand a réellement mis en vente.
+  let recevez: { nom: string; valeur: string }[] = [];
+  if (produit.type === "digital" || produit.type === "fichier") {
+    const noms = produit.type === "digital" ? (produit.fichierUrl ? [produit.fichierNom || new URL(produit.fichierUrl, "https://x").pathname] : [])
+      : (await prisma.fichierNumerique.findMany({ where: { produitFichier: { produitId: produit.id } }, select: { nom: true } })).map((f) => f.nom);
+    const formats = [...new Set(noms.map((n) => n.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toUpperCase()).filter(Boolean))].slice(0, 4).join(", ");
+    const jours = Number(metaDigital(produit.instructionsTelechargement).expirationAcces) || 0;
+    recevez = [
+      ...(formats ? [{ nom: noms.length > 1 ? `${noms.length} fichiers` : "Format", valeur: formats }] : []),
+      { nom: "Accès", valeur: jours ? `${jours} jours` : "À vie" },
+      { nom: "Réception", valeur: "Par e-mail et dans « Mes achats »" },
+    ];
+  }
+
   const produitProps = {
     id: produit.id,
     nom: produit.nom,
@@ -153,6 +168,7 @@ export default async function ProduitPage({ params }: Props) {
     suivreStock: produit.suivreStock,
     type: produit.type,
     fichierNom: produit.fichierNom,
+    recevez,
     categorie: produit.categorie,
     marque: (produit as any).marque ?? null,
     masquerVentes: (produit as any).masquerVentes ?? false,

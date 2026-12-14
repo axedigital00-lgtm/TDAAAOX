@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { exigerModule } from "@/lib/permissions-server";
 import { prisma } from "@/lib/prisma";
+import { CHAMPS_CA, PAIEMENT, caMarchand } from "@/lib/commandes";
+import { sommeCA } from "@/lib/ventes";
 import { formatMontant } from "@/lib/utils";
 import { MarketingTutorial } from "@/components/dashboard/tutorials/MarketingTutorial";
 import { Page, PageHeader } from "@/components/dashboard/design-system/components/PageHeader";
@@ -25,20 +27,20 @@ export default async function CroissancePage() {
   const tenantId = (session.user as any)?.tenantId as string;
 
   const b = bornesPeriode("30j");
-  const champs = { createdAt: true, montantTotal: true, codePromoId: true, codeAffiliation: true, canal: true, methodePaiement: true } as const;
+  const champs = { ...CHAMPS_CA, createdAt: true, codePromoId: true, codeAffiliation: true, canal: true } as const;
   const [tenant, cmd, cmdPrec, codesActifs, clients] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { devise: true } }),
-    prisma.commande.findMany({ where: { tenantId, createdAt: { gte: b.debut, lt: b.fin }, statut: { not: "annulee" } }, select: champs }),
-    prisma.commande.findMany({ where: { tenantId, createdAt: { gte: b.precedent.debut, lt: b.precedent.fin }, statut: { not: "annulee" } }, select: champs }),
+    prisma.commande.findMany({ where: { tenantId, createdAt: { gte: b.debut, lt: b.fin }, statut: { not: "annulee" }, paiementStatut: { notIn: [PAIEMENT.REMBOURSE, PAIEMENT.EN_REMBOURSEMENT] } }, select: champs }),
+    prisma.commande.findMany({ where: { tenantId, createdAt: { gte: b.precedent.debut, lt: b.precedent.fin }, statut: { not: "annulee" }, paiementStatut: { notIn: [PAIEMENT.REMBOURSE, PAIEMENT.EN_REMBOURSEMENT] } }, select: champs }),
     prisma.codePromo.count({ where: { tenantId, actif: true } }),
     prisma.client.count({ where: { tenantId } }),
   ]);
   const devise = tenant?.devise || "XAF";
   const marketing = (c: (typeof cmd)[number]) => !!(c.codePromoId || c.codeAffiliation);
-  const somme = (l: typeof cmd) => l.reduce((t, c) => t + c.montantTotal, 0);
+  const somme = (l: typeof cmd) => sommeCA(l);
   const attribuees = cmd.filter(marketing), attribueesPrec = cmdPrec.filter(marketing);
   const viaPromo = cmd.filter((c) => c.codePromoId), viaAffilies = cmd.filter((c) => c.codeAffiliation);
-  const serieMarketing = serie(attribuees.map((c) => ({ date: c.createdAt, valeur: c.montantTotal })), b.debut, b.pas, b.points);
+  const serieMarketing = serie(attribuees.map((c) => ({ date: c.createdAt, valeur: caMarchand(c) })), b.debut, b.pas, b.points);
   const jour = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Africa/Douala", day: "numeric", month: "short" });
   const labels = [0, 0.25, 0.5, 0.75, 1].map((f) => jour(new Date(b.debut.getTime() + f * (b.points - 1) * b.pas)));
 

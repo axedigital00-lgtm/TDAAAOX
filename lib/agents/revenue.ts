@@ -1,4 +1,5 @@
 // Agent Revenue — optimise les prix, relance les paniers, booste les ventes
+import { chiffreAffaires, sommeCA } from "@/lib/ventes";
 import { prisma } from "@/lib/prisma";
 import { emailReel, envoyerEmail } from "@/lib/email";
 import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
@@ -141,9 +142,7 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
         prisma.wallet.findUnique({ where: { tenantId } }),
       ]);
 
-      const caTotal = commandes
-        .filter((c) => c.paiementStatut === "completed")
-        .reduce((s, c) => s + c.montantTotal, 0);
+      const { ca: caTotal } = await chiffreAffaires({ tenantId, createdAt: { gte: since } }); // toute la période : `commandes` s'arrête à 50
       const commandesEnAttente = commandes.filter((c) => c.statut === "en_attente");
       const devise = commandes[0]?.devise ?? "XAF";
 
@@ -278,7 +277,7 @@ ${args.code_promo ? `<p>Profitez de <strong>${args.code_promo}</strong> pour obt
         where: { tenantId, createdAt: { gte: since }, paiementStatut: "completed" },
       });
 
-      const ca = commandes.reduce((s, c) => s + c.montantTotal, 0);
+      const ca = sommeCA(commandes);
       const devise = commandes[0]?.devise ?? "XAF";
       const panier_moyen = commandes.length > 0 ? ca / commandes.length : 0;
 

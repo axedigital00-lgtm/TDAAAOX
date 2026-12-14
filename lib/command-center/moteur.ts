@@ -13,7 +13,8 @@ export function tranche<T extends { date: number }>(a: T[], w: Fenetre): T[] {
   return a.slice(bas(w.debut), bas(w.fin));
 }
 
-const enLigne = (c: Commande) => c.canal === "en_ligne" && !c.methode.includes("cod");
+/** Commande à payer en ligne : ni espèces, ni paiement à la livraison, ni facture à terme. */
+export const enLigne = (c: Pick<Commande, "canal" | "methode">) => c.canal === "en_ligne" && !/cod|espece|caisse|terme/.test(c.methode);
 
 /** Vue filtrée du jeu de données (segments appliqués aux marchands, puis à tous leurs événements). */
 export class Vue {
@@ -23,6 +24,7 @@ export class Vue {
   readonly parId: Map<string, Marchand>;
   readonly commandes: Commande[];
   readonly abonnements: PaiementAbonnement[];
+  readonly autres: NonNullable<Dataset["autres"]>;
   readonly ia: EvtIA[];
   readonly fonctions: EvtFonction[];
   /** GMV des 90 derniers jours par marchand (sert au segment « taille »). */
@@ -51,6 +53,7 @@ export class Vue {
     const garde = <T extends { marchandId: string }>(a: T[]) => (tous ? a : a.filter((e) => this.parId.has(e.marchandId)));
     this.commandes = garde(ds.commandes);
     this.abonnements = garde(ds.abonnements);
+    this.autres = garde(ds.autres ?? []);
     this.ia = garde(ds.ia);
     this.fonctions = garde(ds.fonctions);
   }
@@ -93,6 +96,9 @@ export class Vue {
   nouveaux(w: Fenetre) { return this.marchands.filter((m) => m.creeLe >= w.debut && m.creeLe < w.fin); }
   revenuAbonnements(w: Fenetre) { return tranche(this.abonnements, w).reduce((s, p) => s + p.montant, 0); }
   revenuCommissions(w: Fenetre) { return tranche(this.commandes, w).reduce((s, c) => s + (c.statut === "payee" ? c.commission : 0), 0); }
+  revenuAutres(w: Fenetre) { return tranche(this.autres, w).reduce((s, p) => s + p.montant, 0); }
+  /** Tout ce qu'Axso a encaissé pour elle-même. */
+  revenu(w: Fenetre) { return this.revenuAbonnements(w) + this.revenuCommissions(w) + this.revenuAutres(w); }
   depenses(w: Fenetre) { return tranche(this.ds.depenses, w).reduce((s, d) => s + d.montant, 0); }
   /** Les dépenses marketing ne sont pas rattachées à un marchand : elles n'ont de sens que sans segment. */
   filtreActif() { return this.marchands.length !== this.ds.marchands.length; }
@@ -143,16 +149,17 @@ const payantsA = (v: Vue, t: number) => new Set(v.mrrParMarchand(t).keys());
 export const METRIQUES: DefMetrique[] = [
   { id: "mrr", nom: "MRR", description: "Revenu mensuel récurrent des abonnements actifs", formule: "Σ prix mensuel des abonnements payés couvrant la date de fin", format: "xaf", sens: 1, instant: true, additive: true, page: "/admin/revenus", calc: (v, w) => v.mrr(w.fin) },
   { id: "arr", nom: "ARR", description: "Revenu annuel récurrent", formule: "MRR × 12", format: "xaf", sens: 1, instant: true, additive: true, page: "/admin/revenus", calc: (v, w) => v.mrr(w.fin) * 12 },
-  { id: "revenu", nom: "Revenu", description: "Revenu Axso encaissé : abonnements + commissions sur paiements en ligne", formule: "Σ paiements d'abonnement + Σ commissions capturées", format: "xaf", sens: 1, additive: true, page: "/admin/revenus", calc: (v, w) => v.revenuAbonnements(w) + v.revenuCommissions(w) },
+  { id: "revenu", nom: "Revenu", description: "Revenu Axso encaissé : abonnements, commissions sur paiements en ligne, coins et domaines", formule: "Σ abonnements + Σ commissions capturées + Σ coins et domaines", format: "xaf", sens: 1, additive: true, page: "/admin/revenus", calc: (v, w) => v.revenu(w) },
   { id: "revenu_commissions", nom: "Commissions", description: "Commissions Axso sur les ventes payées en ligne", formule: "Σ commissions des commandes payées", format: "xaf", sens: 1, additive: true, page: "/admin/revenus", calc: (v, w) => v.revenuCommissions(w) },
   { id: "revenu_abonnements", nom: "Revenu abonnements", description: "Paiements d'abonnement reçus", formule: "Σ paiements d'abonnement", format: "xaf", sens: 1, additive: true, page: "/admin/revenus", calc: (v, w) => v.revenuAbonnements(w) },
+  { id: "revenu_autres", nom: "Coins et domaines", description: "Packs de coins et noms de domaine payés (avant le coût du registraire)", formule: "Σ paiements de coins et de domaines", format: "xaf", sens: 1, additive: true, page: "/admin/revenus", calc: (v, w) => v.revenuAutres(w) },
   { id: "gmv", nom: "GMV", description: "Volume d'affaires des marchands (commandes payées)", formule: "Σ montant des commandes payées", format: "xaf", sens: 1, additive: true, page: "/admin/commerce", calc: (v, w) => v.payees(w).reduce((s, c) => s + c.montant, 0) },
   { id: "commandes", nom: "Commandes", description: "Commandes payées", formule: "Nombre de commandes au statut payé", format: "nombre", sens: 1, additive: true, page: "/admin/commerce", calc: (v, w) => v.payees(w).length },
   { id: "panier_moyen", nom: "Panier moyen", description: "Montant moyen d'une commande payée (AOV)", formule: "GMV ÷ commandes payées", format: "xaf", sens: 1, page: "/admin/commerce", calc: (v, w) => { const p = v.payees(w); return ratio(p.reduce((s, c) => s + c.montant, 0), p.length); } },
   { id: "marchands_actifs", nom: "Marchands actifs", description: "Marchands avec au moins une activité (commande, usage, IA)", formule: "Marchands distincts actifs sur la période", format: "nombre", sens: 1, additive: true, page: "/admin/marchands", calc: (v, w) => v.actifs(w).size },
   { id: "north_star", nom: "Marchands actifs générant du GMV", description: "North Star : marchands ayant encaissé au moins une commande payée", formule: "Marchands distincts avec ≥ 1 commande payée", format: "nombre", sens: 1, additive: true, page: "/admin/marchands", calc: (v, w) => new Set(v.payees(w).map((c) => c.marchandId)).size },
   { id: "nouveaux_marchands", nom: "Nouveaux marchands", description: "Inscriptions de marchands", formule: "Comptes marchands créés sur la période", format: "nombre", sens: 1, additive: true, page: "/admin/croissance", calc: (v, w) => v.nouveaux(w).length },
-  { id: "arpu", nom: "ARPU", description: "Revenu mensuel moyen par marchand actif", formule: "Revenu mensualisé ÷ marchands actifs", format: "xaf", sens: 1, page: "/admin/revenus", calc: (v, w) => ratio(mensualise(v.revenuAbonnements(w) + v.revenuCommissions(w), w), v.actifs(w).size) },
+  { id: "arpu", nom: "ARPU", description: "Revenu mensuel moyen par marchand actif", formule: "Revenu mensualisé ÷ marchands actifs", format: "xaf", sens: 1, page: "/admin/revenus", calc: (v, w) => ratio(mensualise(v.revenu(w), w), v.actifs(w).size) },
   { id: "churn", nom: "Churn", description: "Part des marchands payants en début de période qui ne paient plus en fin de période", formule: "Payants perdus ÷ payants au début", format: "pct", sens: -1, page: "/admin/croissance#retention", calc: (v, w) => { const a = payantsA(v, w.debut), b = payantsA(v, w.fin); if (a.size < 1) return null; let perdus = 0; for (const id of a) if (!b.has(id)) perdus++; return perdus / a.size; } },
   { id: "ltv", nom: "LTV", description: "Valeur vie estimée d'un marchand", formule: "ARPU mensuel ÷ churn mensuel (churn plancher 2 %)", format: "xaf", sens: 1, page: "/admin/revenus", calc: (v, w) => { const arpu = METRIQUE.arpu.calc(v, w); const mois = { debut: w.fin - 30 * JOUR, fin: w.fin }; const ch = METRIQUE.churn.calc(v, mois); return arpu == null || ch == null ? null : arpu / Math.max(0.02, ch); } },
   { id: "cac", nom: "CAC", description: "Coût d'acquisition d'un marchand", formule: "Dépenses marketing ÷ nouveaux marchands", format: "xaf", sens: -1, requiert: "marketing", page: "/admin/marketing", calc: (v, w) => (v.filtreActif() || !v.ds.depenses.length ? null : ratio(v.depenses(w), v.nouveaux(w).length)) },

@@ -10,6 +10,7 @@ import { PLATFORM_TENANT_SLUG } from "@/lib/wallet";
 import { lireRefAbonnement } from "@/lib/abonnement-paiement";
 import type { Dataset, Marchand, Commande, PaiementAbonnement, EvtIA, EvtFonction, PlanId, TypeIA, StatutCommande } from "./types";
 import { PRIX_PLAN, PAYS } from "./types";
+import { enLigne } from "./moteur";
 import { sujetDe } from "@/lib/signalements";
 
 const ISO_PAR_NOM: Record<string, string> = Object.fromEntries(Object.entries(PAYS).map(([iso, nom]) => [nom.toLowerCase(), iso]));
@@ -23,7 +24,7 @@ const TYPE_USAGE: Record<string, TypeIA> = {
 
 function statut(c: { paiementStatut: string; statut: string }): StatutCommande {
   if (c.paiementStatut === "completed") return "payee";
-  if (c.paiementStatut === "refunded") return "remboursee";
+  if (c.paiementStatut === "refunded" || c.paiementStatut === "refunding") return "remboursee";
   if (c.paiementStatut === "failed") return "echouee";
   if (c.statut === "annulee") return "annulee";
   return "en_attente";
@@ -40,7 +41,7 @@ export async function chargerReel(): Promise<Dataset> {
       orderBy: { createdAt: "asc" },
     }),
     prisma.produit.groupBy({ by: ["tenantId"], _count: { _all: true }, _min: { createdAt: true } }),
-    prisma.walletTransaction.findMany({ where: { reference: { startsWith: "SUB-" }, wallet: { tenant: { slug: PLATFORM_TENANT_SLUG } } }, select: { reference: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
+    prisma.walletTransaction.findMany({ where: { OR: ["SUB-", "COINS-", "DOM-"].map((p) => ({ reference: { startsWith: p } })), wallet: { tenant: { slug: PLATFORM_TENANT_SLUG } } }, select: { reference: true, createdAt: true, montant: true }, orderBy: { createdAt: "asc" } }),
     prisma.usageIA.findMany({ select: { tenantId: true, type: true, nombre: true, cout: true, updatedAt: true } }),
     // Requêtes Stella = messages envoyés par le marchand (pas 1 par conversation).
     prisma.$queryRaw<{ tenantId: string; updatedAt: Date; n: number }[]>`SELECT "tenantId", "updatedAt", (SELECT count(*)::int FROM jsonb_array_elements(CASE WHEN jsonb_typeof(messages) = 'array' THEN messages ELSE '[]'::jsonb END) m WHERE m->>'role' = 'user') AS n FROM "AxiaConversation"`,
@@ -76,8 +77,14 @@ export async function chargerReel(): Promise<Dataset> {
   const abonnements: PaiementAbonnement[] = [];
   // Une même référence SUB-… porte la ligne CREDIT et la ligne FRAIS de paiement : un paiement = une référence.
   const vues = new Set<string>();
+  const autres: NonNullable<Dataset["autres"]> = [];
   for (const s of subs) {
     if (!s.reference || vues.has(s.reference)) continue;
+    if (!s.reference.startsWith("SUB-")) {
+      const marchandId = s.reference.split("-")[1];
+      if (ids.has(marchandId)) autres.push({ marchandId, date: s.createdAt.getTime(), montant: s.montant });
+      continue;
+    }
     vues.add(s.reference);
     const ref = lireRefAbonnement(s.reference);
     if (ref && ids.has(ref.tenantId)) abonnements.push({ marchandId: ref.tenantId, date: s.createdAt.getTime(), plan: ref.plan as PlanId, montant: PRIX_PLAN[ref.plan as PlanId] });
@@ -93,7 +100,7 @@ export async function chargerReel(): Promise<Dataset> {
   const fonctions: EvtFonction[] = [
     ...commandes.map((c) => ({ marchandId: c.marchandId, date: c.date, fonction: (c.canal === "pos" ? "pos" : "commandes") as EvtFonction["fonction"] })),
     ...commandes.filter((c) => c.livraison !== "sans_objet" && c.livraison !== "non_expediee").map((c) => ({ marchandId: c.marchandId, date: c.date, fonction: "livraison" as const })),
-    ...commandes.filter((c) => c.statut === "payee" && c.canal === "en_ligne" && !c.methode.includes("cod")).map((c) => ({ marchandId: c.marchandId, date: c.date, fonction: "paiements" as const })),
+    ...commandes.filter((c) => c.statut === "payee" && enLigne(c)).map((c) => ({ marchandId: c.marchandId, date: c.date, fonction: "paiements" as const })),
     ...ia.map((e) => ({ marchandId: e.marchandId, date: e.date, fonction: "axia" as const })),
     ...stock.map((s) => ({ marchandId: s.tenantId, date: s.createdAt.getTime(), fonction: "stock" as const })),
     ...marketing.map((m) => ({ marchandId: m.tenantId, date: m.createdAt.getTime(), fonction: "marketing" as const })),
@@ -105,7 +112,7 @@ export async function chargerReel(): Promise<Dataset> {
   const premiere = new Map<string, number>(), premierPaiement = new Map<string, number>(), derniere = new Map<string, number>();
   for (const c of commandes) {
     if (!premiere.has(c.marchandId)) premiere.set(c.marchandId, c.date);
-    if (c.statut === "payee" && c.canal === "en_ligne" && !c.methode.includes("cod") && !premierPaiement.has(c.marchandId)) premierPaiement.set(c.marchandId, c.date);
+    if (c.statut === "payee" && enLigne(c) && !premierPaiement.has(c.marchandId)) premierPaiement.set(c.marchandId, c.date);
   }
   for (const e of [...commandes, ...fonctions]) derniere.set(e.marchandId, Math.max(derniere.get(e.marchandId) ?? 0, e.date));
 
@@ -119,7 +126,7 @@ export async function chargerReel(): Promise<Dataset> {
   return {
     source: "reel", genereA: Date.now(),
     manques: ["acquisition", "marketing", "incidents", "experiences", "tokens"],
-    marchands, commandes, abonnements, ia, fonctions, visites: [], depenses: [], experiences: [], incidents: [],
+    marchands, commandes, abonnements, autres, ia, fonctions, visites: [], depenses: [], experiences: [], incidents: [],
     tickets: signalements.filter((x) => ids.has(x.tenantId)).map((x) => ({ id: x.id, marchandId: x.tenantId, date: x.createdAt.getTime(), resoluLe: x.resoluLe?.getTime() ?? null, sujet: sujetDe(x.page) })),
   };
 }

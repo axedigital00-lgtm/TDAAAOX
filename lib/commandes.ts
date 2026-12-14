@@ -32,10 +32,17 @@ export const payeeALaLivraison = (c: { methodePaiement: string; paiementStatut: 
  * sans les frais de livraison ni la majoration Axso ajoutée au paiement en ligne (Commande.tauxCommission).
  */
 export function caMarchand(c: { montantSousTotal: number; montantReduction?: number | null; tauxCommission?: number | null; methodePaiement?: string | null }): number {
-  const produits = Math.max(0, c.montantSousTotal - (c.montantReduction ?? 0));
-  const majoration = METHODES_EN_LIGNE.includes(c.methodePaiement ?? "") ? c.tauxCommission ?? 0 : 0;
-  return Math.round(produits / (1 + majoration));
+  return prixMarchand(Math.max(0, c.montantSousTotal - (c.montantReduction ?? 0)), c);
 }
+
+/** Montant de produits tel que le marchand l'a fixé : majoration Axso du paiement en ligne retirée (sous-total, remise, ligne). */
+export function prixMarchand(montant: number, c: { tauxCommission?: number | null; methodePaiement?: string | null }): number {
+  const majoration = METHODES_EN_LIGNE.includes(c.methodePaiement ?? "") ? c.tauxCommission ?? 0 : 0;
+  return Math.round((montant / (1 + majoration)) * 100) / 100;
+}
+
+/** Champs de Commande nécessaires à caMarchand / prixMarchand. */
+export const CHAMPS_CA = { montantSousTotal: true, montantReduction: true, tauxCommission: true, methodePaiement: true } as const;
 
 export const CANAL = {
   EN_LIGNE: "en_ligne",

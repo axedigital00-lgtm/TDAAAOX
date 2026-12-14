@@ -24,13 +24,13 @@ test("nettoyerBlocs : seulement les blocs de la famille, éléments vides retir�
   assert.equal(nettoyerBlocs({ comparatif: { headers: ["a"], rows: [] } }, "beaute_sante").comparatif, undefined);
 });
 
-test("repartirImages : chaque photo une fois, puis au plus 3 images IA, déjà générées réutilisées", () => {
+test("repartirImages : chaque photo une fois, puis des images IA par bloc entier (jamais une carte nue parmi des illustrées), déjà générées réutilisées", () => {
   const c = nettoyerBlocs(brut, "beaute_sante");
   const aGenerer = repartirImages(c, ["https://x/principale.jpg", "https://x/2.jpg"]);
   assert.equal(c.mecanisme.image, "https://x/2.jpg"); // photo secondaire d'abord
   assert.equal(c.probleme.items[0].image, "https://x/principale.jpg");
-  assert.equal(aGenerer.length, IMAGES_IA_MAX);
-  assert.deepEqual(aGenerer.map((e) => `${e.bloc}:${e.index}`), ["probleme:1", "probleme:2", "cible:0"]);
+  assert.ok(aGenerer.length <= IMAGES_IA_MAX);
+  assert.deepEqual(aGenerer.map((e) => `${e.bloc}:${e.index}`), ["probleme:1", "probleme:2"]);
   const c2 = nettoyerBlocs(brut, "beaute_sante");
   const a2 = repartirImages(c2, [], { "mecanisme:x": "https://ia/1.png" });
   assert.equal(c2.mecanisme.image, "https://ia/1.png");

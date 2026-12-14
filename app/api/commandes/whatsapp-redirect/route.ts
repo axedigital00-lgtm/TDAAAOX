@@ -1,4 +1,5 @@
 // API Route — Génération du lien WhatsApp pour commandes physiques/dropshipping
+import { TYPES_NUMERIQUES } from "@/lib/pricing";
 import { NextResponse } from "next/server";
 import { quotaCommandesAtteint } from "@/lib/abonnement";
 import { auth } from "@/lib/auth";
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
 
     // Vérifier que tous les produits sont physique ou dropshipping
     const typesInvalides = commande.lignes.filter(
-      (l) => l.produit.type === "digital"
+      (l) => TYPES_NUMERIQUES.has(l.produit.type)
     );
     if (typesInvalides.length > 0) {
       return NextResponse.json(

@@ -70,6 +70,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     data.type = body.type;
   }
   if (body.actif !== undefined) data.actif = Boolean(body.actif);
+  // Numérique sans fichier : le client paierait sans rien recevoir.
+  if (data.actif && !produit.actif && (data.type ?? produit.type) === "digital" && !produit.fichierUrl)
+    return NextResponse.json({ error: "Ajoute le fichier à livrer avant de mettre ce produit en vente." }, { status: 409 });
   if (body.featured !== undefined) data.featured = Boolean(body.featured);
   if (body.stock !== undefined) data.stock = Number(body.stock);
   if (body.masquerVentes !== undefined) data.masquerVentes = Boolean(body.masquerVentes);

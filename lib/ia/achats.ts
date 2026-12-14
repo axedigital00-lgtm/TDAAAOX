@@ -8,6 +8,7 @@ import { preparerDepot, lancerDepot, ErreurMobileMoney } from "@/lib/paiements/d
 import { convertir } from "@/lib/paiements/commande-numerique";
 import { PACKS } from "./coins-regles";
 import { ErreurCoins } from "./coins";
+import { crediterPlateforme } from "@/lib/wallet";
 
 const ABANDON_MS = 15 * 60_000;
 
@@ -42,9 +43,12 @@ export async function appliquerAchat(id: string, d: EtatDepot, maintenant = new 
     if (Number(d.montant) !== a.montant || d.devise !== a.devise) {
       await prisma.achatCoins.updateMany({ where: { id, statut: { in: ["cree", "echoue"] } }, data: { statut: "a_verifier", motif: `Reçu ${d.montant} ${d.devise}`, referenceOperateur: d.reference } });
     } else {
+      const taux = await tauxDuJour();
       await prisma.$transaction(async (tx) => {
         const { count } = await tx.achatCoins.updateMany({ where: { id, statut: { in: ["cree", "echoue"] } }, data: { statut: "paye", payeLe: maintenant, referenceOperateur: d.reference, motif: null } });
-        if (count) await tx.ecritureCoins.create({ data: { tenantId: a.tenantId, type: "achat", source: "achete", montant: a.coins, reference: `achat:${id}`, motif: `Pack ${a.coins} coins` } });
+        if (!count) return;
+        await tx.ecritureCoins.create({ data: { tenantId: a.tenantId, type: "achat", source: "achete", montant: a.coins, reference: `achat:${id}`, motif: `Pack ${a.coins} coins` } });
+        await crediterPlateforme(tx, { type: "CREDIT", montant: a.montant, devise: a.devise, taux, reference: `COINS-${a.tenantId}-${id}`, description: `Pack ${a.coins} coins` });
       });
     }
   }

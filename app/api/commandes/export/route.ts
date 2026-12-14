@@ -1,3 +1,5 @@
+import { PAIEMENT } from "@/lib/commandes";
+import { sommeCA } from "@/lib/ventes";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -72,14 +74,15 @@ export async function GET(req: NextRequest) {
   }
 
   // ── Feuille résumé ───────────────────────────────────────────────────────
-  const totalVentes = commandes.filter(c => c.paiementStatut === "completed").reduce((s, c) => s + c.montantTotal, 0);
+  const payees = commandes.filter(c => c.paiementStatut === PAIEMENT.PAYE);
+  const totalVentes = sommeCA(payees); // prix des produits : sans livraison ni majoration Axso
   const rowsResume = [
     { "Métrique": "Total commandes exportées",      "Valeur": commandes.length },
-    { "Métrique": "Commandes payées",               "Valeur": commandes.filter(c => c.paiementStatut === "completed").length },
+    { "Métrique": "Commandes payées",               "Valeur": payees.length },
     { "Métrique": "Commandes en attente",           "Valeur": commandes.filter(c => c.statut === "en_attente").length },
     { "Métrique": "Commandes livrées",              "Valeur": commandes.filter(c => c.statut === "livree").length },
     { "Métrique": "Chiffre d'affaires total",       "Valeur": `${totalVentes.toLocaleString("fr-FR")} ${tenant?.devise ?? "XAF"}` },
-    { "Métrique": "Panier moyen",                   "Valeur": commandes.length ? `${Math.round(totalVentes / commandes.filter(c => c.paiementStatut === "completed").length || 0).toLocaleString("fr-FR")} ${tenant?.devise ?? "XAF"}` : "0" },
+    { "Métrique": "Panier moyen",                   "Valeur": payees.length ? `${Math.round(totalVentes / payees.length).toLocaleString("fr-FR")} ${tenant?.devise ?? "XAF"}` : "0" },
     { "Métrique": "Boutique",                       "Valeur": tenant?.nomBoutique ?? "—" },
     { "Métrique": "Export généré le",               "Valeur": new Date().toLocaleString("fr-FR") },
   ];

@@ -76,6 +76,24 @@ const enXAF = (montant: number, devise: string, description: string, taux: Recor
   ? { montant, devise, description }
   : { montant: versXAF(montant, devise, taux), devise: "XAF", description: `${description} (${montant} ${devise})` };
 
+/**
+ * Argent encaissé par Axso (commission, abonnement, coins, domaine), en XAF dans le portefeuille plateforme.
+ * À appeler dans la transaction qui confirme le paiement. L'admin et le Command Center lisent la référence :
+ * SUB-{boutique}-{plan}-…, COINS-{boutique}-…, DOM-{boutique}-….
+ */
+export async function crediterPlateforme(tx: Prisma.TransactionClient, p: { type: "COMMISSION" | "CREDIT"; montant: number; devise: string; taux: Record<string, number>; reference: string; description: string; commandeId?: string }) {
+  if (p.montant <= 0) return;
+  const { montant, devise, description } = enXAF(p.montant, p.devise, p.description, p.taux);
+  const tenantId = await getOrCreatePlatformTenantId(tx);
+  const commission = p.type === "COMMISSION" ? montant : 0;
+  const wallet = await tx.wallet.upsert({
+    where: { tenantId },
+    create: { tenantId, devise, solde: montant, totalRecu: montant, totalCommission: commission },
+    update: { solde: { increment: montant }, totalRecu: { increment: montant }, totalCommission: { increment: commission } },
+  });
+  await tx.walletTransaction.create({ data: { walletId: wallet.id, type: p.type, montant, devise, description, reference: p.reference, commandeId: p.commandeId } });
+}
+
 // ─── Récompenser un marchand ───────────────────────────────────────────────────
 // Bonus versé par Axso depuis son propre wallet plateforme — débite réellement
 // la plateforme (même débit atomique conditionnel que initierRetrait) pour ne

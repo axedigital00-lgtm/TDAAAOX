@@ -4,6 +4,7 @@
 // charger la config (brouillon par défaut) et les données de la boutique, puis mettre en forme.
 // Chaque problème : { gravite, domaine, cible, message, correction: { op, args } | null },
 // correction applicable telle quelle par axso_builder_apply.
+import { chiffreAffaires } from "@/lib/ventes";
 import { listePixels } from "@/lib/pixels";
 import { prisma } from "@/lib/prisma";
 import { resolveThemeConfigAsync } from "@/lib/theme-config-server";
@@ -120,9 +121,9 @@ async function stats(ctx: CtxOutil): Promise<Stats | null> {
     prisma.analytics.count({ where: { tenantId, type: "page_view", date: { gte: depuis } } }),
     prisma.commande.count({ where: { tenantId, createdAt: { gte: depuis }, statut: { not: "annulee" } } }),
     prisma.pixelEvent.count({ where: { tenantId, type: "AddToCart", createdAt: { gte: depuis } } }),
-    ctx.grille.finance !== "aucun" ? prisma.commande.aggregate({ where: { tenantId, createdAt: { gte: depuis }, statut: { not: "annulee" } }, _sum: { montantTotal: true } }) : null,
+    ctx.grille.finance !== "aucun" ? chiffreAffaires({ tenantId, createdAt: { gte: depuis } }) : null,
   ]);
-  return { visites, commandes, ajoutsPanier, chiffreAffaires: ca?._sum.montantTotal ?? null };
+  return { visites, commandes, ajoutsPanier, chiffreAffaires: ca?.ca ?? null };
 }
 
 const ORDRE = { critique: 0, attention: 1, info: 2 } as const;

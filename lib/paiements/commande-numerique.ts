@@ -15,6 +15,7 @@ import type { PaiementPawapay } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { PAIEMENT } from "@/lib/commandes";
 import { genererNumeroCommande } from "@/lib/utils";
+import { noterReponses } from "@/lib/reglages-produit";
 import { emailReel } from "@/lib/email";
 import { reductionPromo, filtreUsagePromo, repartitionNumerique, partVendeur, TYPES_NUMERIQUES, COMMISSION_NUMERIQUE, MAJORATION_EN_LIGNE } from "@/lib/pricing";
 import { libererCommande } from "@/lib/remboursement";
@@ -24,8 +25,9 @@ import { lireReglagesPaiement } from "@/lib/paiement-pays";
 import { livrerCommandeDigitale, refusVenteNumerique, lienAccesCommande } from "@/lib/livraison-numerique";
 import { notifierMarchand } from "@/lib/notifications-marchand";
 import { versXAF } from "@/lib/devise-convert";
+import { enregistrerConversionAffiliation } from "@/lib/affiliation";
 import { tauxDuJour } from "@/lib/taux-change";
-import { getPlatformTenantId } from "@/lib/wallet";
+import { crediterPlateforme } from "@/lib/wallet";
 import { clientPawapay, type ClientPawapay, type EtatDepot } from "./pawapay";
 import { preparerDepot, lancerDepot, ErreurMobileMoney } from "./depot-direct";
 
@@ -47,7 +49,7 @@ export function convertir(montant: number, de: string, vers: string, taux: Recor
 }
 
 export async function creerCommandeNumerique(p: {
-  tenantId: string; produitId: string; quantite?: number; codePromo?: string | null; codeAffiliation?: string | null;
+  tenantId: string; produitId: string; quantite?: number; codePromo?: string | null; codeAffiliation?: string | null; reponses?: unknown;
   client: { nom: string; email: string; telephone: string; pays?: string }; origine: string;
 }, client: ClientPawapay | null = clientPawapay()) {
   try { return await creer(p, client); }
@@ -62,10 +64,12 @@ async function creer(p: Parameters<typeof creerCommandeNumerique>[0], client: Cl
 
   const tenant = await prisma.tenant.findUnique({ where: { id: p.tenantId }, select: { id: true, slug: true, statut: true, devise: true, nomBoutique: true } });
   if (!tenant || tenant.statut !== "active") throw new ErreurVente("Boutique introuvable", 404);
-  const produit = await prisma.produit.findFirst({ where: { id: p.produitId, tenantId: tenant.id, actif: true }, select: { id: true, nom: true, type: true, prix: true, images: true } });
+  const produit = await prisma.produit.findFirst({ where: { id: p.produitId, tenantId: tenant.id, actif: true }, select: { id: true, nom: true, type: true, prix: true, images: true, champsCommande: true } });
   if (!produit || !TYPES_NUMERIQUES.has(produit.type)) throw new ErreurVente("Produit introuvable", 404);
   const refus = await refusVenteNumerique([produit.id]);
   if (refus) throw new ErreurVente(refus, 409);
+  const reponses = noterReponses(produit.champsCommande, p.reponses);
+  if (reponses.erreur) throw new ErreurVente(reponses.erreur);
 
   // Prix et remise relus en base : jamais ceux du navigateur.
   const quantite = 1;
@@ -85,11 +89,11 @@ async function creer(p: Parameters<typeof creerCommandeNumerique>[0], client: Cl
         tenantId: tenant.id, numero: genererNumeroCommande(), clientId: clientRecord.id,
         clientNom: nom, clientEmail: email || (emailReel(clientRecord.email) ? clientRecord.email : null), clientTelephone: telephone,
         adresseLivraison: "Produit numérique", ville: "—", pays: p.client.pays || depot.pays,
-        tauxCommission: COMMISSION_NUMERIQUE,
+        tauxCommission: 0, // aucune majoration : les 13 % sont prélevés sur la part du marchand (repartitionNumerique)
         montantSousTotal: sousTotal, montantReduction: reduction, codePromoId: promo && reduction > 0 ? promo.id : null,
         montantLivraison: 0, montantTotal: total, devise: tenant.devise,
         statut: "en_attente", paiementStatut: PAIEMENT.ATTENTE, methodePaiement: "pawapay",
-        codeAffiliation: p.codeAffiliation || null,
+        codeAffiliation: p.codeAffiliation || null, noteClient: reponses.note,
         trackingToken: randomBytes(20).toString("hex"), livreurToken: randomBytes(20).toString("hex"),
         lignes: { create: [{ produitId: produit.id, nom: produit.nom, prix: produit.prix, quantite, imageUrl: produit.images[0] ?? null, variante: null }] },
       },
@@ -163,7 +167,7 @@ export async function appliquerDepotCommande(p: PaiementPawapay, d: EtatDepot, m
 
   const commande = await prisma.commande.findUniqueOrThrow({
     where: { id: p.commandeId },
-    select: { id: true, numero: true, tenantId: true, statut: true, montantTotal: true, montantLivraison: true, tauxCommission: true, devise: true, clientNom: true, methodePaiement: true, lignes: { select: { prix: true, quantite: true, produit: { select: { type: true } } } } },
+    select: { id: true, numero: true, tenantId: true, statut: true, montantTotal: true, montantLivraison: true, tauxCommission: true, devise: true, clientNom: true, clientEmail: true, clientTelephone: true, codeAffiliation: true, methodePaiement: true, lignes: { select: { produitId: true, prix: true, quantite: true, produit: { select: { type: true } } } } },
   });
   const physique = commande.lignes.some((l) => !TYPES_NUMERIQUES.has(l.produit?.type ?? ""));
   // Payée après son annulation (paiement abandonné puis validé tard) : le stock est déjà rendu, rien n'est crédité.
@@ -172,17 +176,19 @@ export async function appliquerDepotCommande(p: PaiementPawapay, d: EtatDepot, m
     console.error("[pawapay] payé après annulation", p.id);
     return;
   }
-  const { vendeur, axso } = physique
+  const { vendeur: part, axso } = physique
     ? (({ montantNet, montantCommission }) => ({ vendeur: montantNet, axso: montantCommission }))(partVendeur(commande.montantTotal, commande.montantLivraison, commande.tauxCommission ?? MAJORATION_EN_LIGNE, commande.devise, commande.lignes))
     : repartitionNumerique(commande.montantTotal, commande.devise);
   const taux = await tauxDuJour(); // hors transaction : aucun appel réseau pendant qu'elle est ouverte
-  const plateforme = await getPlatformTenantId();
+  // Vente apportée par un affilié : sa commission sort de la part du marchand, Axso la lui verse (lib/affiliation.ts).
+  const affilie = Math.min(await enregistrerConversionAffiliation({ commande, lignes: commande.lignes, tauxCommission: commande.tauxCommission ?? (physique ? MAJORATION_EN_LIGNE : 0) }), part);
+  const vendeur = Math.round((part - affilie) * 100) / 100;
   const credite = await prisma.$transaction(async (tx) => {
     const { count } = await tx.paiementPawapay.updateMany({ where: { id: p.id, statut: { in: ["cree", "echoue"] } }, data: { statut: "paye", payeLe: maintenant, referenceOperateur: d.reference, motifEchec: null } });
     if (!count) return false;
     // Physique : payée, mais c'est le marchand qui la confirme et la prépare.
     await tx.commande.update({ where: { id: commande.id }, data: physique ? { paiementStatut: PAIEMENT.PAYE } : { paiementStatut: PAIEMENT.PAYE, statut: "confirmee" } });
-    if (physique) await compterVentes(tx, commande.id, 1);
+    await compterVentes(tx, commande.id, 1); // numérique compris : un remboursement le décompte toujours
     // Part du marchand : comptée dans son solde tout de suite, retirable après le séquestre.
     const w = await tx.wallet.upsert({
       where: { tenantId: commande.tenantId },
@@ -191,17 +197,16 @@ export async function appliquerDepotCommande(p: PaiementPawapay, d: EtatDepot, m
     });
     await tx.walletTransaction.create({ data: {
       walletId: w.id, type: "CREDIT", montant: vendeur, devise: w.devise, commandeId: commande.id, reference: `pawapay:${p.id}`,
-      description: `Vente #${commande.numero} (${commande.montantTotal.toLocaleString("fr-FR")} ${commande.devise}, commission ${axso.toLocaleString("fr-FR")})`,
+      description: `Vente #${commande.numero} (${commande.montantTotal.toLocaleString("fr-FR")} ${commande.devise}, commission ${axso.toLocaleString("fr-FR")}${affilie ? `, affilié ${affilie.toLocaleString("fr-FR")}` : ""})`,
       disponibleLe: physique ? SEQUESTRE_LIVRAISON : new Date(maintenant.getTime() + SEQUESTRE_NUMERIQUE_HEURES * 3600_000),
     } });
-    // Commission Axso, en XAF dans le portefeuille plateforme (frais pawaPay payés dessus).
-    const axsoXaf = commande.devise === "XAF" ? axso : versXAF(axso, commande.devise, taux);
-    const wp = await tx.wallet.upsert({
-      where: { tenantId: plateforme },
-      create: { tenantId: plateforme, devise: "XAF", solde: axsoXaf, totalRecu: axsoXaf, totalCommission: axsoXaf },
-      update: { solde: { increment: axsoXaf }, totalRecu: { increment: axsoXaf }, totalCommission: { increment: axsoXaf } },
-    });
-    await tx.walletTransaction.create({ data: { walletId: wp.id, type: "COMMISSION", montant: axsoXaf, devise: "XAF", commandeId: commande.id, reference: `pawapay:${p.id}`, description: `Commission vente #${commande.numero}` } });
+    // Commission Axso : ligne lue par l'admin, le Command Center et la fiche commande…
+    await tx.commission.create({ data: {
+      commandeId: commande.id, tenantId: commande.tenantId, montantCommande: commande.montantTotal, montantCommission: axso, montantMarchand: vendeur,
+      taux: physique ? commande.tauxCommission ?? MAJORATION_EN_LIGNE : COMMISSION_NUMERIQUE, devise: commande.devise, statut: "captured", capturedAt: maintenant,
+    } });
+    // …et argent réel, en XAF, dans le portefeuille plateforme.
+    await crediterPlateforme(tx, { type: "COMMISSION", montant: axso, devise: commande.devise, taux, commandeId: commande.id, reference: `pawapay:${p.id}`, description: `Commission vente #${commande.numero}` });
     return true;
   });
   if (!credite) return;

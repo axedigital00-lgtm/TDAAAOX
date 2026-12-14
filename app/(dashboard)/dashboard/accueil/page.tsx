@@ -1,7 +1,7 @@
 // Accueil (MASTERPROMPT §8.1), sans en-tête de page : barre de KPI sur 30 jours,
 // salutation, champ Stella, actions à traiter et fil de recommandations.
 // Les analyses détaillées vivent dans Analyses de données.
-import { caMarchand } from "@/lib/commandes";
+import { METHODES_EN_LIGNE, caMarchand, prixMarchand } from "@/lib/commandes";
 import { Traduit } from "@/components/dashboard/design-system/components/Traduit";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -41,13 +41,13 @@ export default async function AccueilPage() {
     prisma.commande.findMany({ where: { tenantId, createdAt: { gte: debut60 }, statut: { not: "annulee" } }, select: { createdAt: true, montantTotal: true, montantSousTotal: true, montantReduction: true, tauxCommission: true, methodePaiement: true, paiementStatut: true } }),
     prisma.analytics.findMany({ where: { tenantId, type: "page_view", date: { gte: debut60 } }, select: { date: true, valeur: true } }),
     prisma.commande.count({ where: { tenantId, statut: { in: ["en_attente", "confirmee"] } } }),
-    prisma.commande.count({ where: { tenantId, paiementStatut: "pending", methodePaiement: { notIn: ["notchpay", "en_attente"] }, statut: { notIn: ["annulee", "en_attente"] } } }),
+    prisma.commande.count({ where: { tenantId, paiementStatut: "pending", methodePaiement: { notIn: METHODES_EN_LIGNE }, statut: { notIn: ["annulee", "en_attente"] } } }),
     prisma.pixelEvent.groupBy({ by: ["sessionId"], where: { tenantId, type: "PageView", sessionId: { not: null }, createdAt: { gt: new Date(maintenant.getTime() - 5 * 60_000), lte: maintenant } } }).then(sessions => sessions.length),
     prisma.commande.count({ where: { tenantId, statut: { not: "annulee" } } }),
     prisma.programmeAffiliation.findUnique({ where: { tenantId }, select: { actif: true } }).catch(() => null),
     prisma.ligneCommande.findMany({
       where: { commande: { tenantId, createdAt: { gte: debut14 }, statut: { not: "annulee" } } },
-      select: { nom: true, prix: true, quantite: true, commande: { select: { createdAt: true } } },
+      select: { nom: true, prix: true, quantite: true, commande: { select: { createdAt: true, tauxCommission: true, methodePaiement: true } } },
     }),
   ]);
   const devise = tenant?.devise || "XAF";
@@ -72,7 +72,7 @@ export default async function AccueilPage() {
   const ventesProduit = new Map<string, { semaine: number; prec: number; s: number[]; p: number[] }>();
   for (const l of lignes14) {
     const e = ventesProduit.get(l.nom) ?? { semaine: 0, prec: 0, s: new Array(7).fill(0), p: new Array(7).fill(0) };
-    const montant = l.prix * l.quantite;
+    const montant = prixMarchand(l.prix * l.quantite, l.commande);
     const t = l.commande.createdAt;
     if (t >= debut7) { e.semaine += montant; e.s[Math.min(6, Math.floor((t.getTime() - debut7.getTime()) / JOUR))] += montant; }
     else { e.prec += montant; e.p[Math.min(6, Math.floor((t.getTime() - debut14.getTime()) / JOUR))] += montant; }

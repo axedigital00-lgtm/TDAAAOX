@@ -122,7 +122,7 @@ export default function CreerLicencePage() {
     }).catch(() => null);
     setPublishing(false);
     // Pas de redirection « publié » si la publication a échoué
-    if (!r?.ok) { alert(t("La publication a échoué, réessayez.")); return; }
+    if (!r?.ok) { const d = await r?.json().catch(() => null); alert(t(d?.error || "La publication a échoué, réessayez.")); return; }
     router.push(`/dashboard/produits/${produitId}`);
   };
 

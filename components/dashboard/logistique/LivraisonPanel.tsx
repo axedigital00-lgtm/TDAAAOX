@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Badge } from "@/components/dashboard/design-system/components/Badge";
 import { Button } from "@/components/dashboard/design-system/components/Button";
 import { Modal } from "@/components/dashboard/design-system/components/Modal";
@@ -61,7 +62,9 @@ const NOM_PAYS = Object.fromEntries(PAYS_OPTIONS.map((p) => [p.code, p.nom]));
 
 export function LivraisonPanel() {
   const tx = useT();
-  const [tab, setTab] = useState<"commandes" | "regles">("commandes");
+  // ?vue=tarifs : « Régler la livraison » ouvre les tarifs, pas les commandes à livrer.
+  const vueTarifs = useSearchParams().get("vue") === "tarifs";
+  const [tab, setTab] = useState<"commandes" | "regles">(vueTarifs ? "regles" : "commandes");
   const [vue, setVue] = useState<"kanban" | "table">("kanban");
   const [regles, setRegles] = useState<ReglePort[]>([]);
   const [commandes, setCommandes] = useState<Commande[]>([]);

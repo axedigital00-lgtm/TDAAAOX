@@ -13,6 +13,7 @@ import { MANIFESTE_LIBRAIRIE, provisionerThemeInitial } from "@/lib/axso-design-
 import { enregistrerFiche, preparerFicheEtVisuels } from "@/lib/visuels-ia/service";
 import { notifierMarchand } from "@/lib/notifications-marchand";
 import { boutiquesDuCompte } from "@/lib/tenant";
+import { CATEGORIE_NUMERIQUE } from "@/lib/pricing";
 
 const schemaCreation = z.object({
   nomBoutique: z.string().min(2),
@@ -98,7 +99,9 @@ export async function POST(req: Request) {
   }
 
 
+  const digital = data.categorie === CATEGORIE_NUMERIQUE;
   const { themeConfig } = generateStoreConfig({
+    modeBoutique: digital ? "digital" : "catalogue",
     categorie: data.categorie,
     nomBoutique: data.nomBoutique,
     pays: data.pays,
@@ -143,7 +146,7 @@ export async function POST(req: Request) {
   // Images IA du design : à partir de ce que le marchand a saisi (lib/visuels-ia).
   await enregistrerFiche(tenant.id, null).catch(() => {});
   try {
-    const fichierForce = MANIFESTE_LIBRAIRIE.some((e) => e.fichier === data.themeId) ? data.themeId : undefined;
+    const fichierForce = MANIFESTE_LIBRAIRIE.some((e) => e.fichier === data.themeId) ? data.themeId : digital ? "savoir-site.html" : undefined;
     const theme = await provisionerThemeInitial({
       tenantId: tenant.id,
       categorie: data.categorie,

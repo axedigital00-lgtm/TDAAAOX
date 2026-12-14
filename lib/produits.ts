@@ -45,7 +45,7 @@ export const schemaProduitMaj = z.object({
   poids: z.number().optional().nullable(),
   metaTitle: z.string().optional().nullable(),
   metaDesc: z.string().optional().nullable(),
-  type: z.enum(["physique", "digital", "dropshipping", "fichier", "licence", "bundle", "formation"]).optional(),
+  type: z.enum(["physique", "digital", "dropshipping", "fichier", "licence", "bundle", "formation", "service", "abonnement", "parcours", "evenement", "bootcamp"]).optional(),
   fichierUrl: z.string().optional().nullable(),
   fichierNom: z.string().optional().nullable(),
   fichierTaille: z.number().optional().nullable(),

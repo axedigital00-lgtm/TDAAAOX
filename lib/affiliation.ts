@@ -1,9 +1,10 @@
 // Affiliation Axso — modèle place de marché (Selar, Chariow, Gumroad).
 // • Un affilié = un compte Axso (User). Un partenariat par boutique (Affilie), avec son code de lien.
-// • Seules les ventes PAYÉES EN LIGNE rapportent (aucun paiement en ligne pour l'instant : prestataire à venir).
+// • Seules les ventes PAYÉES EN LIGNE rapportent, par Mobile Money : enregistrerConversionAffiliation.
 // • Disponible 48 h après la livraison (lib/affiliation-regles.ts), retirée par l'affilié, transfert
 //   fait à la main par Axso puis clos dans Admin › Affiliés (comme les retraits marchands).
 import { commissionsParrainageDuCompte } from "@/lib/parrainage";
+import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { EMAIL_RETRAITS, operateurCameroun } from "./wallet";
 import { pousserAdmins } from "./push";
@@ -13,7 +14,7 @@ import { envoyerAlerteRetrait, envoyerEmailTexte } from "./email";
 import { minimumRetrait, arrondiDevise } from "./wallet-regles";
 import { tauxDuJour } from "./taux-change";
 import { adresseSite, SITE_AXSO } from "./utils";
-import { etatCommission, tauxProduit, type EtatCommission } from "./affiliation-regles";
+import { commissionCommande, estAutoReferencement, etatCommission, tauxProduit, type EtatCommission } from "./affiliation-regles";
 
 /** Crée le programme d'affiliation de la boutique s'il n'existe pas (réglages par défaut). */
 export async function assurerProgrammeAffiliation(tenantId: string) {
@@ -81,6 +82,56 @@ export async function assurerPartenariat(userId: string, tenantId: string) {
       statut: programme.autoApprobation ? "actif" : "en_attente",
     },
   });
+}
+
+// ─── Vente attribuée ────────────────────────────────────────────────────────
+
+/**
+ * Commission d'une commande PAYÉE EN LIGNE portant un code d'affiliation. Appelée par appliquerDepotCommande
+ * (lib/paiements/commande-numerique.ts) AVANT le crédit du marchand, qui reçoit sa part moins ce montant.
+ * Idempotente (une commission par commande, index unique) : renvoie le montant déjà enregistré.
+ */
+export async function enregistrerConversionAffiliation(p: {
+  commande: { id: string; tenantId: string; clientEmail: string | null; clientTelephone: string; montantTotal: number; montantLivraison: number; devise: string; codeAffiliation: string | null };
+  lignes: { produitId: string; prix: number; quantite: number }[];
+  tauxCommission: number;
+}): Promise<number> {
+  const { commande } = p;
+  if (!commande.codeAffiliation) return 0;
+  const deja = await prisma.commissionAffilie.findUnique({ where: { commandeId: commande.id } });
+  if (deja) return deja.statut === "rejetee" ? 0 : deja.montantCommission;
+
+  const affilie = await prisma.affilie.findFirst({ where: { tenantId: commande.tenantId, codeParrainage: commande.codeAffiliation, statut: "actif" } });
+  if (!affilie) return 0;
+  const programme = await prisma.programmeAffiliation.findUnique({ where: { tenantId: commande.tenantId } });
+  if (!programme?.actif || estAutoReferencement(affilie, commande)) return 0;
+  if (affilie.userId && (await estProprietaire(affilie.userId, commande.tenantId))) return 0;
+
+  const produits = await prisma.produit.findMany({ where: { id: { in: p.lignes.map((l) => l.produitId) } }, select: { id: true, affiliationActive: true, tauxCommissionAff: true, type: true } });
+  const parId = new Map(produits.map((x) => [x.id, x]));
+  const montant = commissionCommande({
+    lignes: p.lignes.map((l) => ({ prix: l.prix, quantite: l.quantite, produit: parId.get(l.produitId) ?? null })),
+    montantTotal: commande.montantTotal, montantLivraison: commande.montantLivraison,
+    tauxCommission: p.tauxCommission, tauxBoutiquePoints: programme.valeurCommission, devise: commande.devise,
+  });
+  if (montant <= 0) return 0;
+
+  try {
+    await prisma.$transaction([
+      prisma.commissionAffilie.create({
+        data: { tenantId: commande.tenantId, affilieId: affilie.id, commandeId: commande.id, montantCommission: montant, valeurCommande: commande.montantTotal, devise: commande.devise, statut: "pending" },
+      }),
+      prisma.affilie.update({ where: { id: affilie.id }, data: { conversions: { increment: 1 }, commissionTotal: { increment: montant }, commissionPending: { increment: montant } } }),
+    ]);
+  } catch (e) {
+    // Finalisation rejouée en même temps : l'autre appel a enregistré la commission.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      const autre = await prisma.commissionAffilie.findUnique({ where: { commandeId: commande.id } });
+      return autre?.montantCommission ?? 0;
+    }
+    throw e;
+  }
+  return montant;
 }
 
 // ─── Gains de l'affilié ─────────────────────────────────────────────────────

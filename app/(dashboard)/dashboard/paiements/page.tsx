@@ -2,6 +2,7 @@
 import { auth } from "@/lib/auth";
 import { exigerModule } from "@/lib/permissions-server";
 import { prisma } from "@/lib/prisma";
+import { chiffreAffaires } from "@/lib/ventes";
 import { redirect } from "next/navigation";
 import { formatMontant, formatDate } from "@/lib/utils";
 import { CreditCard, TrendingUp, Clock, CheckCircle2, Wallet, ArrowDownLeft, ArrowUpRight } from "lucide-react";
@@ -43,7 +44,7 @@ export default async function PaiementsPage() {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
   if (!tenant) redirect("/inscription");
 
-  const [commandes, wallet, commissions, retraits] = await Promise.all([
+  const [commandes, wallet, commissions, retraits, ventes, enAttente, totalCommissions] = await Promise.all([
     prisma.commande.findMany({
       where: { tenantId },
       include: { client: { select: { nom: true } } },
@@ -53,12 +54,13 @@ export default async function PaiementsPage() {
     prisma.wallet.findUnique({ where: { tenantId } }),
     prisma.commission.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 8 }),
     prisma.retrait.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 8 }),
+    // Totaux sur toutes les ventes, pas sur les dernières lignes affichées.
+    chiffreAffaires({ tenantId }),
+    prisma.commande.count({ where: { tenantId, paiementStatut: "pending", statut: { not: "annulee" } } }),
+    prisma.commission.aggregate({ where: { tenantId, statut: { in: ["captured", "paid"] } }, _sum: { montantCommission: true } }),
   ]);
 
-  const completed  = commandes.filter(c => c.paiementStatut === "completed");
-  const pending    = commandes.filter(c => c.paiementStatut === "pending");
-  const totalPercu = completed.reduce((s, c) => s + c.montantTotal, 0);
-  const totalComm  = commissions.reduce((s, c) => s + c.montantCommission, 0);
+  const totalComm  = totalCommissions._sum.montantCommission ?? 0;
 
   const devise = tenant.devise;
 
@@ -77,8 +79,8 @@ export default async function PaiementsPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: "Solde wallet", value: formatMontant(wallet?.solde ?? 0, devise), icon: Wallet, color: "#F5A623", bg: "#fffbeb" },
-          { label: "Paiements en attente", value: String(pending.length), icon: Clock, color: "#6366f1", bg: "#eef2ff" },
-          { label: "Total perçu", value: formatMontant(totalPercu, devise), icon: CheckCircle2, color: "#059669", bg: "#ecfdf5" },
+          { label: "Paiements en attente", value: String(enAttente), icon: Clock, color: "#6366f1", bg: "#eef2ff" },
+          { label: "Chiffre d’affaires encaissé", value: formatMontant(ventes.ca, devise), icon: CheckCircle2, color: "#059669", bg: "#ecfdf5" },
           { label: "Commissions Axso", value: formatMontant(totalComm, devise), icon: TrendingUp, color: "#dc2626", bg: "#fef2f2" },
         ].map((m) => (
           <div key={m.label} className="bg-white border border-gray-100 rounded-2xl p-5">
@@ -103,7 +105,7 @@ export default async function PaiementsPage() {
             <h2 className="font-bold text-gray-900">{t("Mon Wallet Axso")}</h2>
           </div>
           <div className="bg-gradient-to-br from-[#F5A623] to-[#e8950f] rounded-2xl p-5 text-white mb-4">
-            <p className="text-sm opacity-75 mb-1">{t("Solde disponible")}</p>
+            <p className="text-sm opacity-75 mb-1">{t("Solde (ventes en séquestre comprises)")}</p>
             <p className="text-3xl font-bold">{formatMontant(wallet?.solde ?? 0, devise)}</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
@@ -127,7 +129,7 @@ export default async function PaiementsPage() {
       <div className="bg-white border border-gray-100 rounded-2xl overflow-hidden">
         <div className="p-5 border-b border-gray-100 flex items-center justify-between flex-wrap gap-2">
           <h2 className="font-bold text-gray-900">{t("Transactions")}</h2>
-          <span className="text-xs text-gray-400">{completed.length}{" "}{t("complétées ·")}{" "}{pending.length}{" "}{t("en attente")}</span>
+          <span className="text-xs text-gray-400">{ventes.nb}{" "}{t("complétées ·")}{" "}{enAttente}{" "}{t("en attente")}</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

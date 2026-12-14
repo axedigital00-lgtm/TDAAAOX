@@ -14,6 +14,7 @@ import FormationManager from "@/components/dashboard/FormationManager";
 import { FichiersLivres, NouvelleVersion, PrevenirAcheteurs } from "@/components/dashboard/FichiersLivresManager";
 import FaqManager, { type FaqItem } from "@/components/dashboard/FaqManager";
 import ChampsCommandeManager, { type ChampCommande } from "@/components/dashboard/ChampsCommandeManager";
+import { PropositionStella } from "@/components/dashboard/produits/PropositionStella";
 import PublicationAssistant from "@/components/dashboard/PublicationAssistant";
 import { PageHeader } from "@/components/dashboard/design-system/components/PageHeader";
 import { MappedBadge, productBadge } from "@/components/dashboard/design-system/components/Badge";
@@ -421,8 +422,15 @@ export default function EditProduitPage() {
         primaryAction={{ content: tr("Enregistrer"), onAction: () => sauvegarder(), loading: saving }}
       />
 
-      {/* ── Sélecteur de type ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* Stella reconnaît le produit et propose bouton d'achat et champs de commande : appliqués après accord. */}
+      <PropositionStella produitId={id} onApplique={({ bouton, champs }) => {
+        const regles = { texteBoutonAchat: bouton, champsCommande: champs };
+        setFormState((f) => ({ ...f, ...regles }));
+        setReference((r) => (r ? JSON.stringify({ ...JSON.parse(r), ...regles }) : r)); // déjà enregistré
+      }} />
+
+      {/* ── Sélecteur de type ── absent pour une formation, une licence, un service… : changer de type perdrait leur contenu. */}
+      {TYPES_PRODUIT.some((x) => x.id === form.type) && <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {TYPES_PRODUIT.map(t => {
           const Icone = t.icon;
           const actif = form.type === t.id;
@@ -450,7 +458,7 @@ export default function EditProduitPage() {
             </button>
           );
         })}
-      </div>
+      </div>}
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] xl:grid-cols-[minmax(0,1fr)_400px] gap-6">
         {/* ── Colonne principale ── */}
@@ -874,6 +882,7 @@ export default function EditProduitPage() {
               <h2 className="text-[13px] font-semibold text-[#111111]">{tr("Champs personnalisés à la commande")}</h2>
             </div>
             <ChampsCommandeManager
+              key={JSON.stringify(form.champsCommande)}
               produitId={id}
               initial={form.champsCommande}
             />

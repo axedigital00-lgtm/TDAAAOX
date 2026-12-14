@@ -43,8 +43,8 @@ export default async function Revenus({ searchParams }: { searchParams: Promise<
 
   // ─── Courbe du revenu
   const duree = f.cur.fin - f.cur.debut, n = 12, pas = duree / n;
-  const com = serie(v, "revenu_commissions", f.cur, n), abo = serie(v, "revenu_abonnements", f.cur, n);
-  const courbe = com.map((x, i) => ({ x: libelleX(f.cur.debut + pas * (i + 1), duree), commissions: x ?? 0, abonnements: abo[i] ?? 0 }));
+  const com = serie(v, "revenu_commissions", f.cur, n), abo = serie(v, "revenu_abonnements", f.cur, n), aut = serie(v, "revenu_autres", f.cur, n);
+  const courbe = com.map((x, i) => ({ x: libelleX(f.cur.debut + pas * (i + 1), duree), commissions: x ?? 0, abonnements: abo[i] ?? 0, autres: aut[i] ?? 0 }));
 
   // ─── Plans
   const plans = analysePlans(v, f.cur);
@@ -88,7 +88,7 @@ export default async function Revenus({ searchParams }: { searchParams: Promise<
 
       <section id="kpis" aria-label={t("Indicateurs de revenu")} className="space-y-2 scroll-mt-20">
         <h2 className="cc-eyebrow">{t("Revenu")}</h2>
-        <GrilleKpi colonnes={6}>{[M("mrr"), M("arr"), M("arpu"), M("ltv"), M("cac"), M("revenu"), K(net), M("revenu_commissions"), M("revenu_abonnements"), M("cout_ia"), M("nrr"), M("churn")]}</GrilleKpi>
+        <GrilleKpi colonnes={6}>{[M("mrr"), M("arr"), M("arpu"), M("ltv"), M("cac"), M("revenu"), K(net), M("revenu_commissions"), M("revenu_abonnements"), M("revenu_autres"), M("cout_ia"), M("nrr"), M("churn")]}</GrilleKpi>
         {ds.manques.includes("marketing") && <p className="cc-faint text-[11.5px]">{t("CAC indisponible : les dépenses marketing ne sont pas encore enregistrées dans Axso.")}</p>}
         <h2 className="cc-eyebrow pt-2">{t("Mouvements du MRR")}</h2>
         <GrilleKpi>{mouvements.map(K)}</GrilleKpi>
@@ -103,9 +103,9 @@ export default async function Revenus({ searchParams }: { searchParams: Promise<
             ]} />
           )}
         </Carte>
-        <Carte titre={t("Revenu encaissé")} sousTitre={t("Commissions et abonnements, empilés, par tranche de la période")}>
-          {courbe.every((x) => !x.commissions && !x.abonnements) ? <EtatVide titre={t("Aucun revenu sur la période")} explication={t("Ni commission sur paiement en ligne ni paiement d'abonnement.")} />
-            : <Courbes donnees={courbe} series={[{ cle: "commissions", nom: t("Commissions") }, { cle: "abonnements", nom: t("Abonnements") }]} format="xaf" empile />}
+        <Carte titre={t("Revenu encaissé")} sousTitre={t("Commissions, abonnements, coins et domaines, empilés, par tranche de la période")}>
+          {courbe.every((x) => !x.commissions && !x.abonnements && !x.autres) ? <EtatVide titre={t("Aucun revenu sur la période")} explication={t("Ni commission sur paiement en ligne ni paiement d'abonnement.")} />
+            : <Courbes donnees={courbe} series={[{ cle: "commissions", nom: t("Commissions") }, { cle: "abonnements", nom: t("Abonnements") }, { cle: "autres", nom: t("Coins et domaines") }]} format="xaf" empile />}
         </Carte>
       </div>
 

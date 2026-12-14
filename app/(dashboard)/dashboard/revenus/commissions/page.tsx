@@ -9,6 +9,7 @@ const STATUT_COMMISSION: Record<string, { label: string; color: string }> = {
   pending:  { label: "En attente",   color: "#f59e0b" },
   captured: { label: "Capturée",     color: "#10b981" },
   paid:     { label: "Payée",        color: "#F5A623" },
+  remboursee: { label: "Remboursée",  color: "#6b7280" },
   disputed: { label: "En litige",    color: "#ef4444" },
 };
 
@@ -28,7 +29,9 @@ export default async function CommissionsPage() {
     orderBy: { createdAt: "desc" },
   });
 
-  const totalCommissions  = commissions.reduce((s, c) => s + c.montantCommission, 0);
+  // Une vente remboursée reste listée mais ne compte plus.
+  const comptees = commissions.filter((c) => c.statut !== "remboursee");
+  const totalCommissions  = comptees.reduce((s, c) => s + c.montantCommission, 0);
   const capturees         = commissions.filter((c) => c.statut === "captured" || c.statut === "paid").reduce((s, c) => s + c.montantCommission, 0);
   const montantMarchand   = commissions.filter((c) => c.statut === "captured" || c.statut === "paid").reduce((s, c) => s + c.montantMarchand, 0);
 
@@ -46,17 +49,17 @@ export default async function CommissionsPage() {
         <div className="bg-white border border-gray-100 rounded-2xl p-5">
           <p className="text-gray-400 text-xs mb-2">{t("Total commissions Axso")}</p>
           <p className="text-xl font-bold text-red-400">{formatMontant(totalCommissions, tenant.devise)}</p>
-          <p className="text-gray-600 text-xs mt-1">{commissions.length} transactions</p>
+          <p className="text-gray-600 text-xs mt-1">{comptees.length} transactions</p>
         </div>
         <div className="bg-white border border-gray-100 rounded-2xl p-5">
           <p className="text-gray-400 text-xs mb-2">{t("Vos revenus nets")}</p>
           <p className="text-xl font-bold text-green-400">{formatMontant(montantMarchand, tenant.devise)}</p>
-          <p className="text-gray-600 text-xs mt-1">{t("Après déduction commission")}</p>
+          <p className="text-gray-600 text-xs mt-1">{t("Votre prix, livraison comprise")}</p>
         </div>
         <div className="bg-white border border-gray-100 rounded-2xl p-5 col-span-2 lg:col-span-1">
           <p className="text-gray-400 text-xs mb-2">{t("Commissions capturées")}</p>
           <p className="text-xl font-bold text-[#F5A623]">{formatMontant(capturees, tenant.devise)}</p>
-          <p className="text-gray-600 text-xs mt-1">{t("Livraisons confirmées")}</p>
+          <p className="text-gray-600 text-xs mt-1">{t("Ventes payées en ligne")}</p>
         </div>
       </div>
 
@@ -99,9 +102,9 @@ export default async function CommissionsPage() {
                 return (
                   <tr key={c.id} className="border-b border-[#111] hover:bg-[#151515]">
                     <td className="px-5 py-4 text-[#F5A623] font-mono text-xs">{c.commande.numero}</td>
-                    <td className="px-5 py-4 text-gray-700">{formatMontant(c.montantCommande, tenant.devise)}</td>
-                    <td className="px-5 py-4 text-red-400 font-semibold">{formatMontant(c.montantCommission, tenant.devise)}</td>
-                    <td className="px-5 py-4 text-green-400 font-semibold">{formatMontant(c.montantMarchand, tenant.devise)}</td>
+                    <td className="px-5 py-4 text-gray-700">{formatMontant(c.montantCommande, c.devise)}</td>
+                    <td className="px-5 py-4 text-red-400 font-semibold">{formatMontant(c.montantCommission, c.devise)}</td>
+                    <td className="px-5 py-4 text-green-400 font-semibold">{formatMontant(c.montantMarchand, c.devise)}</td>
                     <td className="px-5 py-4">
                       <span className="text-xs px-2 py-1 rounded-lg" style={{ color: st.color, backgroundColor: `${st.color}15`, border: `1px solid ${st.color}30` }}>
                         {t(st.label)}

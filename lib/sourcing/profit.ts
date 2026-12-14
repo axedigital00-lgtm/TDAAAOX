@@ -11,10 +11,11 @@
 // - le coût d'un produit vient de sa fiche sourcing (coût rendu) ou, à défaut,
 //   de son coût / prix fournisseur ; un produit sans coût compte pour 0 et est
 //   signalé (`lignesSansCout`) ;
-// - le coût de livraison est supposé égal aux frais facturés au client, y
-//   compris pour les commandes refusées (livraison perdue).
+// - le CA est le prix des produits (caMarchand) : les frais de livraison payés par le
+//   client couvrent la course ; une commande refusée coûte ces frais (livraison perdue).
 import { prisma } from "../prisma";
-import { PAIEMENT } from "../commandes";
+import { CHAMPS_CA, PAIEMENT, caMarchand, prixMarchand } from "../commandes";
+import { commissionPrelevee, sommeCA } from "../ventes";
 import { contexteCalcul } from "./acces";
 import { evaluerProduit, ETAPES_GAGNANTES } from "./produit-source";
 
@@ -29,7 +30,7 @@ export async function tableauDeBord(tenantId: string, jours = 30) {
     prisma.commande.findMany({
       where: { tenantId, createdAt: { gte: depuis } },
       select: {
-        id: true, statut: true, paiementStatut: true, methodePaiement: true, montantTotal: true, montantLivraison: true,
+        id: true, statut: true, paiementStatut: true, ...CHAMPS_CA, montantLivraison: true,
         createdAt: true, expedieeAt: true, livreeAt: true,
         lignes: { select: { produitId: true, nom: true, prix: true, quantite: true, produit: { select: { cout: true, prixFournisseur: true } } } },
       },
@@ -37,7 +38,7 @@ export async function tableauDeBord(tenantId: string, jours = 30) {
     prisma.produitSource.findMany({ where: { tenantId } }),
     // Campagne n'a pas d'historique journalier, seulement une dépense cumulée : elle est répartie plus bas au prorata des jours de la période.
     prisma.campagne.findMany({ where: { tenantId, depense: { gt: 0 } }, select: { depense: true, statut: true, dateDebut: true, dateFin: true, createdAt: true, updatedAt: true } }),
-    prisma.commission.aggregate({ where: { tenantId, createdAt: { gte: depuis }, commande: { paiementStatut: PAIEMENT.PAYE } }, _sum: { montantCommission: true } }),
+    commissionPrelevee({ tenantId, createdAt: { gte: depuis } }),
     prisma.retourRMA.findMany({ where: { tenantId, createdAt: { gte: depuis }, statut: { in: ["accepte", "clos"] } }, select: { montant: true, commande: { select: { paiementStatut: true } } } }),
     prisma.analytics.count({ where: { tenantId, type: "page_view", date: { gte: depuis } } }),
     prisma.commandeFournisseur.findMany({ where: { tenantId, createdAt: { gte: depuis }, statut: { in: ["expedie", "livre"] } }, select: { createdAt: true, updatedAt: true } }),
@@ -69,8 +70,8 @@ export async function tableauDeBord(tenantId: string, jours = 30) {
     const jour = parJour.get(c.createdAt.toISOString().slice(0, 10));
     if (jour && c.statut !== "annulee") jour.commandes++;
     if (c.paiementStatut !== PAIEMENT.PAYE) continue;
-    let coutCommande = c.montantLivraison;
-    postes.livraison += c.montantLivraison;
+    // Les frais de livraison payés par le client ne sont ni une vente ni un coût : ils couvrent la course.
+    let coutCommande = 0;
     for (const l of c.lignes) {
       const s = coutSource.get(l.produitId);
       const u = s ?? { produit: l.produit.cout ?? l.produit.prixFournisseur ?? 0, transport: 0, taxes: 0 };
@@ -81,10 +82,10 @@ export async function tableauDeBord(tenantId: string, jours = 30) {
       const coutLigne = (u.produit + u.transport + u.taxes) * l.quantite;
       coutCommande += coutLigne;
       const p = parProduit.get(l.produitId) ?? { produitId: l.produitId, nom: l.nom, quantite: 0, ca: 0, cout: 0 };
-      p.quantite += l.quantite; p.ca += l.prix * l.quantite; p.cout += coutLigne;
+      p.quantite += l.quantite; p.ca += prixMarchand(l.prix * l.quantite, c); p.cout += coutLigne;
       parProduit.set(l.produitId, p);
     }
-    if (jour) { jour.ca += c.montantTotal; jour.couts += coutCommande; }
+    if (jour) { jour.ca += caMarchand(c); jour.couts += coutCommande; }
   }
   postes.livraison += refusees.reduce((s, c) => s + c.montantLivraison, 0);
   // Part de la dépense cumulée de chaque campagne tombant dans la période (dépense supposée régulière sur sa durée).
@@ -95,13 +96,13 @@ export async function tableauDeBord(tenantId: string, jours = 30) {
     const dansPeriode = Math.max(0, fin - Math.max(debut, depuis.getTime()));
     return s + c.depense * Math.min(1, dansPeriode / Math.max(fin - debut, JOUR));
   }, 0));
-  postes.paiements = commissions._sum.montantCommission ?? 0;
+  postes.paiements = commissions;
   // Une commande remboursée est déjà sortie du CA (paiementStatut) : la compter ici la déduirait deux fois.
   // Reste ce qui est rendu sur une vente toujours comptée (avoir, retour partiel).
   postes.retours = retours.reduce((s, r) => s + (r.commande.paiementStatut === PAIEMENT.PAYE ? r.montant ?? 0 : 0), 0);
 
-  const ca = payees.reduce((s, c) => s + c.montantTotal, 0);
-  const gmv = actives.reduce((s, c) => s + c.montantTotal, 0);
+  const ca = sommeCA(payees);
+  const gmv = sommeCA(actives.filter((c) => c.paiementStatut !== PAIEMENT.REMBOURSE && c.paiementStatut !== PAIEMENT.EN_REMBOURSEMENT));
   const totalCouts = Object.values(postes).reduce((s, n) => s + n, 0);
   const benefice = ca - totalCouts;
   const finalisees = livrees.length + refusees.length;

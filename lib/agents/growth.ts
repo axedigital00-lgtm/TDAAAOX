@@ -1,4 +1,5 @@
 // Agent Growth — acquisition clients, parrainage, croissance organique africaine
+import { sommeCA } from "@/lib/ventes";
 import { prisma } from "@/lib/prisma";
 import { emailReel, envoyerEmail } from "@/lib/email";
 import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
@@ -131,7 +132,7 @@ const executeOutil: (tenantId: string) => ToolExecutor = (tenantId) => async (na
           clients_recurrents: clientsRepeat,
           taux_retention: clients.length > 0 ? Math.round((clientsRepeat / clients.length) * 100) : 0,
           total_commandes: commandes.length,
-          panier_moyen: commandes.length > 0 ? Math.round(commandes.reduce((s, c) => s + c.montantTotal, 0) / commandes.length) : 0,
+          panier_moyen: commandes.length > 0 ? Math.round(sommeCA(commandes) / commandes.length) : 0,
           codes_promo_actifs: codesPromo.length,
           leviers_sous_exploites: [
             nouveauxClients < 10 && "Acquisition faible — lancer campagne WhatsApp",

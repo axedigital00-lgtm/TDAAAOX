@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { exigerModule } from "@/lib/permissions-server";
 import { prisma } from "@/lib/prisma";
+import { PAIEMENT, prixMarchand } from "@/lib/commandes";
 import { formatMontant } from "@/lib/utils";
 import { planActif } from "@/lib/abonnement";
 import { aAcces } from "@/lib/plans";
@@ -23,8 +24,16 @@ import { bornesPeriode, serie, nombre, pourcentage, variation, PERIODES, type Pe
 
 const MOYENS: Record<string, string> = {
   mtn_momo: "MTN MoMo", orange_money: "Orange Money", whatsapp_cod: "À la livraison", direct_cod: "À la livraison", cod: "À la livraison",
+  pawapay: "Mobile Money", notchpay: "Mobile Money", mobile_money: "Mobile Money", facture_terme: "À terme",
   especes: "Espèces", caisse: "Espèces", carte: "Carte", wave: "Wave",
 };
+
+// Une vente annulée ou remboursée ne compte plus.
+const RENDUES: string[] = [PAIEMENT.REMBOURSE, PAIEMENT.EN_REMBOURSEMENT];
+const compte = (c: { statut: string; paiementStatut: string }) => c.statut !== "annulee" && !RENDUES.includes(c.paiementStatut);
+/** Majoration Axso du paiement en ligne retirée : sous-total, réduction et total au prix du marchand. */
+const auPrixMarchand = <T extends { montantSousTotal: number; montantReduction: number; montantLivraison: number; montantTotal: number; tauxCommission: number | null; methodePaiement: string }>(l: T[]): T[] =>
+  l.map((c) => { const montantSousTotal = prixMarchand(c.montantSousTotal, c), montantReduction = prixMarchand(c.montantReduction, c); return { ...c, montantSousTotal, montantReduction, montantTotal: montantSousTotal - montantReduction + c.montantLivraison }; });
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
   const session = await auth();
@@ -41,21 +50,21 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const b = bornesPeriode(periode);
   const dans = { gte: b.debut, lt: b.fin }, avant = { gte: b.precedent.debut, lt: b.precedent.fin };
 
-  const champs = { createdAt: true, montantTotal: true, montantSousTotal: true, montantReduction: true, montantLivraison: true, statut: true, paiementStatut: true, canal: true, methodePaiement: true, ville: true, clientId: true } as const;
+  const champs = { createdAt: true, montantTotal: true, montantSousTotal: true, montantReduction: true, montantLivraison: true, tauxCommission: true, statut: true, paiementStatut: true, canal: true, methodePaiement: true, ville: true, clientId: true } as const;
   const [tenant, cmd, cmdPrec, visites, visitesPrec, evenements, lignes, avis] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { devise: true } }),
-    prisma.commande.findMany({ where: { tenantId, createdAt: dans }, select: champs }),
-    prisma.commande.findMany({ where: { tenantId, createdAt: avant }, select: champs }),
+    prisma.commande.findMany({ where: { tenantId, createdAt: dans }, select: champs }).then(auPrixMarchand),
+    prisma.commande.findMany({ where: { tenantId, createdAt: avant }, select: champs }).then(auPrixMarchand),
     prisma.analytics.findMany({ where: { tenantId, type: "page_view", date: dans }, select: { date: true, valeur: true } }),
     prisma.analytics.findMany({ where: { tenantId, type: "page_view", date: avant }, select: { date: true, valeur: true } }),
     prisma.analytics.groupBy({ by: ["type"], where: { tenantId, date: dans }, _sum: { valeur: true } }),
-    prisma.ligneCommande.findMany({ where: { commande: { tenantId, createdAt: dans, statut: { not: "annulee" } } }, select: { nom: true, prix: true, quantite: true } }),
+    prisma.ligneCommande.findMany({ where: { commande: { tenantId, createdAt: dans, statut: { not: "annulee" }, paiementStatut: { notIn: RENDUES } } }, select: { nom: true, prix: true, quantite: true, commande: { select: { tauxCommission: true, methodePaiement: true } } } }),
     prisma.avis.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 4, select: { id: true, note: true, commentaire: true, produit: { select: { nom: true } } } }).catch(() => []),
   ]);
   const devise = tenant?.devise || "XAF";
   const fcfa = devise === "XAF" || devise === "XOF" ? "FCFA" : devise;
 
-  const valides = cmd.filter((c) => c.statut !== "annulee"), validesPrec = cmdPrec.filter((c) => c.statut !== "annulee");
+  const valides = cmd.filter(compte), validesPrec = cmdPrec.filter(compte);
   const payees = valides.filter((c) => c.paiementStatut === "completed"), payeesPrec = validesPrec.filter((c) => c.paiementStatut === "completed");
   const somme = <T,>(l: T[], f: (x: T) => number) => l.reduce((t, x) => t + f(x), 0);
   const brutes = somme(valides, (c) => c.montantSousTotal), brutesPrec = somme(validesPrec, (c) => c.montantSousTotal);
@@ -91,7 +100,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   };
   const parCanal = grouper(valides, canalCommande);
   const parMoyen = grouper(valides, (c) => MOYENS[c.methodePaiement] ?? "Autre");
-  const parProduit = [...lignes.reduce((m, l) => m.set(l.nom, (m.get(l.nom) ?? 0) + l.prix * l.quantite), new Map<string, number>())]
+  const parProduit = [...lignes.reduce((m, l) => m.set(l.nom, (m.get(l.nom) ?? 0) + prixMarchand(l.prix * l.quantite, l.commande)), new Map<string, number>())]
     .map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 5);
   const expediees = cmd.filter((c) => ["livree", "tentative_echouee"].includes(c.statut));
   const refusParVille = grouper(expediees, (c) => c.ville || "Ville inconnue", () => 1).slice(0, 5)
@@ -105,7 +114,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   ];
 
   const kpis = [
-    { t: "Ventes brutes", d: "Somme des sous-totaux des commandes non annulées.", v: formatMontant(brutes, devise), delta: variation(brutes, brutesPrec), serie: s(valides.map((c) => ({ date: c.createdAt, valeur: c.montantSousTotal }))) },
+    { t: "Ventes brutes", d: "Prix de vos produits sur les commandes ni annulées ni remboursées, avant réductions.", v: formatMontant(brutes, devise), delta: variation(brutes, brutesPrec), serie: s(valides.map((c) => ({ date: c.createdAt, valeur: c.montantSousTotal }))) },
     { t: "Taux de clients récurrents", d: "Part des clients de la période ayant passé plus d’une commande.", v: pourcentage(tauxRecurrents, 2), delta: tauxRecurrentsPrec ? variation(tauxRecurrents, tauxRecurrentsPrec) : null, serie: undefined },
     { t: "Commandes traitées", d: "Commandes passées en préparation, expédiées ou livrées.", v: nombre(traitees.length), delta: variation(traitees.length, traiteesPrec.length), serie: s(traitees.map((c) => ({ date: c.createdAt }))) },
     { t: "Commandes", d: "Commandes non annulées passées sur la période.", v: nombre(valides.length), delta: variation(valides.length, validesPrec.length), serie: s(valides.map((c) => ({ date: c.createdAt }))) },

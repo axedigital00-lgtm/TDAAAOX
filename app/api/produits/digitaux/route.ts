@@ -1,4 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
+import { demanderFicheComplete } from "@/lib/fiche-complete";
+import { traiterVisuels } from "@/lib/visuels-ia/service";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { slugify } from "@/lib/utils";
@@ -100,6 +102,9 @@ export async function POST(req: NextRequest) {
       await prisma.parcoursProduit.create({ data: { produitId: produit.id } });
     }
 
+    // Fiche produit complète composée d'office, comme pour un produit physique (lib/fiche-complete.ts).
+    await demanderFicheComplete(tenantId, produit.id).catch(() => null);
+    after(() => traiterVisuels({ tenantId, dureeMs: 50_000 }).then(() => undefined));
     return NextResponse.json({ produit }, { status: 201 });
   } catch (err) {
     console.error("[api/produits/digitaux POST]", err);

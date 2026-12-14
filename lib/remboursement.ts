@@ -144,9 +144,11 @@ async function rembourserEnLigne(commande: { id: string; numero: string; tenantI
     await compterVentes(tx, commande.id, -1);
     await libererCommande(tx, { commandeId: commande.id, motif: `Remboursement #${commande.numero}`, restock });
     // Part du marchand et commission Axso retirées des portefeuilles ; la vente sort du séquestre.
+    const commission = await tx.commission.findUnique({ where: { commandeId: commande.id }, select: { montantCommission: true } });
+    await tx.commission.updateMany({ where: { commandeId: commande.id }, data: { statut: "remboursee" } });
     const ecritures = await tx.walletTransaction.findMany({ where: { commandeId: commande.id, type: { in: ["CREDIT", "COMMISSION"] }, reference: `pawapay:${paiement.id}` } });
     for (const e of ecritures) {
-      await tx.wallet.update({ where: { id: e.walletId }, data: { solde: { decrement: e.montant }, totalRecu: { decrement: e.montant }, ...(e.type === "COMMISSION" ? { totalCommission: { decrement: e.montant } } : {}) } });
+      await tx.wallet.update({ where: { id: e.walletId }, data: { solde: { decrement: e.montant }, totalRecu: { decrement: e.montant }, totalCommission: { decrement: e.type === "COMMISSION" ? e.montant : commission?.montantCommission ?? 0 } } });
       await tx.walletTransaction.create({ data: { walletId: e.walletId, type: "REMBOURSEMENT", montant: -e.montant, devise: e.devise, commandeId: commande.id, reference: `remboursement:${e.id}`, description: `Remboursement client #${commande.numero}` } });
       if (e.type === "CREDIT") await tx.walletTransaction.update({ where: { id: e.id }, data: { disponibleLe: null } });
     }

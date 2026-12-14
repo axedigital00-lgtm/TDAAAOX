@@ -72,7 +72,7 @@ export async function traiterTachesEnAttente(tenantId: string, limitParAgent = 5
         const direct = config.buildExecutor(tenantId);
         // Tâche autonome (cron) : une action sensible devient une demande d'accord dans la bulle Stella.
         const executor: ToolExecutor = (nom, args, tid) =>
-          estSensible(nom) ? demanderConfirmation(tid, nom, args, agentId) : direct(nom, args, tid);
+          estSensible(nom, args) ? demanderConfirmation(tid, nom, args, agentId) : direct(nom, args, tid);
         const result = await runAgent(
           config.prompt,
           [{ role: "user", content: message }],

@@ -68,7 +68,7 @@ export default async function AdminFinancesPage() {
           <Receipt size={15} style={{ color: "#F5A623" }} />
           {tx("Ce qu'Axso garde réellement")}
         </h2>
-        <p className="text-xs mb-5" style={{ color: "#AAAAAA" }}>{tx("Le prestataire de paiement prélève son frais de traitement sur chaque paiement — jamais sur le vendeur, toujours sur la commission Axso.")}</p>
+        <p className="text-xs mb-5" style={{ color: "#AAAAAA" }}>{tx("pawaPay retire ses frais sur la commission d'Axso, jamais sur la part du vendeur. Il ne transmet pas leur montant : ceux des ventes récentes ne sont pas déduits ici, reporte-toi au relevé pawaPay.")}</p>
         <div className="grid sm:grid-cols-3 gap-4">
           <div>
             <p className="text-lg font-bold" style={{ color: "#ffffff" }}>{formatMontant(revenuCapture, "XAF")}</p>
@@ -76,11 +76,11 @@ export default async function AdminFinancesPage() {
           </div>
           <div>
             <p className="text-lg font-bold" style={{ color: "#DC2626" }}>−{formatMontant(fraisTotal, "XAF")}</p>
-            <p className="text-xs mt-1" style={{ color: "#AAAAAA" }}>{tx("Frais de paiement prélevés")}</p>
+            <p className="text-xs mt-1" style={{ color: "#AAAAAA" }}>{tx("Frais de paiement connus")}</p>
           </div>
           <div>
             <p className="text-lg font-bold" style={{ color: "#16A34A" }}>{formatMontant(revenuNetReel, "XAF")}</p>
-            <p className="text-xs mt-1" style={{ color: "#AAAAAA" }}>{tx("Commission nette réelle (dans le wallet)")}</p>
+            <p className="text-xs mt-1" style={{ color: "#AAAAAA" }}>{tx("Commission après frais connus")}</p>
           </div>
         </div>
       </div>
@@ -88,7 +88,7 @@ export default async function AdminFinancesPage() {
       {/* KPIs financiers */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {[
-          { label: "Revenus capturés", value: formatMontant(revenuCapture, "XAF"), icon: TrendingUp, color: "#16A34A", desc: "Commissions libérées" },
+          { label: "Revenus capturés", value: formatMontant(revenuCapture, "XAF"), icon: TrendingUp, color: "#16A34A", desc: "Ventes payées en ligne, hors remboursées" },
           { label: "En attente", value: formatMontant(revenuPending, "XAF"), icon: AlertCircle, color: "#D97706", desc: "Après livraison" },
         ].map((k, i) => {
           const Icon = k.icon;

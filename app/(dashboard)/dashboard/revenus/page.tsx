@@ -2,6 +2,8 @@
 import { auth } from "@/lib/auth";
 import { exigerModule } from "@/lib/permissions-server";
 import { prisma } from "@/lib/prisma";
+import { CHAMPS_CA, caMarchand } from "@/lib/commandes";
+import { commissionPrelevee, sommeCA } from "@/lib/ventes";
 import { redirect } from "next/navigation";
 import { formatMontant } from "@/lib/utils";
 import Link from "next/link";
@@ -26,33 +28,28 @@ export default async function RevenusPage() {
   const debut7j = new Date();
   debut7j.setDate(debut7j.getDate() - 7);
 
-  const [commandes30j, commandes7j, commissions] = await Promise.all([
+  const [commandes30j, totalCommissions] = await Promise.all([
     prisma.commande.findMany({
       where: { tenantId, createdAt: { gte: debut30j }, paiementStatut: "completed" },
-      select: { montantTotal: true, createdAt: true },
+      select: { ...CHAMPS_CA, createdAt: true },
+      orderBy: { createdAt: "asc" },
     }),
-    prisma.commande.findMany({
-      where: { tenantId, createdAt: { gte: debut7j }, paiementStatut: "completed" },
-      select: { montantTotal: true },
-    }),
-    prisma.commission.findMany({
-      where: { tenantId },
-      select: { montantCommission: true, createdAt: true },
-    }),
+    // Même période que le revenu : déduire les commissions depuis l'ouverture d'un revenu de 30 jours le faussait.
+    commissionPrelevee({ tenantId, createdAt: { gte: debut30j } }),
   ]);
 
-  const revenu30j       = commandes30j.reduce((s, c) => s + c.montantTotal, 0);
-  const revenu7j        = commandes7j.reduce((s, c) => s + c.montantTotal, 0);
-  const totalCommissions = commissions.reduce((s, c) => s + c.montantCommission, 0);
+  const revenu30j       = sommeCA(commandes30j);
+  const revenu7j        = sommeCA(commandes30j.filter((c) => c.createdAt >= debut7j));
   const revenuNet       = revenu30j - totalCommissions;
 
-  // Regrouper par jour (14 derniers jours)
+  // Les 14 derniers jours, jours sans vente compris
   const parJour: Record<string, number> = {};
+  for (let i = 13; i >= 0; i--) parJour[new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10)] = 0;
   commandes30j.forEach((c) => {
     const jour = c.createdAt.toISOString().slice(0, 10);
-    parJour[jour] = (parJour[jour] || 0) + c.montantTotal;
+    if (jour in parJour) parJour[jour] += caMarchand(c);
   });
-  const jours = Object.entries(parJour).slice(-14);
+  const jours = commandes30j.length ? Object.entries(parJour) : [];
   const maxRevenu = Math.max(...jours.map(([, v]) => v), 1);
 
   const metriques = [
@@ -75,7 +72,7 @@ export default async function RevenusPage() {
       value: formatMontant(totalCommissions, tenant.devise),
       icon: TrendingDown,
       accent: "#DC2626",
-      description: "Frais de plateforme",
+      description: "13 % du numérique et affiliés, 30 jours",
     },
     {
       label: "Revenu net",
@@ -197,7 +194,7 @@ export default async function RevenusPage() {
               sign: "+",
               signClass: "bg-[#FFFBEB] text-[#D97706] border border-[#FDE68A]",
               amountClass: "#F5A623",
-              description: "Total des commandes complétées",
+              description: "Prix de vos produits payés, hors livraison",
             },
             {
               label: "Commission Axso",
@@ -205,7 +202,7 @@ export default async function RevenusPage() {
               sign: "−",
               signClass: "bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]",
               amountClass: "#DC2626",
-              description: "Frais de plateforme prélevés",
+              description: "13 % sur les ventes numériques, et les commissions de vos affiliés. Physique : Axso ne retire rien de votre prix.",
             },
             {
               label: "Revenu net",
@@ -257,7 +254,7 @@ export default async function RevenusPage() {
               <ArrowRight size={16} className="text-[#717171] group-hover:text-[#111111] group-hover:translate-x-0.5 transition-all duration-200" />
             </div>
             <div className="mt-4 pt-4 border-t border-[#E8E8E8] flex items-center justify-between">
-              <span className="text-[#717171] text-xs">{t("Total prélevé")}</span>
+              <span className="text-[#717171] text-xs">{t("Prélevé sur 30 jours")}</span>
               <span className="font-bold text-sm font-[family-name:var(--merchant-font)] text-[#7C3AED]">
                 {formatMontant(totalCommissions, tenant.devise)}
               </span>

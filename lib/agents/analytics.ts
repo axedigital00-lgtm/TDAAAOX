@@ -1,4 +1,6 @@
 // Agent Analytics — stats, tendances, rapport business complet
+import { CHAMPS_CA, PAIEMENT, caMarchand } from "@/lib/commandes";
+import { sommeCA } from "@/lib/ventes";
 import { prisma } from "@/lib/prisma";
 import { type AgentTool, type ToolExecutor } from "@/lib/agent-runner";
 
@@ -102,11 +104,11 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
         const [commandes, commandesPrecedent, clients, clientsPrecedent, produits, tenant] = await Promise.all([
           prisma.commande.findMany({
             where: { tenantId, createdAt: { gte: depuis } },
-            select: { montantTotal: true, statut: true, devise: true, montantLivraison: true },
+            select: { ...CHAMPS_CA, statut: true, paiementStatut: true },
           }),
           prisma.commande.findMany({
             where: { tenantId, createdAt: { gte: precedent, lt: depuis } },
-            select: { montantTotal: true, statut: true },
+            select: { ...CHAMPS_CA, statut: true, paiementStatut: true },
           }),
           prisma.client.count({ where: { tenantId, createdAt: { gte: depuis } } }),
           prisma.client.count({ where: { tenantId, createdAt: { gte: precedent, lt: depuis } } }),
@@ -115,9 +117,11 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
         ]);
 
         const confirmees = commandes.filter((c) => ["confirmee", "livree"].includes(c.statut));
-        const ca = confirmees.reduce((s, c) => s + c.montantTotal, 0);
-        const caPrecedent = commandesPrecedent.filter((c) => ["confirmee", "livree"].includes(c.statut)).reduce((s, c) => s + c.montantTotal, 0);
-        const panierMoyen = confirmees.length ? ca / confirmees.length : 0;
+        // CA = commandes payées, prix du marchand (lib/commandes.ts) ; « confirmées » = suivi opérationnel.
+        const payees = commandes.filter((c) => c.paiementStatut === PAIEMENT.PAYE);
+        const ca = sommeCA(payees);
+        const caPrecedent = sommeCA(commandesPrecedent.filter((c) => c.paiementStatut === PAIEMENT.PAYE));
+        const panierMoyen = payees.length ? ca / payees.length : 0;
         const tauxConversion = commandes.length ? (confirmees.length / commandes.length) * 100 : 0;
         const croissanceCa = caPrecedent ? ((ca - caPrecedent) / caPrecedent) * 100 : null;
 
@@ -145,15 +149,15 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
         const jours = joursVersDuree(args.periode);
         const depuis = new Date(Date.now() - jours * 86400000);
         const commandes = await prisma.commande.findMany({
-          where: { tenantId, createdAt: { gte: depuis }, statut: { in: ["confirmee", "livree"] } },
-          select: { montantTotal: true, createdAt: true, devise: true },
+          where: { tenantId, createdAt: { gte: depuis }, paiementStatut: PAIEMENT.PAYE },
+          select: { ...CHAMPS_CA, createdAt: true, devise: true },
           orderBy: { createdAt: "asc" },
         });
 
         const parJour: Record<string, number> = {};
         commandes.forEach((c) => {
           const jour = c.createdAt.toISOString().split("T")[0];
-          parJour[jour] = (parJour[jour] ?? 0) + c.montantTotal;
+          parJour[jour] = (parJour[jour] ?? 0) + caMarchand(c);
         });
 
         const devise = commandes[0]?.devise || "XOF";
@@ -254,11 +258,11 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
         const [commandes30j, commandes7j, clients, produits, tenant] = await Promise.all([
           prisma.commande.findMany({
             where: { tenantId, createdAt: { gte: depuis30j } },
-            select: { montantTotal: true, statut: true, devise: true },
+            select: { ...CHAMPS_CA, statut: true, paiementStatut: true },
           }),
           prisma.commande.findMany({
             where: { tenantId, createdAt: { gte: depuis7j } },
-            select: { montantTotal: true, statut: true },
+            select: { ...CHAMPS_CA, statut: true, paiementStatut: true },
           }),
           prisma.client.aggregate({ where: { tenantId }, _count: true, _sum: { totalDepense: true } }),
           prisma.produit.findMany({
@@ -271,9 +275,8 @@ const executeOutil: ToolExecutor = async (nom, args, tenantId) => {
         ]);
 
         const conf30j = commandes30j.filter((c) => ["confirmee", "livree"].includes(c.statut));
-        const conf7j = commandes7j.filter((c) => ["confirmee", "livree"].includes(c.statut));
-        const ca30j = conf30j.reduce((s, c) => s + c.montantTotal, 0);
-        const ca7j = conf7j.reduce((s, c) => s + c.montantTotal, 0);
+        const ca30j = sommeCA(commandes30j.filter((c) => c.paiementStatut === PAIEMENT.PAYE));
+        const ca7j = sommeCA(commandes7j.filter((c) => c.paiementStatut === PAIEMENT.PAYE));
 
         return {
           succes: true,

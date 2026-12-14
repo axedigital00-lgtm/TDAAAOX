@@ -11,6 +11,7 @@
 // Constructeur, pour toutes les boutiques existantes sans migration.
 import { parse, type HTMLElement as El } from "node-html-parser";
 import type { BlockNode, ThemeConfig } from "./theme-config";
+import { texteNumerique } from "./textes-numeriques";
 import { MANIFESTE_LIBRAIRIE } from "./axso-design-manifest";
 import { echapperHtml as echapper } from "@/lib/utils";
 
@@ -236,6 +237,10 @@ function adapterDigital(racine: El, slug: string) {
     a.setAttribute("href", `/${slug}/mon-compte`);
     a.setAttribute("data-axs-achats", "");
     a.set_content(`Mes achats${ids.join("")}`);
+  }
+  for (const el of racine.querySelectorAll("*")) {
+    if (["SCRIPT", "STYLE"].includes(el.tagName)) continue;
+    for (const n of el.childNodes) if (n.nodeType === 3) { const x = texteNumerique(n.rawText); if (x) (n as any).rawText = echapper(x); }
   }
   const feuilles = racine.querySelectorAll("*").filter((el) => {
     if (["SCRIPT", "STYLE"].includes(el.tagName)) return false;

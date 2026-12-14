@@ -1,11 +1,11 @@
 // Icône d'un avantage (confiance, points forts) : les émojis enregistrés dans les boutiques
 // (📦 🔒 ⚡…) faisaient « généré par IA » ; ils sont rendus en icônes sobres à trait fin.
 // Une image (URL) reste une image ; un émoji sans équivalent prend l'étincelle (jamais de pastille vide).
-import { Package, Lock, RotateCcw, MessageCircle, Zap, Truck, BadgeCheck, Star, Leaf, Gift, Clock, Phone, Heart, ShieldCheck, CreditCard, MapPin, Sparkles, Gem, type LucideIcon } from "lucide-react";
+import { Package, Lock, RotateCcw, MessageCircle, MonitorSmartphone, Zap, Truck, BadgeCheck, Star, Leaf, Gift, Clock, Phone, Heart, ShieldCheck, CreditCard, MapPin, Sparkles, Gem, type LucideIcon } from "lucide-react";
 
 const ICONES: [RegExp, LucideIcon][] = [
   [/📦|🛍/, Package], [/🔒|🔐/, Lock], [/↩|🔄|🔁/, RotateCcw], [/💬|📩|✉/, MessageCircle],
-  [/⚡/, Zap], [/🚚|🚛|🛵/, Truck], [/✅|✔|🏅|🎖/, BadgeCheck], [/⭐|🌟/, Star], [/🌿|🌱|🍃/, Leaf],
+  [/💻|🖥/, MonitorSmartphone], [/⚡/, Zap], [/🚚|🚛|🛵/, Truck], [/✅|✔|🏅|🎖/, BadgeCheck], [/⭐|🌟/, Star], [/🌿|🌱|🍃/, Leaf],
   [/🎁/, Gift], [/⏱|⏰|🕒/, Clock], [/📞|📱/, Phone], [/❤|💖|💝/, Heart], [/🛡/, ShieldCheck],
   [/💳|💰|💵/, CreditCard], [/📍/, MapPin], [/💎|💍/, Gem], [/✨/, Sparkles],
 ];

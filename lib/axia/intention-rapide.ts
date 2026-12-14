@@ -29,7 +29,8 @@ const EXTRAS: Record<string, string[]> = {
   journal_axia: ["journal", "journal axia"],
   emails: ["email", "e-mails", "mails"],
   abonnement: ["mon abonnement", "forfait"],
-  livraison: ["livraisons"],
+  livraison: ["livraisons", "tarifs de livraison", "frais de livraison"],
+  nouveau_produit_digital: ["nouveau produit digital", "nouveau produit numerique"],
   profil: ["mon profil", "mon compte"],
 };
 const PUBLIQUE = ["boutique publique", "ma boutique en ligne", "boutique en ligne", "vitrine", "ma vitrine", "mon site", "site"];
@@ -51,7 +52,7 @@ const CONSTRUCTEUR = new Map<string, PageEditee>();
 for (const p of PAGES_CONSTRUCTEUR) for (const s of [p.label, p.id, ...(EXTRAS_CONSTRUCTEUR[p.id] ?? [])]) CONSTRUCTEUR.set(norm(s), p.id);
 
 const VERBE = /^(?:(?:stp|svp|s'il te plait|tu peux|peux-tu|est-ce que tu peux)\s+)?(?:ouvre|ouvres|ouvrir|ouvrez|va|vas|aller|allons|emmene|amene|montre|montrer|affiche|afficher|navigue|accede|direction)(?:[- ]?(?:moi|nous))?\s+(.+)$/;
-const ARTICLE = /^(?:(?:a|au|aux|sur|vers|dans|de|du|des|d')\s*)?(?:(?:la|le|les|l'|mes|mon|ma)\s*)?/;
+const ARTICLE = /^(?:(?:a|au|aux|sur|vers|dans|de|du|des)\s+|d'\s*)?(?:(?:la|le|les|mes|mon|ma)\s+|l'\s*)?/;
 const CONTENANT = /^(?:page|onglet|section|rubrique|menu|ecran)\s+(?:(?:de|des|du|d')\s*)?/;
 const POLITESSE = /\s+(?:stp|svp|s'il te plait|merci|please)$/;
 

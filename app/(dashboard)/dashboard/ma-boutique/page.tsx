@@ -50,28 +50,33 @@ export default async function MaBoutiquePage() {
   const tenantId = (session.user as { tenantId?: string })?.tenantId;
   if (!tenantId) redirect("/inscription");
 
-  const [tenant, produits, commandes] = await Promise.all([
+  const [tenant, produits, commandes, tarifs] = await Promise.all([
     prisma.tenant.findUnique({ where: { id: tenantId }, select: {
       nomBoutique: true, slug: true, logoUrl: true, description: true, themeId: true, statut: true,
-      parametresLivraison: true, customDomain: true, domaineActifAt: true, sousDomaineAt: true,
+      parametresLivraison: true, themeConfig: true, customDomain: true, domaineActifAt: true, sousDomaineAt: true,
     } }),
     prisma.produit.count({ where: { tenantId, actif: true } }),
     prisma.commande.count({ where: { tenantId, statut: { not: "annulee" } } }),
+    prisma.reglePort.count({ where: { tenantId, actif: true } }),
   ]);
   if (!tenant) redirect("/inscription");
 
   const t = await getT();
   const livraison = lireReglagesLivraison(tenant.parametresLivraison);
   const enLigne = tenant.statut === "active";
+  // Boutique digitale : pas d'étape « Livraison » dans le parcours guidé, et le produit se crée par type.
+  const digital = (tenant.themeConfig as { modeBoutique?: string } | null)?.modeBoutique === "digital";
   const etapes: Etape[] = [
     { id: "identite", titre: "Donnez une identité à votre boutique", texte: "Ajoutez votre logo et une courte description : vos clients savent tout de suite qui vous êtes.",
       href: "/dashboard/boutique?section=apparence", action: "Ajouter mon logo", fait: !!tenant.logoUrl && !!tenant.description?.trim() },
     { id: "theme", titre: "Choisissez un thème", texte: "Touchez un thème pour le voir en grand avec vos produits, puis « Utiliser ce thème ».",
       href: "/dashboard/themes?guide=1", action: "Choisir un thème", fait: tenant.themeId !== "terre-et-or", guide: "themes" },
-    { id: "produit", titre: "Ajoutez votre premier produit", texte: "Une photo (n'importe quel format), un nom et un prix suffisent pour commencer.",
+    digital ? { id: "produit", titre: "Ajoutez votre premier produit", texte: "Formation, ebook, licence, service… Choisissez le type : Stella vous guide ensuite.",
+      href: "/dashboard/produits/digital/nouveau", action: "Créer mon premier produit", fait: produits > 0 }
+    : { id: "produit", titre: "Ajoutez votre premier produit", texte: "Une photo (n'importe quel format), un nom et un prix suffisent pour commencer.",
       href: "/dashboard/produits/nouveau?guide=1", action: "Ajouter un produit", fait: produits > 0, guide: "produit" },
-    { id: "livraison", titre: "Indiquez vos frais de livraison", texte: "Vos villes ou quartiers et le prix de livraison : le client voit le total avant de commander.",
-      href: "/dashboard/livraison", action: "Régler la livraison", fait: livraison.zones.length > 0 || livraison.frais > 0 || livraison.gratuite },
+    ...(digital ? [] : [{ id: "livraison", titre: "Indiquez vos frais de livraison", texte: "Vos villes ou quartiers et le prix de livraison : le client voit le total avant de commander.",
+      href: "/dashboard/livraison", action: "Régler la livraison", fait: tarifs > 0 || livraison.zones.length > 0 || livraison.frais > 0 || livraison.gratuite }]),
     { id: "publier", titre: "Mettez votre boutique en ligne", texte: "Tout est prêt : touchez le bouton, votre boutique est visible par tous. Vous pourrez toujours la modifier ensuite.",
       href: "/dashboard/builder", action: "Terminer et déployer ma boutique", fait: enLigne },
   ];

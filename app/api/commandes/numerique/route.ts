@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
       tenantId: String(b.tenantId), produitId: String(b.produitId), codePromo: b.codePromo ? String(b.codePromo) : null,
       codeAffiliation: b.codeAffiliation ? String(b.codeAffiliation) : null,
       client: { nom: String(b.client.nom ?? ""), email: String(b.client.email ?? ""), telephone: String(b.client.telephone ?? ""), pays: String(b.client.pays ?? "") },
-      origine: req.nextUrl.origin,
+      reponses: b.reponses, origine: req.nextUrl.origin,
     }));
   } catch (e) {
     if (e instanceof ErreurVente) return NextResponse.json({ error: e.message }, { status: e.status });

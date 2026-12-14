@@ -1,4 +1,5 @@
 "use client";
+import { TYPES_NUMERIQUES } from "@/lib/pricing";
 import { grilleAffichage, prixPourQuantite, type VenteGros } from "@/lib/commerce/gros";
 import React, { useState, useEffect, useRef, useContext, createContext } from "react";
 import Link from "next/link";
@@ -45,9 +46,6 @@ const DEFAULT_SECTIONS: ProdSection[] = [
 
 // "addToCart" (ancien bloc « Ajouter au panier ») n'est plus rendu : il n'y a pas de panier.
 const RIGHT_COL = new Set(["info", "variants", "quantity", "trust"]);
-// Types de produits digitaux — pas de stock physique, bouton "télécharger/accéder"
-// plutôt que "panier". Liste propre à la vitrine (voir TYPES_NUMERIQUES dans lib/pricing.ts).
-const TYPES_DIGITAUX = new Set(["digital", "fichier", "formation", "licence"]);
 // Textes qui parlent de livraison physique : hors sujet sur un produit numérique (badges, points forts).
 const PARLE_LIVRAISON = /livr|exp[ée]di|retour|delivery|shipping/i;
 // Sections de contenu qui peuvent rappeler le bouton « Commander » (C2).
@@ -61,6 +59,8 @@ export interface ProductPageClientProps {
     remise: number; stock: number; type: string;
     /** false = quantité non suivie (case « Suivre le stock » décochée) : toujours en vente. Absent = suivi. */
     suivreStock?: boolean;
+    /** Numérique : format, accès et réception, lus en base. */
+    recevez?: { nom: string; valeur: string }[];
     fichierNom: string | null; categorie: string | null; marque: string | null;
     variantes: Variante[]; avis: Avis[];
     collections: { nom: string; slug: string }[]; noteMoyenne: number;
@@ -503,7 +503,7 @@ function FaqSection({ config, accent, surface, digital }: { config: Record<strin
   return (
     <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
       {config.titre && <h3 className="text-2xl font-bold mb-8">{tx(config.titre)}</h3>}
-      <div className="space-y-2 max-w-3xl">
+      <div className="grid gap-2 items-start @min-[900px]:grid-cols-2">
         {items.map((item, i) => (
           <div key={i} className="rounded-2xl overflow-hidden" style={{ background: surface }}>
             <button onClick={() => setOpen(open === i ? null : i)} className="w-full flex items-center justify-between p-5 text-left">
@@ -749,7 +749,7 @@ function Carrousel({ children, accent, largeur = LARGEUR_CARTE }: { children: Re
 function MulticolonneSection({ config, accent, surface, radius }: { config: Record<string, any>; accent: string; surface: string; radius: string }) {
   const tx = useT();
   const cartes: any[] = elementsRemplis("multicolonne", config);
-  const cols = Math.min(4, Math.max(2, Number(config.colonnes) || 3));
+  const cols = Math.min(4, Math.max(2, Math.min(Number(config.colonnes) || 3, cartes.length))); // jamais de colonne vide à droite
   const colsMobile = Number(config.colonnesMobile) === 2 ? 2 : 1;
   return (
     <div className={`py-12 border-t ${classeAlignement(config.alignement)}`} style={{ borderColor: `${accent}10` }}>
@@ -1300,7 +1300,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   const showBreadcrumbs = isOn("info") && infoCfg.breadcrumbs !== false;
   const showBadges      = isOn("info") && infoCfg.badges !== false;
   // Produits digitaux : pas de stock, de quantité ni de livraison physique.
-  const estDigital      = TYPES_DIGITAUX.has(produit.type);
+  const estDigital      = TYPES_NUMERIQUES.has(produit.type);
   // Stock suivi seulement pour le physique (dropshipping : stock chez le fournisseur ; packs : pas de stock)
   // et si le marchand l'a demandé (case « Suivre le stock »).
   const stockSuivi      = produit.type === "physique" && produit.suivreStock !== false;
@@ -1581,7 +1581,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
             <div className="space-y-3">
               {showBadges && badges.length > 0 && (
                 <div className={cfg.disposition === "liste" ? "space-y-2" : "grid gap-2 grid-cols-[repeat(var(--cols-m),minmax(0,1fr))] @min-[640px]:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"}
-                  style={cfg.disposition === "liste" ? undefined : { "--cols": Number(cfg.colonnes) || 3, "--cols-m": Math.min(Number(cfg.colonnes) || 3, 2) } as React.CSSProperties}>
+                  style={cfg.disposition === "liste" ? undefined : { "--cols": badges.length === 4 ? 2 : Math.min(Number(cfg.colonnes) || 3, badges.length), "--cols-m": Math.min(Number(cfg.colonnes) || 3, badges.length, 2) } as React.CSSProperties}>
                   {badges.map((b, i) => (
                     <div key={i} className={cfg.disposition === "liste" ? "flex items-center gap-3 px-4 py-3 rounded-xl" : "flex flex-col items-center gap-1.5 py-3.5 px-2 rounded-xl text-center"} style={{ background: surface }}>
                       {b.icone && <IconeAvantage icone={b.icone} taille={20} couleur={accent} />}
@@ -1589,6 +1589,16 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
                     </div>
                   ))}
                 </div>
+              )}
+              {!!produit.recevez?.length && (
+                <dl className="rounded-xl p-4 space-y-2" style={{ background: surface }}>
+                  <dt className="text-[15px] font-semibold">{tx("Ce que vous recevez")}</dt>
+                  {produit.recevez.map((r) => (
+                    <div key={r.nom} className="flex justify-between gap-4 text-sm">
+                      <dt style={{ opacity: 0.6 }}>{tx(r.nom)}</dt><dd className="font-semibold text-right">{tx(r.valeur)}</dd>
+                    </div>
+                  ))}
+                </dl>
               )}
               {cfg.afficherVendeur !== false && (
                 <div className="rounded-xl p-4" style={{ background: surface }}>
