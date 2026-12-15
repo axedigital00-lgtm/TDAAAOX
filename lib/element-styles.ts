@@ -98,7 +98,7 @@ export function cssElements(styles?: ElementStyles, racine = "", avecImports = t
       const decl = etats[etat] && declarations(etats[etat]!);
       return decl ? `${selecteur}{${decl}}` : "";
     };
-    regles.push(bloc("base"), bloc("hover", `${sel}:hover`));
+    regles.push(bloc("base"), bloc("hover", `${sel}:hover`), margeFond(etats.base, sel));
     for (const [etat, max] of [["tablet", BREAKPOINT_TABLETTE], ["mobile", BREAKPOINT_MOBILE]] as const) {
       const b = bloc(etat);
       if (!b) continue;
@@ -107,6 +107,16 @@ export function cssElements(styles?: ElementStyles, racine = "", avecImports = t
     }
   }
   return (avecImports ? importPolices(policesDe(styles)) : "") + regles.filter(Boolean).join("");
+}
+
+// Bloc avec un arrière-plan (fond, dégradé, image) sans marge intérieure réglée : son contenu
+// collait aux bords. Marge par défaut, comme Shopify : ~16 px sur mobile, jusqu'à 40 px sur PC
+// (cqw = largeur de la page, juste aussi dans l'aperçu). Boutons, liens, textes et images : inchangés.
+const SANS_MARGE_AUTO = "a,button,img,input,select,textarea,span,label,svg,video,h1,h2,h3,h4,h5,h6,p,li";
+function margeFond(s: ElementStyle | undefined, sel: string) {
+  if (!s || !(s.fond || s.degrade || s.imageFond)) return "";
+  if (s.paddingHaut || s.paddingDroite || s.paddingBas || s.paddingGauche) return "";
+  return `${sel}:not(${SANS_MARGE_AUTO}){padding:clamp(16px,4cqw,40px) !important;box-sizing:border-box !important}`;
 }
 
 export function policesDe(styles?: ElementStyles): string[] {

@@ -38,3 +38,11 @@ test("Ombre portée : même CSS pour un élément et pour un bloc du Constructeu
   assert.match(cssElements({ e: { base: { ombre: "forte" } } }, "", false, true), /^e\{box-shadow:0 16px 40px rgba\(0,0,0,0\.24\) !important;\}$/);
   assert.equal(blockStyleToCss({ ombre: { niveau: "legere", couleur: "#F5A623" } }).boxShadow, "0 1px 3px color-mix(in srgb, #F5A623 24%, transparent)");
 });
+
+test("Bloc avec un fond : marge intérieure par défaut (contenu décollé des bords), sauf marge réglée ou bouton", async () => {
+  const { cssElements } = await import("@/lib/element-styles");
+  const css = cssElementsPage({ styles: { [SEL]: { base: { fond: "#0f766e" } } } });
+  assert.ok(css.includes(`${SEL}:not(a,button,`) && css.includes("padding:clamp(16px,4cqw,40px) !important"));
+  assert.ok(!cssElements({ b: { base: { fond: "#0f766e", paddingHaut: "0" } } }, "", false).includes("clamp("));
+  assert.ok(!cssElements({ b: { base: { couleur: "#f00" } } }, "", false).includes("clamp("));
+});

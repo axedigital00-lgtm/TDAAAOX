@@ -1305,7 +1305,6 @@ function SectionTypeSettings({ section, update, boutiqueCreeLe }: { section: Pro
           <FSel label={tr("Largeur (ordinateur)")} value={c.largeur} onChange={v => up({ largeur: v })} opts={[{ v: "petit", l: "Petite" }, { v: "moyen", l: "Moyenne" }, { v: "grand", l: "Grande" }]} />
         </div>
         <FSel label={tr("Image")} value={c.position} onChange={v => up({ position: v })} opts={[{ v: "gauche", l: "À gauche du texte" }, { v: "droite", l: "À droite du texte" }]} />
-        <div className="flex items-center gap-2"><div className="flex-1"><FCol label={tr("Couleur de fond (toute la largeur)")} value={c.couleurFond || "#ffffff"} onChange={v => up({ couleurFond: v })} /></div>{c.couleurFond && <button type="button" onClick={() => up({ couleurFond: "" })} className="text-[12px] text-gray-500 underline">{tr("Aucune")}</button>}</div>
         <FInp label={tr("Légende (petit texte au-dessus du titre)")} value={c.legende || ""} onChange={v => up({ legende: v })} />
         <FInp label={tr("Titre")} value={c.titre || ""} onChange={v => up({ titre: v })} placeholder={tr("Ex. : Comment ça marche ?")} />
         <FRiche label={tr("Texte")} value={c.texte || ""} onChange={v => up({ texte: v })} placeholder={tr("Votre texte ici")} />
@@ -1319,7 +1318,6 @@ function SectionTypeSettings({ section, update, boutiqueCreeLe }: { section: Pro
         <FInp label={tr("Titre (facultatif)")} value={c.titre || ""} onChange={v => up({ titre: v })} />
         <Bascule label={tr("Alterner image à gauche / à droite")} value={c.zigzag !== false} onChange={v => up({ zigzag: v })} />
         <FSel label={tr("Hauteur des images")} value={c.hauteurImage} onChange={v => up({ hauteurImage: v })} opts={HAUTEURS_IMAGE} />
-        <div className="flex items-center gap-2"><div className="flex-1"><FCol label={tr("Couleur de fond (toute la largeur)")} value={c.couleurFond || "#ffffff"} onChange={v => up({ couleurFond: v })} /></div>{c.couleurFond && <button type="button" onClick={() => up({ couleurFond: "" })} className="text-[12px] text-gray-500 underline">{tr("Aucune")}</button>}</div>
         <ListeItems titre={tr("Rangées")} items={c.items || []} onChange={items => up({ items })} nouvel={() => ({ image: "", legende: "", titre: "", texte: "", ctaTexte: "", ctaLien: "" })}
           champs={[{ cle: "image", label: "Image", type: "image" }, { cle: "legende", label: "Légende (petit texte au-dessus du titre)", placeholder: "Ex. : Semaine 1" }, { cle: "titre", label: "Titre", placeholder: "Ex. : Libération du flux" }, { cle: "texte", label: "Texte", type: "riche", placeholder: "Votre texte ici" },
             { cle: "ctaTexte", label: "Bouton (vide = aucun)" }, { cle: "ctaLien", label: "Lien du bouton (vide = catalogue)", placeholder: "https://… ou /produits" }]} />
@@ -1335,7 +1333,6 @@ function SectionTypeSettings({ section, update, boutiqueCreeLe }: { section: Pro
         </div>
         <Bascule label={tr("Carrousel sur mobile")} value={c.carrousel === true} onChange={v => up({ carrousel: v })} />
         <FSel label={tr("Alignement")} value={c.alignement || "gauche"} onChange={v => up({ alignement: v })} opts={ALIGNEMENTS.slice(0, 2)} />
-        <div className="flex items-center gap-2"><div className="flex-1"><FCol label={tr("Couleur de fond (toute la largeur)")} value={c.couleurFond || "#ffffff"} onChange={v => up({ couleurFond: v })} /></div>{c.couleurFond && <button type="button" onClick={() => up({ couleurFond: "" })} className="text-[12px] text-gray-500 underline">{tr("Aucune")}</button>}</div>
         <div className="grid grid-cols-2 gap-2">
           <FSel label={tr("Largeur de l'image")} value={c.largeurImage || "pleine"} onChange={v => up({ largeurImage: v })}
             opts={[{ v: "tiers", l: tr("Un tiers de la colonne") }, { v: "moitie", l: tr("Demi-largeur de la colonne") }, { v: "pleine", l: tr("Largeur complète de la colonne") }]} />

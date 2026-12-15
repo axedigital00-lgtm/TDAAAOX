@@ -677,20 +677,14 @@ function ImageEtTexte({ el, hauteur, largeur, droite, accent, radius, slug, rapp
   );
 }
 
-// Couleur de fond d'une section de contenu : comme Shopify, elle va d'un bord à l'autre de la page
-// (100cqw = largeur de la fiche, juste aussi dans l'aperçu mobile du Constructeur), le contenu reste aligné.
-function FondSection({ couleur, accent, children }: { couleur?: string; accent: string; children: React.ReactNode }) {
-  if (!couleur || !/^#[0-9a-f]{6}$/i.test(couleur)) return <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>{children}</div>;
-  return (
-    <div className="py-12 w-[100cqw] ml-[calc(50%-50cqw)]" style={{ background: couleur }}>
-      <div className="max-w-7xl mx-auto px-4 @min-[640px]:px-6">{children}</div>
-    </div>
-  );
+// Cadre commun des sections de contenu (le fond se règle dans Arrière-plan, lib/element-styles.ts).
+function FondSection({ accent, children }: { accent: string; children: React.ReactNode }) {
+  return <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>{children}</div>;
 }
 
 function ImageTexteSection({ config, accent, radius, slug, rappel }: { config: Record<string, any>; accent: string; radius: string; slug: string; rappel?: React.ReactNode }) {
   return (
-    <FondSection couleur={config.couleurFond} accent={accent}>
+    <FondSection accent={accent}>
       <ImageEtTexte el={config} hauteur={config.hauteur} largeur={config.largeur} droite={config.position === "droite"} accent={accent} radius={radius} slug={slug} rappel={rappel} />
     </FondSection>
   );
@@ -700,7 +694,7 @@ function MultiligneSection({ config, accent, radius, slug }: { config: Record<st
   const tx = useT();
   const lignes: any[] = elementsRemplis("multiligne", config);
   return (
-    <FondSection couleur={config.couleurFond} accent={accent}>
+    <FondSection accent={accent}>
       <div className="space-y-12">
         {config.titre && <h2 className="text-2xl font-bold">{tx(config.titre)}</h2>}
         {lignes.map((el, i) => (
@@ -779,7 +773,7 @@ function MulticolonneSection({ config, accent, surface, radius }: { config: Reco
   const cols = Math.min(4, Math.max(2, Math.min(Number(config.colonnes) || 3, cartes.length))); // jamais de colonne vide à droite
   const colsMobile = Number(config.colonnesMobile) === 2 ? 2 : 1;
   return (
-    <FondSection couleur={config.couleurFond} accent={accent}><div className={classeAlignement(config.alignement)}>
+    <FondSection accent={accent}><div className={classeAlignement(config.alignement)}>
       {config.titre && <h2 className="text-2xl font-bold mb-8">{tx(config.titre)}</h2>}
       <Carrousel accent={accent} largeur={`${colsMobile === 2 ? "w-[46%]" : "w-[82%]"} ${cols === 2 ? "@min-[640px]:w-[calc((100%-1rem)/1.6)]" : cols === 4 ? "@min-[640px]:w-[calc((100%-1rem)/2.3)] @min-[1024px]:w-[calc((100%-3rem)/3.6)]" : "@min-[640px]:w-[calc((100%-1rem)/1.6)] @min-[1024px]:w-[calc((100%-2rem)/2.6)]"}`}>
         {cartes.map((c, i) => {
