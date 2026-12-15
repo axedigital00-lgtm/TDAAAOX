@@ -43,7 +43,7 @@ export async function CommandeExpressWidget({ tenant, produit }: Props) {
     produit: { id: produit.id, nom: produit.nom, prix: produit.prix, image: produit.images[0] ?? null, variantes: (produit.variantes ?? []).map((v) => ({ nom: v.nom, valeur: v.valeur, prix: v.prix })) },
     textes: Object.fromEntries(Object.entries({
       commander: "Commander maintenant", titre: "Commander", fermer: "Fermer", option: "Option", quantite: "Quantité", nom: "Nom complet",
-      telephone: "Téléphone (WhatsApp de préférence)", email: "E-mail (facultatif)", zone: "Ville ou zone de livraison", choisir: "Choisir…", ville: "Ville",
+      telephone: "Numéro de téléphone", email: "E-mail (facultatif)", zone: "Ville ou zone de livraison", choisir: "Choisir…", ville: "Ville",
       quartier: "Quartier", repere: "Repère (facultatif)", repereEx: "Ex. face pharmacie", position: "Partager ma position (facultatif)",
       positionEnCours: "Localisation…", positionOk: "Position partagée", positionKo: "Position refusée : indiquez un repère", total: "Total",
       note: "Paiement à la livraison. Frais de livraison selon votre zone.", valider: "Commander · paiement à la livraison", envoi: "Envoi de la commande…",

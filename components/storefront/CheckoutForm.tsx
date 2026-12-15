@@ -456,20 +456,8 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
 
       </div>
 
-      {/* Pop-up « VOS INFORMATIONS » : les coordonnées de livraison, demandées
-          au moment de commander (bouton WhatsApp ou « Commander maintenant »). */}
-      {popup && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4" style={{ background: "rgba(0,0,0,0.55)" }}
-          onClick={(e) => { if (e.target === e.currentTarget && !loading) setPopup(null); }}
-          onKeyDown={(e) => { if (e.key === "Escape" && !loading) setPopup(null); }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="titre-vos-informations"
-            className="w-full sm:max-w-xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-2xl"
-            style={{ backgroundColor: theme.fond, color: theme.texte }}>
-            <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b" style={{ backgroundColor: theme.fond, borderColor: `${theme.accent}20` }}>
-              <h2 id="titre-vos-informations" className="font-extrabold text-base tracking-[0.12em] flex items-center gap-2"><ClipboardList size={17} />{" "}{t("VOS INFORMATIONS")}</h2>
-              <button type="button" onClick={() => setPopup(null)} disabled={loading} aria-label={t("Fermer")} className="w-9 h-9 rounded-full flex items-center justify-center opacity-60 hover:opacity-100">✕</button>
-            </div>
-            <div className="p-5 space-y-4">
+      {/* Formulaire sur la page même : une seule étape pour commander. */}
+      <div className="space-y-4">
         {/* Formulaire */}
         <div className="rounded-2xl border p-5 space-y-4" style={{ backgroundColor: theme.surface, borderColor: `${theme.accent}20` }}>
           <h2 className="font-bold font-playfair text-base flex items-center gap-2"><ClipboardList size={16} />{" "}{t("Vos informations")}</h2>
@@ -482,12 +470,12 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
                 </div>
               </Field>
             </div>
-            <Field label={t("Téléphone (WhatsApp de préférence)")} required>
+            <Field label={t("Numéro de téléphone")} required>
               <div className="relative">
                 <Phone size={14} className="absolute left-3 top-1/2 -translate-y-1/2 opacity-40" />
                 <input type="tel" value={form.telephone} onChange={e => set("telephone", e.target.value)} placeholder={exempleTelephone(form.pays)} className={inp} style={{ ...inpStyle, paddingLeft: "2.25rem" }} />
               </div>
-              {popup === "en_ligne" && <p className="mt-1.5 text-xs opacity-60">{t("Numéro Mobile Money qui paie ({0}) : vous validerez le paiement sur ce téléphone avec votre code secret.", operateursEnLigne(paysBoutique).join(", "))}</p>}
+              {moyens.enLigne && <p className="mt-1.5 text-xs opacity-60">{t("Numéro Mobile Money qui paie ({0}) : vous validerez le paiement sur ce téléphone avec votre code secret.", operateursEnLigne(paysBoutique).join(", "))}</p>}
             </Field>
             {demanderEmail && (
               <Field label={t("Email (optionnel)")}>
@@ -761,18 +749,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
             </Field>
           </div>
         </div>
-            </div>
-            <div className="sticky bottom-0 px-5 py-4 border-t" style={{ backgroundColor: theme.fond, borderColor: `${theme.accent}20` }}>
-              <button onClick={() => commander(popup)} disabled={loading}
-                className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3"
-                style={popup === "whatsapp" ? { background: "#25D366", color: "#fff" } : { background: theme.accent, color: "#fff" }}>
-                {loading ? <Loader2 size={18} className="animate-spin" /> : popup === "whatsapp" ? <MessageCircle size={18} /> : popup === "en_ligne" ? <Phone size={18} /> : <ClipboardList size={18} />}
-                {loading ? (popup === "en_ligne" ? t("Envoi de la demande de paiement…") : t("Création de la commande…")) : popup === "whatsapp" ? t("Confirmer via WhatsApp") : popup === "en_ligne" ? t("Payer par Mobile Money") : t("Confirmer la commande")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </div>
 
       {/* Récap + CTA */}
       <div>
@@ -781,7 +758,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
 
           {moyens.enLigne && (
             <div className="space-y-1.5">
-              <button onClick={() => setPopup("en_ligne")} disabled={loading}
+              <button onClick={() => commander("en_ligne")} disabled={loading}
                 className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg"
                 style={{ background: theme.accent, color: "#fff" }}>
                 {loadingCanal === "en_ligne" ? <Loader2 size={18} className="animate-spin" /> : <Phone size={18} />}
@@ -792,7 +769,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
           )}
 
           {moyens.whatsapp && (
-            <button onClick={() => setPopup("whatsapp")} disabled={loading}
+            <button onClick={() => commander("whatsapp")} disabled={loading}
               className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg"
               style={{ background: "#25D366", color: "#fff", boxShadow: "0 4px 20px rgba(37,211,102,0.4)" }}>
               {loadingCanal === "whatsapp" ? <Loader2 size={18} className="animate-spin" /> : <MessageCircle size={18} />}
@@ -801,7 +778,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
           )}
 
           {moyens.livraison && (
-            <button onClick={() => setPopup("direct")} disabled={loading}
+            <button onClick={() => commander("direct")} disabled={loading}
               className="w-full py-3.5 rounded-2xl font-bold text-sm transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3 border-2"
               style={{ borderColor: theme.accent, color: theme.accent, background: `${theme.accent}08` }}>
               {loadingCanal === "direct" ? <Loader2 size={16} className="animate-spin" /> : <ClipboardList size={16} />}
@@ -1000,14 +977,6 @@ export function CheckoutForm({ theme, slug, devise, tenantId, nomBoutique, logoU
 
   return (
     <>
-      {/* Badge type en haut */}
-      {!commandee && <div className="max-w-xl mx-auto mb-5">
-        {typePanier === "physique" && (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold" style={{ background: "rgba(16,185,129,0.1)", color: "#10B981", border: "1px solid rgba(16,185,129,0.2)" }}>
-            <Package size={14} />{" "}{paiement?.enLigne ? t("Commande physique") : t("Commande physique · Paiement à la livraison")}
-          </div>
-        )}
-      </div>}
 
       {!commandee && <CodePromo theme={theme} slug={slug} devise={devise} sousTotal={sousTotal} items={items} promo={promo} onChange={setPromo} />}
 
@@ -1026,6 +995,7 @@ function CodePromo({ theme, slug, devise, sousTotal, items, promo, onChange }: {
   const { fmt } = usePrix();
   const [code, setCode] = useState("");
   const [verif, setVerif] = useState(false);
+  const [ouvert, setOuvert] = useState(false); // fermé : aucun code n'est pris en compte
   const appliquer = async () => {
     if (!code.trim()) return;
     setVerif(true);
@@ -1051,6 +1021,13 @@ function CodePromo({ theme, slug, devise, sousTotal, items, promo, onChange }: {
       </div>
     );
   }
+  if (!ouvert) {
+    return (
+      <div className="max-w-xl mx-auto mb-5">
+        <button type="button" onClick={() => setOuvert(true)} className="text-sm font-semibold underline underline-offset-4" style={{ color: theme.accent }}>{t("J'ai un code promo")}</button>
+      </div>
+    );
+  }
   return (
     <div className="max-w-xl mx-auto mb-5 flex gap-2">
       <input value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && appliquer()} placeholder={t("Code promo")} aria-label={t("Code promo")}
@@ -1059,6 +1036,7 @@ function CodePromo({ theme, slug, devise, sousTotal, items, promo, onChange }: {
         style={{ background: `${theme.accent}15`, color: theme.accent }}>
         {verif ? <Loader2 size={15} className="animate-spin" /> : t("Appliquer")}
       </button>
+      <button type="button" onClick={() => { setOuvert(false); setCode(""); }} aria-label={t("Fermer")} className="h-11 px-2 text-sm opacity-60 hover:opacity-100">✕</button>
     </div>
   );
 }

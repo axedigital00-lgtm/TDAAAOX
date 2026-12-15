@@ -24,7 +24,7 @@ export const CHAMPS_BASE = ["nom", "telephone", "email", "ville", "quartier", "r
 export type ChampBase = (typeof CHAMPS_BASE)[number];
 export const CHAMPS_FIXES: ChampBase[] = ["nom", "telephone", "ville"];
 export const LIBELLES_DEFAUT: Record<ChampBase, string> = {
-  nom: "Nom complet", telephone: "Téléphone (WhatsApp de préférence)", email: "E-mail (facultatif)", ville: "Ville ou zone de livraison",
+  nom: "Nom complet", telephone: "Numéro de téléphone", email: "E-mail (facultatif)", ville: "Ville ou zone de livraison",
   quartier: "Quartier", repere: "Repère (facultatif)", position: "Partager ma position (facultatif)",
 };
 

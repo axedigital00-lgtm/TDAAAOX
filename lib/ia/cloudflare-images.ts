@@ -23,12 +23,13 @@ export async function usageImagesDuJour(tenantId?: string) {
   return { unites: u._sum.entree ?? 0, images: u._sum.images ?? 0 };
 }
 
-async function appeler(modele: "flux-2-klein-4b" | "flux-1-schnell", prompt: string, largeur: number, hauteur: number) {
+async function appeler(modele: "flux-2-klein-4b" | "flux-1-schnell", prompt: string, largeur: number, hauteur: number, reference?: Reference) {
   const entetes: Record<string, string> = { Authorization: `Bearer ${process.env.CLOUDFLARE_AI_TOKEN}` };
   let corps: BodyInit;
   if (modele === "flux-2-klein-4b") {
     const f = new FormData();
     f.set("prompt", prompt); f.set("width", String(largeur)); f.set("height", String(hauteur));
+    if (reference) f.set("input_image_0", new Blob([new Uint8Array(reference.donnees)], { type: reference.mime }));
     corps = f;
   } else {
     entetes["Content-Type"] = "application/json";
@@ -83,7 +84,10 @@ async function parRelais(o: { prompt: string; tenantId?: string }, largeur: numb
 }
 
 /** Lève QuotaImages (à reprendre plus tard) ou une erreur de moteur. */
-export async function genererImageCloudflare(o: { prompt: string; largeur?: number; hauteur?: number; tenantId?: string }): Promise<{ donnees: Buffer; mime: string }> {
+/** Photo du produit envoyée par le marchand : FLUX.2 klein s'en sert de modèle (input_image_0). */
+export interface Reference { donnees: Buffer; mime: string }
+
+export async function genererImageCloudflare(o: { prompt: string; largeur?: number; hauteur?: number; tenantId?: string; reference?: Reference }): Promise<{ donnees: Buffer; mime: string }> {
   // ponytail: lecture puis appel, sans réservation — quelques images simultanées peuvent dépasser le
   // plafond ; la marge de 500 unités sous les 10 000 gratuites les absorbe.
   const [jour, boutique] = await Promise.all([usageImagesDuJour(), o.tenantId ? usageImagesDuJour(o.tenantId) : null]);
@@ -94,9 +98,11 @@ export async function genererImageCloudflare(o: { prompt: string; largeur?: numb
   const noter = (modele: string, unites: number, ok: boolean) =>
     enregistrerDepense({ tenantId: o.tenantId, action: "image", fournisseur: "cloudflare", modele, entree: unites, images: ok ? 1 : 0, coutUsd: 0, statut: ok ? "ok" : "echec" }).catch(() => {});
   let derniere: unknown;
-  for (const modele of ["flux-2-klein-4b", "flux-1-schnell"] as const) {
+  // Avec une photo de référence : klein avec la photo, puis klein sans elle si elle est refusée, puis schnell.
+  const essais = [...(o.reference ? [["flux-2-klein-4b", o.reference] as const] : []), ["flux-2-klein-4b", undefined] as const, ["flux-1-schnell", undefined] as const];
+  for (const [modele, reference] of essais) {
     try {
-      const { unites, ...image } = await appeler(modele, o.prompt, largeur, hauteur);
+      const { unites, ...image } = await appeler(modele, reference ? `${o.prompt}\n\nThe reference image shows the merchant's real product: keep exactly this product (shape, packaging, colours, label), shown from a different angle and staging that suits this scene. Do not copy the reference photo.` : o.prompt, largeur, hauteur, reference);
       await noter(modele, unites, true);
       await noterAppel("cloudflare_images", { ok: true, unites });
       return image;

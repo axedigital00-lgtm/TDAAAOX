@@ -77,6 +77,9 @@ export function LivraisonPanel() {
     modeLivraison: "livreur_local",
   });
   const [zonesConfigurees, setZonesConfigurees] = useState<string[]>([]);
+  // Tarif standard (Boutique › Livraison) : appliqué quand aucune règle ne correspond. Affiché ici,
+  // sinon le marchand ne trouvait pas d'où venaient les frais facturés à ses clients.
+  const [standard, setStandard] = useState<{ frais: number; gratuite: boolean; minimum: number; devise: string } | null>(null);
   const [paysBoutique, setPaysBoutique] = useState("");
 
   useEffect(() => {
@@ -87,7 +90,9 @@ export function LivraisonPanel() {
     ]).then(([{ regles }, data, tenantData]) => {
       setRegles(regles ?? []);
       setCommandes(data?.commandes ?? []);
-      setZonesConfigurees(lireReglagesLivraison(tenantData?.tenant?.parametresLivraison).zones.map((z) => z.nom));
+      const reg = lireReglagesLivraison(tenantData?.tenant?.parametresLivraison);
+      setZonesConfigurees(reg.zones.map((z) => z.nom));
+      setStandard({ frais: reg.frais, gratuite: reg.gratuite, minimum: reg.minimum, devise: tenantData?.tenant?.devise ?? "XAF" });
       const paysT = tenantData?.tenant?.pays ?? "";
       setPaysBoutique(paysT);
       if (paysT) setForm((f) => ({ ...f, pays: [paysT] }));
@@ -206,6 +211,19 @@ export function LivraisonPanel() {
             </table>
           </div>
         ))}
+
+        {tab === "regles" && standard && (
+          <div className="axd-card" style={{ padding: 16, marginBottom: 12, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ flex: 1, minWidth: 220 }}>
+              <strong>{tx("Frais de livraison standard")} : {standard.gratuite ? tx("livraison offerte") : `${standard.frais.toLocaleString(tx.loc)} ${standard.devise === "XAF" || standard.devise === "XOF" ? "FCFA" : standard.devise}`}</strong>
+              <p style={{ margin: "4px 0 0", fontSize: 13, opacity: 0.7 }}>
+                {tx("Ajoutés à chaque commande quand aucun tarif ci-dessous ne correspond.")}
+                {!standard.gratuite && standard.minimum > 0 && <>{" "}{tx("Offerts dès {0} d'achat.", `${standard.minimum.toLocaleString(tx.loc)}`)}</>}
+              </p>
+            </div>
+            <a href="/dashboard/boutique?section=livraison" className="axd-btn axd-btn--sm">{tx("Modifier ou mettre à 0")}</a>
+          </div>
+        )}
 
         {tab === "regles" && (regles.length === 0 ? (
           <div className="axd-empty">

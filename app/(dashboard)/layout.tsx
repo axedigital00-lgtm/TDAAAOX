@@ -34,6 +34,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if ((session.user as any)?.role === "transporteur") redirect("/transporteur");
 
   const tenantId = (session.user as any)?.tenantId;
+  // Propriétaire sans boutique (compte Google pas encore inscrit) : il crée d'abord sa boutique.
+  if (!tenantId && (session.user as any)?.role === "owner") redirect("/inscription");
   // Lectures indépendantes en parallèle : chaque aller-retour vers la base se ressent à chaque page.
   const [t, quotaAtteint, planInfo, permissions, modeCaisse, modePos, commandesATraiter] = await Promise.all([
     tenantId ? prisma.tenant.findUnique({

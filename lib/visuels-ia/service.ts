@@ -5,7 +5,7 @@ import { persisterImageGeneree } from "@/lib/image-gen";
 import { cloudflareConfigure, genererImageCloudflare, QuotaImages } from "@/lib/ia/cloudflare-images";
 import { completionAuto, hasDeepSeek, hasGemini, questionSurImage } from "@/lib/llm-client";
 import type { BlockNode } from "@/lib/theme-config";
-import { composerFicheComplete, poserImageFiche } from "@/lib/fiche-complete";
+import { composerFicheComplete, lireCleImage, poserImageFiche } from "@/lib/fiche-complete";
 import { remplacerTextes, resoudreAdresses, textesDuDesign, texteAcceptable, PREFIXE } from "./design";
 import { ESSAIS_MAX, VERROU_MS, affichage, consigneSimple, ficheDeBase, lireFiche, lireVerdict, prochainEssai, questionVerification, tacheProduit, tachesDeLaBoutique, type Fiche, type Tache } from "./regles";
 
@@ -103,7 +103,7 @@ async function reporter(v: Visuel, e: unknown) {
 
 async function traiterImage(v: Visuel) {
   const fiche = await ficheBoutique(v.tenantId);
-  const { donnees, mime } = await genererImageCloudflare({ prompt: v.essais % ESSAIS_MAX === 0 ? consigneSimple(v.sujet) : v.consigne, largeur: v.largeur, hauteur: v.hauteur, tenantId: v.tenantId });
+  const { donnees, mime } = await genererImageCloudflare({ prompt: v.essais % ESSAIS_MAX === 0 ? consigneSimple(v.sujet) : v.consigne, largeur: v.largeur, hauteur: v.hauteur, tenantId: v.tenantId, reference: await photoReference(v) });
   const dataUrl = `data:${mime};base64,${donnees.toString("base64")}`;
   let aVerifier = false;
   try {
@@ -127,6 +127,23 @@ async function traiterImage(v: Visuel) {
   }
 }
 class Refusee extends Error {}
+
+/**
+ * Photo réelle du produit (envoyée par le marchand, pas une image IA) qui sert de modèle :
+ * images de la fiche de ce produit, et décor de la boutique d'après son premier produit.
+ */
+async function photoReference(v: Visuel) {
+  const id = v.type === "fiche" ? lireCleImage(v.cle)?.produitId : v.type === "design" ? undefined : null;
+  if (id === null) return undefined;
+  const p = await prisma.produit.findFirst({ where: { tenantId: v.tenantId, ...(id ? { id } : {}), images: { isEmpty: false } }, orderBy: { createdAt: "asc" }, select: { images: true } });
+  const url = p?.images[0];
+  if (!url || !/^https:\/\//.test(url)) return undefined;
+  if (await prisma.visuelIa.count({ where: { tenantId: v.tenantId, url } })) return undefined; // image IA : pas une vraie photo
+  const r = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (!r?.ok) return undefined;
+  const donnees = Buffer.from(await r.arrayBuffer());
+  return donnees.length < 4_000_000 ? { donnees, mime: r.headers.get("content-type") || "image/jpeg" } : undefined;
+}
 
 /** Fiche produit complète (lib/fiche-complete.ts) : rédaction, puis ses images en file. */
 async function traiterFicheTexte(v: Visuel) {

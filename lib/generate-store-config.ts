@@ -12,21 +12,22 @@ export type CategoryType =
   | "kids"    | "health" | "sport" | "services" | "agriculture"
   | "artisan" | "books"  | "auto"  | "general";
 
+// Mots courts en mot entier (\b) : « or » est aussi dans « formation » et « sport », « art » dans « smart ».
 export function detectCategory(cat: string): CategoryType {
   const c = cat.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
   if (/mode|vetement|habit|fashion|lingerie|sac|chaussure|maroquinerie|pret.a.porter|textile|couture/.test(c)) return "fashion";
   if (/beaut|cosmet|soin|maquillage|parfum|coiffure|hair|skin|manucure|esthetique/.test(c)) return "beauty";
-  if (/aliment|nourriture|epicerie|food|restaur|cuisine|boisson|snack|patisserie|boulang|epice|cafe|the/.test(c)) return "food";
+  if (/aliment|nourriture|epicerie|food|restaur|cuisine|boisson|snack|patisserie|boulang|epice|cafe|\bthes?\b/.test(c)) return "food";
   if (/electron|tech|informatique|telephone|high.tech|ordinateur|appareil|smartphone|tablette|accessoire.tel/.test(c)) return "tech";
   if (/maison|deco|ameublement|mobilier|salon|chambre|jardin|cuisine.equip|literie|tapis/.test(c)) return "home";
-  if (/bijou|joaillerie|montre|bague|collier|bracelet|pendentif|or|argent|diamant/.test(c)) return "jewelry";
+  if (/bijou|joaillerie|montre|bague|collier|bracelet|pendentif|\bor\b|\bargent\b|diamant/.test(c)) return "jewelry";
   if (/enfant|bebe|jouet|puericulture|scolaire|creche|naissance|maternite/.test(c)) return "kids";
   if (/sante|bien.?etre|pharmacie|medical|para.?pharmacie|vitamine|supplement|clinique|therapeutique/.test(c)) return "health";
   if (/sport|fitness|gym|musculation|running|yoga|natation|football|basket|tennis/.test(c)) return "sport";
   if (/service|coaching|formation|consulting|conseil|agence|prestation|freelance|digital/.test(c)) return "services";
   if (/agricultur|plante|jardin|semence|graine|ferme|bio|maraicher|elevage/.test(c)) return "agriculture";
   if (/artisan|fait.main|handmade|artisanat|poterie|broderie|vannerie|sculpture/.test(c)) return "artisan";
-  if (/livre|libraire|culture|art|musique|photo|instrument|galerie/.test(c)) return "books";
+  if (/livre|libraire|culture|\barts?\b|musique|photo|instrument|galerie/.test(c)) return "books";
   if (/auto|moto|voiture|vehicule|piece|garage|mecanique|pneumatique/.test(c)) return "auto";
   return "general";
 }
@@ -491,7 +492,8 @@ export function generateStoreConfig(opts: {
   modeBoutique?: "catalogue" | "digital";
 }): { themeConfig: Record<string, any> } {
   const { categorie, nomBoutique, pays, modeBoutique = "catalogue" } = opts;
-  const type   = detectCategory(categorie);
+  // Boutique digitale : jamais les textes d'un rayon physique (écrin, matières, tailles…).
+  const type   = modeBoutique === "digital" ? "general" : detectCategory(categorie);
   const langue = detectLangue(pays);
   const { sections, sectionOrder, customSections } = buildHomeSections(type, nomBoutique, langue);
   const productSections = buildProductSections(type);

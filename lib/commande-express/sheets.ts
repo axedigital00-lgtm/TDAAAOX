@@ -84,27 +84,30 @@ export async function creerFeuille(tenantId: string, p: { nom: string; regle: Re
   return prisma.feuilleReleasit.create({ data: { tenantId, spreadsheetId: d.spreadsheetId, url: d.spreadsheetUrl, nom: p.nom, onglet, regle: p.regle, entetes: colonnes } });
 }
 
+// Toutes les commandes en ligne de la boutique (formulaire de la fiche, panier, WhatsApp, Commande express),
+// pas seulement celles passées par Commande express : sinon la feuille restait vide.
+// Clé de ligne : la fiche Commande express si elle existe, sinon « c:<id de la commande> ».
 async function commandesRecentes(tenantId: string) {
-  const fiches = await prisma.commandeExpress.findMany({ where: { tenantId, commandeId: { not: null }, createdAt: { gte: new Date(Date.now() - HISTORIQUE_MS) } }, orderBy: { createdAt: "asc" }, take: 2000 });
-  const commandes = new Map((await prisma.commande.findMany({
-    where: { tenantId, id: { in: fiches.map((f) => f.commandeId!) } },
-    select: { id: true, numero: true, createdAt: true, clientNom: true, clientTelephone: true, clientEmail: true, ville: true, montantSousTotal: true, montantLivraison: true, montantTotal: true, devise: true, statut: true, trackingToken: true, tenant: { select: { slug: true } }, lignes: { select: { produitId: true, nom: true, quantite: true, variante: true } } },
-  })).map((c) => [c.id, c]));
-  const ids = [...new Set(fiches.map((f) => f.agentId).filter((x): x is string => !!x))];
+  const commandes = await prisma.commande.findMany({
+    where: { tenantId, canal: { not: "pos" }, createdAt: { gte: new Date(Date.now() - HISTORIQUE_MS) } }, orderBy: { createdAt: "asc" }, take: 2000,
+    select: { id: true, numero: true, createdAt: true, clientNom: true, clientTelephone: true, clientEmail: true, ville: true, adresseLivraison: true, latitudeClient: true, longitudeClient: true, montantSousTotal: true, montantLivraison: true, montantTotal: true, devise: true, statut: true, trackingToken: true, tenant: { select: { slug: true } }, lignes: { select: { produitId: true, nom: true, quantite: true, variante: true } } },
+  });
+  const fiches = new Map((await prisma.commandeExpress.findMany({ where: { tenantId, commandeId: { in: commandes.map((c) => c.id) } } })).map((f) => [f.commandeId!, f]));
+  const ids = [...new Set([...fiches.values()].map((f) => f.agentId).filter((x): x is string => !!x))];
   const agents = new Map((ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []).map((u) => [u.id, u.name]));
-  return fiches.flatMap((f) => {
-    const c = commandes.get(f.commandeId!);
-    if (!c) return [];
-    const src = (f.source ?? {}) as Record<string, string>, champs = Array.isArray(f.champs) ? (f.champs as { libelle: string; valeur: string }[]) : [];
+  return commandes.map((c) => {
+    const f = fiches.get(c.id);
+    const src = (f?.source ?? {}) as Record<string, string>, champs = Array.isArray(f?.champs) ? (f!.champs as { libelle: string; valeur: string }[]) : [];
+    const lat = f?.latitude ?? c.latitudeClient, lng = f?.longitude ?? c.longitudeClient;
     const ligne: CommandeFeuille = {
-      numero: c.numero, creeLe: c.createdAt, statut: f.statutConfirmation, nom: c.clientNom, telephone: f.telephone ?? c.clientTelephone, email: c.clientEmail, ville: c.ville, quartier: f.quartier, repere: f.repere,
-      position: f.latitude != null && f.longitude != null ? `https://www.google.com/maps?q=${f.latitude},${f.longitude}` : null,
+      numero: c.numero, creeLe: c.createdAt, statut: f?.statutConfirmation ?? "a_confirmer", nom: c.clientNom, telephone: f?.telephone ?? c.clientTelephone, email: c.clientEmail, ville: c.ville, quartier: f?.quartier ?? c.adresseLivraison ?? null, repere: f?.repere ?? null,
+      position: lat != null && lng != null ? `https://www.google.com/maps?q=${lat},${lng}` : null,
       produits: c.lignes.map((l) => `${l.quantite} × ${l.nom}${l.variante ? ` (${l.variante})` : ""}`).join(", "), quantite: c.lignes.reduce((n, l) => n + l.quantite, 0),
       sousTotal: c.montantSousTotal, livraison: c.montantLivraison, total: c.montantTotal, devise: c.devise, source: src.utm_source ?? null, campagne: src.utm_campaign ?? null,
-      risque: f.scoreRisque, verifiee: f.otpVerifie, note: f.noteConfirmation, agent: agents.get(f.agentId ?? "") ?? null, champs: champs.map((x) => `${x.libelle} : ${x.valeur}`).join(" | ") || null,
+      risque: f?.scoreRisque ?? null, verifiee: f?.otpVerifie ?? false, note: f?.noteConfirmation ?? null, agent: agents.get(f?.agentId ?? "") ?? null, champs: champs.map((x) => `${x.libelle} : ${x.valeur}`).join(" | ") || null,
       statutLivraison: c.statut, suivi: c.trackingToken ? `${base()}/${c.tenant.slug}/tracking/${c.trackingToken}` : null,
     };
-    return [{ id: f.id, ville: c.ville, produitIds: c.lignes.map((l) => l.produitId).filter((x): x is string => !!x), ligne }];
+    return { id: f?.id ?? `c:${c.id}`, ville: c.ville, produitIds: c.lignes.map((l) => l.produitId).filter((x): x is string => !!x), ligne };
   });
 }
 

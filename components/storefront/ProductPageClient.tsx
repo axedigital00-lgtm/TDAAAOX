@@ -658,7 +658,7 @@ const COLONNES_IMAGE: Record<string, [string, string]> = {
 
 /** Image à côté du texte (empilés sur mobile, image en premier). Sert à « Image avec texte » et à chaque ligne de « Multiligne ». */
 function ImageEtTexte({ el, hauteur, largeur, droite, accent, radius, slug, rappel }: {
-  el: { image?: string; titre?: string; texte?: string; ctaTexte?: string; ctaLien?: string }; hauteur?: string; largeur?: string; droite: boolean; accent: string; radius: string; slug: string;
+  el: { image?: string; legende?: string; titre?: string; texte?: string; ctaTexte?: string; ctaLien?: string }; hauteur?: string; largeur?: string; droite: boolean; accent: string; radius: string; slug: string;
   rappel?: React.ReactNode; // C2 : bouton « Commander », dans la colonne du texte
 }) {
   const tx = useT();
@@ -667,6 +667,7 @@ function ImageEtTexte({ el, hauteur, largeur, droite, accent, radius, slug, rapp
     <div className={`grid gap-6 @min-[768px]:gap-10 items-center ${el.image ? cols[droite ? 1 : 0] : ""}`}>
       {el.image && <Photo src={el.image} legende={el.titre} className={`w-full ${HAUTEUR_IMAGE[hauteur ?? "adapter"] ?? HAUTEUR_IMAGE.adapter} ${droite ? "@min-[768px]:order-2" : ""}`} style={{ borderRadius: radius }} />}
       <div className="space-y-4 min-w-0">
+        {el.legende && <p className="text-[13px] font-semibold uppercase tracking-wider" style={{ color: accent }}>{tx(el.legende)}</p>}
         {el.titre && <h3 className="text-2xl font-bold">{tx(el.titre)}</h3>}
         {el.texte && <TexteRiche texte={tx(el.texte)} className="text-[17px] leading-relaxed opacity-80" />}
         <BoutonSection texte={el.ctaTexte} lien={el.ctaLien} slug={slug} accent={accent} />
@@ -676,11 +677,22 @@ function ImageEtTexte({ el, hauteur, largeur, droite, accent, radius, slug, rapp
   );
 }
 
+// Couleur de fond d'une section de contenu : comme Shopify, elle va d'un bord à l'autre de la page
+// (100cqw = largeur de la fiche, juste aussi dans l'aperçu mobile du Constructeur), le contenu reste aligné.
+function FondSection({ couleur, accent, children }: { couleur?: string; accent: string; children: React.ReactNode }) {
+  if (!couleur || !/^#[0-9a-f]{6}$/i.test(couleur)) return <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>{children}</div>;
+  return (
+    <div className="py-12 w-[100cqw] ml-[calc(50%-50cqw)]" style={{ background: couleur }}>
+      <div className="max-w-7xl mx-auto px-4 @min-[640px]:px-6">{children}</div>
+    </div>
+  );
+}
+
 function ImageTexteSection({ config, accent, radius, slug, rappel }: { config: Record<string, any>; accent: string; radius: string; slug: string; rappel?: React.ReactNode }) {
   return (
-    <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
+    <FondSection couleur={config.couleurFond} accent={accent}>
       <ImageEtTexte el={config} hauteur={config.hauteur} largeur={config.largeur} droite={config.position === "droite"} accent={accent} radius={radius} slug={slug} rappel={rappel} />
-    </div>
+    </FondSection>
   );
 }
 
@@ -688,12 +700,14 @@ function MultiligneSection({ config, accent, radius, slug }: { config: Record<st
   const tx = useT();
   const lignes: any[] = elementsRemplis("multiligne", config);
   return (
-    <div className="py-12 border-t space-y-12" style={{ borderColor: `${accent}10` }}>
-      {config.titre && <h2 className="text-2xl font-bold">{tx(config.titre)}</h2>}
-      {lignes.map((el, i) => (
-        <ImageEtTexte key={i} el={el} hauteur={config.hauteurImage} droite={config.zigzag !== false && i % 2 === 1} accent={accent} radius={radius} slug={slug} />
-      ))}
-    </div>
+    <FondSection couleur={config.couleurFond} accent={accent}>
+      <div className="space-y-12">
+        {config.titre && <h2 className="text-2xl font-bold">{tx(config.titre)}</h2>}
+        {lignes.map((el, i) => (
+          <ImageEtTexte key={i} el={el} hauteur={config.hauteurImage} droite={config.zigzag !== false && i % 2 === 1} accent={accent} radius={radius} slug={slug} />
+        ))}
+      </div>
+    </FondSection>
   );
 }
 
@@ -750,20 +764,29 @@ function Carrousel({ children, accent, largeur = LARGEUR_CARTE }: { children: Re
   );
 }
 
+// Image d'une carte multicolonne (comme Shopify) : largeur dans la colonne et format.
+// « adapte » montre l'image entière (capture, témoignage) ; sans réglage : paysage 4:3, comme avant.
+function imageCarte(config: Record<string, any>) {
+  const largeur = config.largeurImage === "tiers" ? "w-1/3" : config.largeurImage === "moitie" ? "w-1/2" : "w-full";
+  const format = { adapte: "h-auto", portrait: "aspect-[3/4] object-cover", carre: "aspect-square object-cover", cercle: "aspect-square object-cover" }[config.rapportImage as string] ?? "aspect-[4/3] object-cover";
+  const centre = config.alignement === "centre" && largeur !== "w-full" ? " mx-auto" : "";
+  return `${largeur} ${format}${centre}`;
+}
+
 function MulticolonneSection({ config, accent, surface, radius }: { config: Record<string, any>; accent: string; surface: string; radius: string }) {
   const tx = useT();
   const cartes: any[] = elementsRemplis("multicolonne", config);
   const cols = Math.min(4, Math.max(2, Math.min(Number(config.colonnes) || 3, cartes.length))); // jamais de colonne vide à droite
   const colsMobile = Number(config.colonnesMobile) === 2 ? 2 : 1;
   return (
-    <div className={`py-12 border-t ${classeAlignement(config.alignement)}`} style={{ borderColor: `${accent}10` }}>
+    <FondSection couleur={config.couleurFond} accent={accent}><div className={classeAlignement(config.alignement)}>
       {config.titre && <h2 className="text-2xl font-bold mb-8">{tx(config.titre)}</h2>}
       <Carrousel accent={accent} largeur={`${colsMobile === 2 ? "w-[46%]" : "w-[82%]"} ${cols === 2 ? "@min-[640px]:w-[calc((100%-1rem)/1.6)]" : cols === 4 ? "@min-[640px]:w-[calc((100%-1rem)/2.3)] @min-[1024px]:w-[calc((100%-3rem)/3.6)]" : "@min-[640px]:w-[calc((100%-1rem)/1.6)] @min-[1024px]:w-[calc((100%-2rem)/2.6)]"}`}>
         {cartes.map((c, i) => {
           const lien = lienSur(c.lien);
           return (
             <div key={i} className={`w-full flex flex-col gap-3 ${c.image ? "" : "p-5 rounded-2xl"}`} style={c.image ? undefined : { background: surface }}>
-              {c.image && <Photo src={c.image} legende={c.titre || config.titre} className="w-full aspect-[4/3] object-cover" style={{ borderRadius: radius, background: surface }} />}
+              {c.image && <Photo src={c.image} legende={c.titre || config.titre} className={imageCarte(config)} style={{ borderRadius: config.rapportImage === "cercle" ? "9999px" : radius, background: surface }} />}
               {c.titre && <h3 className="text-lg font-bold">{tx(c.titre)}</h3>}
               {c.texte && <TexteRiche texte={tx(c.texte)} alignement={config.alignement} className="text-[15px] leading-relaxed opacity-75" />}
               {lien && c.lienTexte && <a href={lien} className="text-sm font-semibold underline underline-offset-4" style={{ color: accent }}>{tx(c.lienTexte)}</a>}
@@ -771,7 +794,7 @@ function MulticolonneSection({ config, accent, surface, radius }: { config: Reco
           );
         })}
       </Carrousel>
-    </div>
+    </div></FondSection>
   );
 }
 

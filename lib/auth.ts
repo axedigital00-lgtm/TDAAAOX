@@ -1,6 +1,7 @@
 // Configuration NextAuth.js v5 pour Axso
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import { trouverUserParEmail } from "@/lib/unicite-email";
@@ -67,6 +68,9 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         };
       },
     }),
+    // Connexion / inscription Google, active dès que AUTH_GOOGLE_ID et AUTH_GOOGLE_SECRET sont posés.
+    // Même e-mail qu'un compte existant : rattaché à ce compte (Google a vérifié l'adresse).
+    ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET ? [Google({ allowDangerousEmailAccountLinking: true })] : []),
   ],
   callbacks: {
     async jwt({ token, user, trigger, session }) {
@@ -74,6 +78,11 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
         token.id = user.id;
         token.tenantId = (user as any).tenantId;
         token.role = (user as any).role;
+      }
+      // Compte Google tout juste créé : sa boutique est créée après la connexion (inscription),
+      // on la relit tant que le jeton n'en a pas.
+      if (!token.tenantId && token.id && token.role === "owner") {
+        token.tenantId = (await prisma.user.findUnique({ where: { id: token.id as string }, select: { tenantId: true } }).catch(() => null))?.tenantId ?? null;
       }
       // « Mon profil » (/api/compte → unstable_update) : seul le nom, déjà
       // enregistré en base, est repris — jamais la boutique ni le rôle. La photo

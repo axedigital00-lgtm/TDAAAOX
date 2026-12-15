@@ -29,7 +29,7 @@ export function whatsappFicheActif(cfg: Record<string, unknown>, boutiqueCreeLe?
   return ancienne && cfg.afficherWhatsApp !== false;
 }
 
-const ligneVide = () => ({ image: "", titre: "", texte: "", ctaTexte: "", ctaLien: "" });
+const ligneVide = () => ({ image: "", legende: "", titre: "", texte: "", ctaTexte: "", ctaLien: "" });
 const carteVide = () => ({ image: "", titre: "", texte: "", lienTexte: "", lien: "" });
 
 export const SECTIONS_FICHE: Record<string, Catalogue> = {
@@ -53,7 +53,7 @@ export const SECTIONS_FICHE: Record<string, Catalogue> = {
   richtext:     { label: "Texte enrichi", repetable: true, defaut: () => ({ titre: "", texte: "", image: "", alignement: "gauche", ctaTexte: "", ctaLien: "" }) }, // alignement : gauche | centre | droite
   imageTexte:   { label: "Image avec texte", repetable: true, defaut: () => ({ image: "", titre: "", texte: "", ctaTexte: "", ctaLien: "", hauteur: "adapter", largeur: "moyen", position: "gauche" }) }, // hauteur : adapter | petit | moyen | grand ; largeur (ordinateur) : petit | moyen | grand ; position de l'image : gauche | droite
   multiligne:   { label: "Multiligne", repetable: true, defaut: () => ({ titre: "", zigzag: true, hauteurImage: "adapter", items: [ligneVide(), ligneVide()] }) }, // items : { image, titre, texte, ctaTexte, ctaLien }
-  multicolonne: { label: "Multicolonne", repetable: true, defaut: () => ({ titre: "", colonnes: 3, colonnesMobile: 1, carrousel: false, alignement: "gauche", items: [carteVide(), carteVide(), carteVide()] }) }, // colonnes 2-4, colonnesMobile 1-2 ; items : { image, titre, texte, lienTexte, lien }
+  multicolonne: { label: "Multicolonne", repetable: true, defaut: () => ({ titre: "", colonnes: 3, colonnesMobile: 1, carrousel: false, alignement: "gauche", largeurImage: "pleine", rapportImage: "adapte", items: [carteVide(), carteVide(), carteVide()] }) }, // colonnes 2-4, colonnesMobile 1-2 ; largeurImage tiers|moitie|pleine ; rapportImage adapte|paysage|portrait|carre|cercle ; items : { image, titre, texte, lienTexte, lien }
   reductible:   { label: "Contenu réductible", repetable: true, defaut: () => ({ titre: "", premiereOuverte: true, items: [{ titre: "", contenu: "", image: "" }, { titre: "", contenu: "", image: "" }] }) }, // accordéon : items { titre, contenu, image }
   // Sections ci-dessous : plus de faux contenu par défaut (« Avantage 1 », « Étape 1 », « Répondez ici. »…) :
   // éléments vides, exemples en placeholder dans le panneau ; les anciens textes d'exemple encore

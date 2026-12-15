@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { Package, Download, Eye, EyeOff, Copy, Check, ExternalLink, Globe, Star } from "lucide-react";
+import { Package, ImagePlus, X, Download, Eye, EyeOff, Copy, Check, ExternalLink, Globe, Star } from "lucide-react";
 import { useT } from "@/components/I18nProvider";
 import type { PlanBoutique } from "@/lib/ai-agent";
 import { PAYS_DEVISES, PAYS_OPTIONS } from "@/lib/devise-convert";
@@ -17,6 +17,7 @@ import { SelectPays, Drapeau } from "@/components/ui/SelectPays";
 import { MANIFESTE_LIBRAIRIE, choisir4Themes } from "@/lib/axso-design-manifest";
 import { demanderCodeConnexion } from "@/components/auth/BoutonRenvoyerCode";
 import { EcranCode } from "@/components/auth/EcranCode";
+import { BoutonGoogle } from "@/components/auth/BoutonGoogle";
 import "@fontsource-variable/inter/wght.css";
 import { adresseBoutique } from "@/lib/utils";
 import {
@@ -67,6 +68,16 @@ export default function InscriptionPage() {
   const [coupe, setCoupe] = useState(false);
   // Saisies en cours (validées par un bouton) et mot de passe : jamais sauvegardé.
   const [venteSaisie, setVenteSaisie] = useState("");
+  // Photo du produit (facultative), réduite dans le navigateur ; devient l'image du premier produit.
+  // Photo gardée le temps de l'onglet : elle survit au détour par Google.
+  const [photo, setPhotoEtat] = useState("");
+  const setPhoto = (v: string) => { setPhotoEtat(v); try { v ? sessionStorage.setItem("axso-insc-photo", v) : sessionStorage.removeItem("axso-insc-photo"); } catch {} };
+  useEffect(() => { try { const v = sessionStorage.getItem("axso-insc-photo"); if (v) setPhotoEtat(v); } catch {} }, []);
+  // Retour de « Continuer avec Google » : compte connecté sans boutique, plus besoin d'email ni de mot de passe.
+  const [google, setGoogle] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/auth/session").then((r) => r.json()).then((s) => { if (s?.user?.email && !s.user.tenantId && s.user.role === "owner") setGoogle(s.user.email); }).catch(() => {});
+  }, []);
   const [nomSaisi, setNomSaisi] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [voirMdp, setVoirMdp] = useState(false);
@@ -226,7 +237,8 @@ export default function InscriptionPage() {
     try {
       const corps = JSON.stringify({
         phase: "executer", plan: p.plan, typeBoutique: p.typeBoutique || undefined, designsProposes: p.themeIds,
-        compte: { name: p.prenom.trim(), email: identifiants.email, password: motDePasse, whatsapp: p.whatsapp.trim() },
+        compte: google ? { name: p.prenom.trim(), whatsapp: p.whatsapp.trim() } : { name: p.prenom.trim(), email: identifiants.email, password: motDePasse, whatsapp: p.whatsapp.trim() },
+        photoProduit: photo || undefined,
       });
       // Coupure, délai ou erreur du serveur : nouvel essai automatique pendant le vol (le serveur
       // retrouve une boutique déjà créée, sans doublon). Seule une erreur de saisie (4xx) arrête tout.
@@ -241,6 +253,12 @@ export default function InscriptionPage() {
           throw new Error(data.message || "La connexion a été interrompue. Vérifie ta connexion internet puis réessaie : tes réponses sont gardées.");
         }
         await new Promise((ok) => setTimeout(ok, 1500 * (essai + 1)));
+      }
+      try { sessionStorage.removeItem("axso-insc-photo"); } catch {}
+      if (google) { // déjà connecté : ni code ni connexion
+        setCompte({ email: google, password: "" });
+        setCreation({ fini: true, slug: data.slug, codeRequis: false });
+        return;
       }
       setCompte(identifiants);
       setP((x) => ({ ...x, creee: { email: identifiants.email, slug: data.slug } }));
@@ -274,9 +292,15 @@ export default function InscriptionPage() {
 
   const apresVol = useCallback(() => {
     if (!compte) return;
+    if (google) {
+      suivre("fin", "revelation");
+      try { localStorage.removeItem(CLE_PROGRESSION); } catch {}
+      aller("revelation", "remplacer");
+      return;
+    }
     if (creation.codeRequis) aller("code", "remplacer");
     else connecter(compte).catch(() => { window.location.href = "/connexion?inscription=success&callbackUrl=%2Fdashboard%2Fma-boutique%3Fguide%3D1"; });
-  }, [compte, creation.codeRequis, aller, connecter]);
+  }, [compte, creation.codeRequis, aller, connecter, google]);
 
   // Rechargement après la création : plus de mot de passe en mémoire, il reste à se connecter.
   const creeeSansCompte = p.etape === "code" && !compte && !!p.creee;
@@ -375,6 +399,7 @@ export default function InscriptionPage() {
                 onChange={(e) => setVenteSaisie(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); validerVente(); } }} />
               <Erreur id="err-vente">{erreurs.vente && tr(erreurs.vente)}</Erreur>
+              <PhotoProduit photo={photo} onChange={setPhoto} />
               <BoutonNoir type="submit" disabled={!venteSaisie.trim()}>{tr("Continuer")}</BoutonNoir>
             </form>
           </>
@@ -494,6 +519,15 @@ export default function InscriptionPage() {
             {tr("En bonus, je te proposerai d'essayer")}{" "}<strong className="text-[#111111]">{tr("Illimité")}</strong>{" "}{tr("pendant 7 jours, sans payer et sans carte.")}
           </Stella>
           <Question id="q-acces">{tr("Crée tes accès")}</Question>
+          {google ? (
+            <div className="space-y-4">
+              <p className="rounded-2xl border border-gray-200 bg-white px-4 py-3 text-[15px] text-gray-700">{tr("Connecté avec Google :")} <strong className="text-[#111111]">{google}</strong></p>
+              {erreurGlobale && <p role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-[14px] text-[#B91C1C]">{tr(erreurGlobale)}</p>}
+              <BoutonNoir onClick={lancer}>{tr("Lancer le compte à rebours")}</BoutonNoir>
+            </div>
+          ) : <>
+          <BoutonGoogle retour="/inscription" texte="S'inscrire avec Google" />
+          <p className="text-center text-[13px] text-gray-400">{tr("ou avec ton email")}</p>
           <form onSubmit={(e) => { e.preventDefault(); validerAcces(); }} className="space-y-4">
             {champ("email", "Adresse email", { value: p.email, type: "email", inputMode: "email", autoComplete: "email", placeholder: "aminata@exemple.com", onChange: (e) => setP((x) => ({ ...x, email: e.target.value })) })}
             {champ("password", "Mot de passe", {
@@ -508,6 +542,7 @@ export default function InscriptionPage() {
             {erreurGlobale && <p role="alert" className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 text-[14px] text-[#B91C1C]">{tr(erreurGlobale)}</p>}
             <BoutonNoir type="submit">{tr("Lancer le compte à rebours")}</BoutonNoir>
           </form>
+          </>}
         </>
       );
 
@@ -634,5 +669,58 @@ function Revelation({ nom, slug, leger, themeId, copie, onCopier }: {
         </a>
       </div>
     </>
+  );
+}
+
+/** Réduit une photo (1200 px, JPEG) : légère à envoyer, même sur un réseau lent. */
+function reduirePhoto(f: File): Promise<string> {
+  return new Promise((ok, ko) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1200 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      ok(c.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => ko(new Error("Image illisible"));
+    img.src = URL.createObjectURL(f);
+  });
+}
+
+function PhotoProduit({ photo, onChange }: { photo: string; onChange: (v: string) => void }) {
+  const tr = useT();
+  const [erreur, setErreur] = useState("");
+  const choisir = async (f?: File) => {
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return setErreur("Choisis une image (photo ou capture).");
+    setErreur("");
+    try { onChange(await reduirePhoto(f)); } catch { setErreur("Cette image ne peut pas être lue. Essaie une autre photo."); }
+  };
+  if (photo) return (
+    <div className="flex items-center gap-4 rounded-3xl border border-[#E5E7EB] bg-white p-3">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={photo} alt={tr("Photo de ton produit")} className="w-20 h-20 rounded-2xl object-cover flex-shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-bold text-[#111111]">{tr("Photo ajoutée")}</p>
+        <p className="text-[13px] text-gray-500">{tr("Elle servira d'image à ton premier produit.")}</p>
+      </div>
+      <button type="button" onClick={() => onChange("")} aria-label={tr("Retirer la photo")} className="w-11 h-11 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100"><X size={18} /></button>
+    </div>
+  );
+  return (
+    <div>
+      <label className="flex items-center gap-4 rounded-3xl border-2 border-dashed border-[#D1D5DB] bg-white px-4 py-4 cursor-pointer hover:border-[#111111] transition-colors"
+        onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choisir(e.dataTransfer.files?.[0]); }}>
+        <span className="w-14 h-14 rounded-2xl bg-[#F5A623]/15 text-[#B76E00] flex items-center justify-center flex-shrink-0"><ImagePlus size={24} /></span>
+        <span className="min-w-0">
+          <span className="block text-[14px] font-bold text-[#111111]">{tr("Ajoute une photo de ton produit")} <span className="font-normal text-gray-500">{tr("(facultatif)")}</span></span>
+          <span className="block text-[13px] text-gray-500">{tr("Touche pour prendre une photo ou en choisir une.")}</span>
+        </span>
+        <input type="file" accept="image/*" className="sr-only" onChange={(e) => { choisir(e.target.files?.[0]); e.target.value = ""; }} />
+      </label>
+      {erreur && <p role="alert" className="mt-2 text-[13px] text-[#B91C1C]">{tr(erreur)}</p>}
+    </div>
   );
 }

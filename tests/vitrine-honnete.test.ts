@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse } from "node-html-parser";
-import { generateStoreConfig } from "@/lib/generate-store-config";
+import { detectCategory, generateStoreConfig } from "@/lib/generate-store-config";
 import { extraireVuesLibrairie, personnaliserAccueilLibrairie } from "@/lib/theme-import-clone";
 import { MANIFESTE_LIBRAIRIE } from "@/lib/axso-design-manifest";
 import { compterVentes } from "@/lib/stock";
@@ -16,6 +16,17 @@ test("fiche produit générée : aucune promesse inventée, quelle que soit la c
     const { themeConfig } = generateStoreConfig({ categorie, nomBoutique: "Awa" });
     const texte = JSON.stringify(themeConfig.productPage.sections);
     assert.doesNotMatch(texte, PROMESSES, categorie);
+  }
+});
+
+test("rayon : « or » dans « formation » ou « sport » ne fait pas une bijouterie, et une boutique digitale n'en a jamais les textes", () => {
+  assert.equal(detectCategory("Formations en ligne & Business"), "services");
+  assert.equal(detectCategory("Sport"), "sport");
+  assert.equal(detectCategory("Thérapies"), "general");
+  for (const c of ["Bijoux", "Montres et bagues", "Or et argent"]) assert.equal(detectCategory(c), "jewelry", c);
+  for (const categorie of ["Formation et Digital", "Bijoux", "Autre"]) {
+    const { themeConfig } = generateStoreConfig({ categorie, nomBoutique: "Awa", modeBoutique: "digital" });
+    assert.doesNotMatch(JSON.stringify(themeConfig), /bijou|joaill|écrin|carat|matériau|taille/i, categorie);
   }
 });
 

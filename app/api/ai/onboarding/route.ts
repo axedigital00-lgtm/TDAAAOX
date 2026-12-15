@@ -15,6 +15,8 @@ import { provisionerThemeInitial } from "@/lib/axso-design-library";
 import { notifierMarchand } from "@/lib/notifications-marchand";
 import { emailDejaPris } from "@/lib/unicite-email";
 import { demanderFicheComplete } from "@/lib/fiche-complete";
+import { persisterImageGeneree } from "@/lib/image-gen";
+import { auth } from "@/lib/auth";
 
 // Analyse IA (10-45 s quand Gemini bascule sur ses modèles de secours) : le défaut serverless coupe avant.
 export const maxDuration = 120;
@@ -64,10 +66,13 @@ const schemaExecuter = z.object({
   }),
   compte: z.object({
     name: z.string().min(2),
-    email: z.string().trim().email(),
-    password: z.string().min(6),
+    // Absents pour un compte Google : l'e-mail est celui du compte connecté.
+    email: z.string().trim().email().optional(),
+    password: z.string().min(6).optional(),
     whatsapp: z.string().min(8).optional(),
   }),
+  // Photo du produit prise à l'inscription (facultative, réduite par le navigateur) : image du premier produit.
+  photoProduit: z.string().regex(/^data:image\/(jpeg|png|webp);base64,/).max(3_000_000).optional(),
 });
 
 export async function POST(request: Request) {
@@ -92,23 +97,37 @@ export async function POST(request: Request) {
     }
 
     if (body.phase === "executer") {
-      const { plan, compte, typeBoutique, designsProposes } = schemaExecuter.parse(body);
+      const { plan, compte, typeBoutique, designsProposes, photoProduit } = schemaExecuter.parse(body);
       plan.devise = deviseDuPays(plan.pays, plan.devise);
       const modeBoutique = typeBoutique === "digital" ? "digital" : "catalogue";
+      // Compte Google (inscription commencée par « Continuer avec Google ») : propriétaire connecté, sans boutique.
+      let userGoogle: string | null = null;
+      if (!compte.password) {
+        const s = await auth();
+        const u = s?.user && (s.user as any).id ? await prisma.user.findUnique({ where: { id: (s.user as any).id }, select: { id: true, email: true, role: true, tenantId: true } }) : null;
+        if (!u?.email || u.role !== "owner") return NextResponse.json({ message: "Connecte-toi avec Google ou crée un mot de passe.", code: "compte_requis" }, { status: 400 });
+        if (u.tenantId) { // réponse perdue après une création réussie : on renvoie la boutique
+          const b = await prisma.tenant.findUnique({ where: { id: u.tenantId }, select: { id: true, slug: true } });
+          if (b) return NextResponse.json({ success: true, slug: b.slug, tenantId: b.id, repris: true }, { status: 201 });
+        }
+        userGoogle = u.id;
+        compte.email = u.email;
+      }
+      if (!compte.email) return NextResponse.json({ message: "Adresse email requise", code: "email_requis" }, { status: 400 });
       // Email normalisé : la connexion compare en minuscules, sans espaces.
-      compte.email = compte.email.trim().toLowerCase();
+      const email = compte.email.trim().toLowerCase();
 
       // Vérifier que l'email n'existe pas déjà. Exception : nouvel essai après une création
       // réussie dont la réponse s'est perdue (coupure réseau, délai) : même e-mail, même mot de
       // passe, boutique créée il y a moins de 30 min → on renvoie cette boutique, sans doublon.
-      const emailPris = await emailDejaPris(compte.email, "user");
+      const emailPris = userGoogle ? null : await emailDejaPris(email, "user");
       if (emailPris) {
         const existant = await prisma.user.findFirst({
-          where: { email: { equals: compte.email, mode: "insensitive" }, role: "owner", createdAt: { gte: new Date(Date.now() - 30 * 60_000) } },
+          where: { email: { equals: email, mode: "insensitive" }, role: "owner", createdAt: { gte: new Date(Date.now() - 30 * 60_000) } },
           select: { password: true, tenantId: true },
         });
         const boutique = existant?.tenantId ? await prisma.tenant.findUnique({ where: { id: existant.tenantId }, select: { id: true, slug: true } }) : null;
-        if (boutique && existant?.password && await compare(compte.password, existant.password).catch(() => false)) {
+        if (boutique && existant?.password && compte.password && await compare(compte.password, existant.password).catch(() => false)) {
           return NextResponse.json({ success: true, slug: boutique.slug, tenantId: boutique.id, repris: true }, { status: 201 });
         }
         return NextResponse.json({ message: emailPris, code: "email_pris" }, { status: 400 });
@@ -156,7 +175,7 @@ export async function POST(request: Request) {
       // Mot de passe chiffré AVANT la transaction : sur Workers, le chiffrement passe par
       // PostgreSQL sur une seconde connexion ; dans la transaction, son ouverture (base en veille)
       // faisait expirer la transaction et échouer l'inscription.
-      const motDePasseChiffre = await hash(compte.password, 10);
+      const motDePasseChiffre = compte.password ? await hash(compte.password, 10) : null;
 
       // Transaction : créer tenant + user + produits
       const codeParrain = (await cookies()).get(COOKIE_PARRAIN)?.value;
@@ -169,7 +188,7 @@ export async function POST(request: Request) {
             pays: plan.pays,
             devise: plan.devise,
             whatsapp: compte.whatsapp || "",
-            email: compte.email,
+            email: email,
             description: plan.description || "",
             parametresLivraison,
             commissionRate: 0.1,
@@ -182,10 +201,14 @@ export async function POST(request: Request) {
           },
         });
 
-        await tx.user.create({
+        if (userGoogle) await tx.user.update({
+          where: { id: userGoogle },
+          data: { name: compte.name, tenantId: tenant.id, boutiques: { create: { tenantId: tenant.id, role: "owner" } } },
+        });
+        else await tx.user.create({
           data: {
             name: compte.name,
-            email: compte.email,
+            email: email,
             password: motDePasseChiffre,
             tenantId: tenant.id,
             role: "owner",
@@ -237,7 +260,11 @@ export async function POST(request: Request) {
         const etape = async (nom: string, f: () => Promise<unknown>) => {
           try { await f(); } catch (err) { console.warn(`[API/AI/ONBOARDING] ${nom} (non bloquant):`, err instanceof Error ? err.message.slice(0, 160) : err); }
         };
-        await etape("parrainage", () => rattacherFilleul(tenant.id, { email: compte.email, telephone: compte.whatsapp }, codeParrain));
+        if (photoProduit && produitsCreees[0]) await etape("photo", async () => {
+          const url = await persisterImageGeneree(photoProduit, tenant.id);
+          if (url.startsWith("http") || url.startsWith("/")) await prisma.produit.update({ where: { id: produitsCreees[0].id }, data: { images: [url] } });
+        });
+        await etape("parrainage", () => rattacherFilleul(tenant.id, { email: email, telephone: compte.whatsapp }, codeParrain));
         // Avant le thème : ses emplacements d'images et ses rayons en dépendent.
         await etape("contexte", () => enregistrerFiche(tenant.id, plan.contexte));
         // Design de la bibliothèque AXSO Design choisi par plan.themeId, avec les vrais produits.
@@ -258,7 +285,7 @@ export async function POST(request: Request) {
             : "Vérifie tes infos (WhatsApp, description) dans le Constructeur. Les produits proposés par l'IA sont en brouillon avec un stock à 0 : vérifie prix, photos et stock puis active-les avant de publier ta boutique.",
           lien: "/dashboard/builder",
         }));
-        await etape("annonce", () => annoncerInscription({ name: compte.name, email: compte.email, role: "owner", tenantId: tenant.id }));
+        await etape("annonce", () => annoncerInscription({ name: compte.name, email: email, role: "owner", tenantId: tenant.id }));
         // Images du design et des produits, textes adaptés : en file. Ce passage en crée le plus possible ;
         // la tâche de 5 minutes et le tableau de bord ouvert terminent.
         // Fiche produit complète de chaque produit, dès la création (rédigée par la même file).

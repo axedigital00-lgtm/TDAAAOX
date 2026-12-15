@@ -1,4 +1,5 @@
 "use client";
+import { BoutonGoogle } from "@/components/auth/BoutonGoogle";
 import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -86,6 +87,8 @@ function ConnexionForm() {
 
       {inscriptionReussie && <div className="axa-alerte axa-alerte--ok" role="status">{t("Boutique créée avec succès !")}</div>}
       {erreur && <div className="axa-alerte axa-alerte--err" role="alert">{t(erreur)}</div>}
+
+      <BoutonGoogle retour={cb || "/dashboard"} style={{ marginBottom: 12 }} />
 
       <form method="post" onSubmit={handleSubmit(onSubmit)} noValidate>
         <div className="axa-champ">

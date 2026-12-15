@@ -203,9 +203,9 @@ export const CSS = `${EMBED}{overflow-x:clip!important;overflow-y:visible!import
   + `${EMBED} header[data-axs-menu] [data-axs-pays] svg{display:none}`
   + `${EMBED} header[data-axs-menu] [data-axs-menu-texte]{display:none!important}${EMBED} header[data-axs-menu] [data-axs-menu-copie]{display:block}`
   + `${EMBED} header[data-axs-menu][${OUVERT}]{z-index:60}`
-  + `${EMBED} header[data-axs-menu][${OUVERT}] nav{display:flex!important;flex-direction:column;align-items:stretch;gap:0;position:absolute;top:100%;left:0;right:0;width:auto;max-height:calc(100dvh - 120px);overflow:auto;margin:0;padding:4px 20px 12px;border:0;background:var(--axs-menu-fond,#fff);box-shadow:0 16px 32px rgba(0,0,0,.14);z-index:60;transform:none}`
+  + `${EMBED} header[data-axs-menu][${OUVERT}] nav{display:flex!important;flex-direction:column;align-items:stretch;gap:0;position:absolute;top:100%;left:0;right:0;width:auto;max-height:calc(100dvh - 120px);overflow:auto;margin:0;padding:4px 20px 12px;border:0;border-radius:0 0 18px 18px;background:var(--axs-menu-fond,#fff);opacity:1;backdrop-filter:none;box-shadow:0 16px 32px rgba(0,0,0,.14);z-index:60;transform:none}`
   + `${EMBED} header[data-axs-menu][${OUVERT}] nav ul{display:flex!important;flex-direction:column;gap:0;margin:0;padding:0;list-style:none}`
-  + `${EMBED} header[data-axs-menu][${OUVERT}] nav a{display:block;margin:0;padding:14px 0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);white-space:normal;font-size:max(1em,15px)}`
+  + `${EMBED} header[data-axs-menu][${OUVERT}] nav a{display:block;margin:0;padding:14px 0;border:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);border-radius:0;background:transparent;box-shadow:none;white-space:normal;font-size:max(1em,15px)}`
   + `}`
   + `[data-axs-rail-nav]{position:absolute;height:0;z-index:3;pointer-events:none}`
   + `[data-axs-rail-nav][hidden],[data-axs-rail-nav] button[hidden]{display:none!important}`
