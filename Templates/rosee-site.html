@@ -40,7 +40,7 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--coule
 .bar{display:flex;flex-wrap:nowrap;align-items:center;gap:24px;max-width:var(--w);margin:0 auto;padding:12px 20px}
 .brand{display:flex;flex-direction:column;min-width:0;flex:0 1 auto}
 .logo{font-family:var(--police-titre);font-weight:800;font-size:22px;letter-spacing:-.03em;line-height:1.15;display:inline-flex;align-items:center;gap:10px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.logo::before{content:"";flex:none;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--couleur-fond) 70%,transparent) 0 18%,transparent 19%),linear-gradient(135deg,var(--couleur-accent),var(--prune))}
+.logo::before{display:none;content:"";flex:none;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--couleur-fond) 70%,transparent) 0 18%,transparent 19%),linear-gradient(135deg,var(--couleur-accent),var(--prune))}
 .brand-tag{font-size:12px;font-weight:500;color:var(--doux);padding-left:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header nav{display:flex;gap:6px;margin:0 auto}
 header nav a{font-size:15px;font-weight:600;color:var(--doux);padding:9px 16px;border-radius:999px;transition:color .2s,background .2s}
@@ -302,7 +302,6 @@ footer{background:var(--couleur-texte);color:var(--couleur-fond);border-radius:3
   <div class="bar">
     <div class="brand">
       <a class="logo" data-axso-nom href="#" onclick="go('home')">ROSÉE</a>
-      <small class="brand-tag">Beauté, soins &amp; bien-être</small>
     </div>
     <nav>
       <a href="#" onclick="go('home')">Accueil</a>

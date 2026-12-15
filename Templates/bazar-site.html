@@ -48,7 +48,7 @@ header{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--coule
 .head-search>svg{color:var(--couleur-texte)}
 .head-search em{flex:1;font-style:normal;overflow:hidden;text-overflow:ellipsis}
 .head-search i{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--couleur-accent);color:#fff}
-header nav{display:flex;gap:4px;max-width:var(--w);margin:0 auto;padding:0 24px 10px}
+header nav{display:flex;align-items:center;gap:4px;margin:0 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
 header nav a{font-family:var(--police-titre);font-size:14px;font-weight:500;color:var(--doux);padding:7px 14px;border-radius:999px;transition:color .2s,background .2s;white-space:nowrap}
 header nav a:first-child{background:color-mix(in srgb,var(--couleur-accent) 12%,transparent);color:var(--couleur-accent);font-weight:600}
 header nav a:hover{color:var(--couleur-accent);background:var(--couleur-surface)}
@@ -321,25 +321,22 @@ footer{background:var(--profond);color:#fff;border-radius:32px 32px 0 0}
 <header>
   <div class="bar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M9.5 13.5 11 15l3.5-3.5"/></svg></span>
       <div class="brand-txt">
         <a class="logo" data-axso-nom href="#" onclick="go('home')">BAZAR</a>
-        <small class="brand-tag">Achetez malin, vivez mieux</small>
       </div>
     </div>
-    <a href="#" class="head-search" onclick="go('boutique')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><em>Rechercher un article, une marque, un rayon…</em><i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></i></a>
+    <nav>
+    <a href="#" onclick="go('home')">Accueil</a>
+    <a href="#" onclick="go('boutique')">Boutique</a>
+    <a href="#" onclick="go('apropos')">À propos</a>
+    <a href="#" onclick="go('contact')">Contact</a>
+  </nav>
     <div class="actions">
       <a class="act-notif" href="#" onclick="go('compte')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span>Notifications</span></a>
       <a class="act-account" href="#" onclick="go('compte')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Mon compte</span></a>
       <a href="#" class="cart-btn" onclick="go('panier')"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.2"/></svg><span>Panier</span></a>
     </div>
   </div>
-  <nav>
-    <a href="#" onclick="go('home')">Accueil</a>
-    <a href="#" onclick="go('boutique')">Boutique</a>
-    <a href="#" onclick="go('apropos')">À propos</a>
-    <a href="#" onclick="go('contact')">Contact</a>
-  </nav>
 </header>
 
 <div class="view active" id="view-home">

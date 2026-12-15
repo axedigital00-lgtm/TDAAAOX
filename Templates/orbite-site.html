@@ -40,7 +40,7 @@ header{background:var(--couleur-fond)}
 .bar{display:flex;flex-wrap:nowrap;align-items:center;gap:24px;max-width:var(--w);margin:0 auto;padding:16px 20px 10px}
 .brand{display:flex;flex-direction:column;min-width:0;flex:0 1 auto}
 .logo{font-family:var(--police-titre);font-weight:800;font-size:24px;letter-spacing:-.04em;line-height:1.1;display:inline-flex;align-items:center;gap:10px;color:var(--couleur-texte)}
-.logo::before{content:"";flex:none;width:30px;height:30px;border-radius:10px;background:radial-gradient(circle at 50% 50%,var(--blanc) 0 4px,transparent 5px),conic-gradient(from 210deg,var(--couleur-accent),color-mix(in srgb,var(--couleur-accent) 40%,var(--blanc)),var(--couleur-accent));box-shadow:0 6px 14px -6px var(--couleur-accent)}
+.logo::before{display:none;content:"";flex:none;width:30px;height:30px;border-radius:10px;background:radial-gradient(circle at 50% 50%,var(--blanc) 0 4px,transparent 5px),conic-gradient(from 210deg,var(--couleur-accent),color-mix(in srgb,var(--couleur-accent) 40%,var(--blanc)),var(--couleur-accent));box-shadow:0 6px 14px -6px var(--couleur-accent)}
 .brand-tag{font-size:12px;font-weight:500;color:var(--doux);padding-left:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header nav{display:flex;gap:6px;margin:0 auto;padding:5px;border-radius:999px;background:var(--blanc);box-shadow:var(--ombre)}
 header nav a{font-size:14px;font-weight:600;color:var(--doux);padding:8px 16px;border-radius:999px;transition:color .2s,background .2s}
@@ -291,7 +291,6 @@ footer{background:var(--nuit);color:var(--blanc);border-radius:32px 32px 0 0}
   <div class="bar">
     <div class="brand">
       <a class="logo" data-axso-nom href="#" onclick="go('home')">ORBITE</a>
-      <small class="brand-tag">La tech à portée de main</small>
     </div>
     <nav>
       <a href="#" onclick="go('home')">Accueil</a>
@@ -304,13 +303,13 @@ footer{background:var(--nuit);color:var(--blanc);border-radius:32px 32px 0 0}
       <a href="#" class="cart-btn" onclick="go('panier')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6.2"/><circle cx="10" cy="20.5" r="1"/><circle cx="17" cy="20.5" r="1"/></svg><span>Panier</span></a>
     </div>
   </div>
-  <div class="search-row">
-    <a class="searchbar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Rechercher</span></a>
-    <a href="#" class="filter-btn" onclick="go('boutique')" aria-label="Filtrer le catalogue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a>
-  </div>
 </header>
 
 <div class="view active" id="view-home">
+  <div class="search-row" style="padding-top:14px">
+    <a class="searchbar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Rechercher</span></a>
+    <a href="#" class="filter-btn" onclick="go('boutique')" aria-label="Filtrer le catalogue"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a>
+  </div>
   <section class="hero">
     <div class="wrap">
       <div class="hero-rail">

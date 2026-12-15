@@ -40,8 +40,20 @@ function basculer(entete: Element, ouvrir: boolean) {
   b.innerHTML = ouvrir ? CROIX : BURGER;
 }
 
+// Designs « appli » (ORBITE, BRAISE, ROSÉE, KOLA, ZENITH, PRISME, CASA, BAZAR, repérés par .brand) déjà
+// enregistrés en base : leur recherche d'en-tête passe dans la page et le menu remonte sur la ligne du
+// logo (les modèles, Templates/*.html, sont corrigés pour les nouvelles boutiques ; le CSS plus bas fait le reste).
+function rangerEntete(entete: HTMLElement) {
+  if (!entete.querySelector(".brand")) return;
+  const rangee = entete.querySelector<HTMLElement>(":scope > .search-row");
+  if (rangee) { rangee.style.paddingTop = "14px"; entete.after(rangee); }
+  const nav = entete.querySelector<HTMLElement>(":scope > nav"), barre = entete.querySelector(":scope > .bar"), actions = barre?.querySelector(":scope > .actions");
+  if (nav && barre && actions) barre.insertBefore(nav, actions);
+}
+
 function poserMenus(racine: ParentNode = document) {
   racine.querySelectorAll<HTMLElement>(`${EMBED} header`).forEach((entete, i) => {
+    rangerEntete(entete);
     const nav = entete.querySelector("nav");
     // Menu « Minimal » (NavigationDesign) : il a déjà son bouton.
     if (!nav || nav.querySelectorAll("a").length < 2 || entete.querySelector("[data-axs-burger], [data-axs-menu-btn]")) return;
@@ -187,7 +199,15 @@ export function MenuRailsDesign() {
 // 12 designs posent « body{overflow-x:hidden} », appliqué ici au bloc du design : il devenait
 // une zone de défilement haute comme l'en-tête et coupait le menu ouvert. `clip` coupe pareil
 // à l'horizontale sans créer de zone de défilement (le menu et l'en-tête collant restent visibles).
+const APPLI = `${EMBED} header:has(.brand)`;
 export const CSS = `${EMBED}{overflow-x:clip!important;overflow-y:visible!important}`
+  // Designs « appli » : ni carré-icône ni slogan à la place du logo, pas de recherche dans l'en-tête ;
+  // logo et nom de la boutique côte à côte ; menu sur la ligne du logo (déplacé par rangerEntete).
+  + `${APPLI} :is(.brand-mark,.brand-tag,.brand-sub,.head-search,.hsearch){display:none!important}${APPLI} .logo::before{display:none!important}`
+  + `${APPLI} .logo{display:inline-flex!important;align-items:center;gap:0}`
+  + `${APPLI} .bar>nav{margin:0 auto!important;padding:0!important;max-width:none!important;min-width:0;overflow-x:auto;scrollbar-width:none}`
+  // Pastille pays / devise : même hauteur et même style que les boutons ronds voisins.
+  + `${APPLI} [data-axs-pays]>*{min-height:44px;padding:0 14px!important;gap:6px!important;border-radius:999px!important;font-size:13px!important;background:var(--couleur-surface,#fff);border:1px solid color-mix(in srgb,currentColor 14%,transparent)!important;box-shadow:var(--ombre,0 1px 3px rgba(0,0,0,.08))}`
   + `${EMBED} :is([data-axs-menu-btn],[data-axs-menu-copie]){display:none}`
   + `@media (max-width:900px){`
   + `${EMBED} header[data-axs-menu] [data-axs-menu-btn]{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin:0 -8px 0 4px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}`
@@ -201,6 +221,7 @@ export const CSS = `${EMBED}{overflow-x:clip!important;overflow-y:visible!import
   + `${EMBED} header[data-axs-menu] :is(.logo,[data-axso-nom]){flex:0 1 auto;min-width:0}`
   + `${EMBED} header[data-axs-menu] :is(.nav-right,.actions){margin-left:auto}`
   + `${EMBED} header[data-axs-menu] [data-axs-pays] svg{display:none}`
+  + `${APPLI} [data-axs-pays]>*{min-height:40px;padding:0 10px!important}`
   + `${EMBED} header[data-axs-menu] [data-axs-menu-texte]{display:none!important}${EMBED} header[data-axs-menu] [data-axs-menu-copie]{display:block}`
   + `${EMBED} header[data-axs-menu][${OUVERT}]{z-index:60}`
   + `${EMBED} header[data-axs-menu][${OUVERT}] nav{display:flex!important;flex-direction:column;align-items:stretch;gap:0;position:absolute;top:100%;left:0;right:0;width:auto;max-height:calc(100dvh - 120px);overflow:auto;margin:0;padding:4px 20px 12px;border:0;border-radius:0 0 18px 18px;background:var(--axs-menu-fond,#fff);opacity:1;backdrop-filter:none;box-shadow:0 16px 32px rgba(0,0,0,.14);z-index:60;transform:none}`
