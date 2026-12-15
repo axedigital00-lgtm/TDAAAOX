@@ -1679,7 +1679,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
 
       {/* Breadcrumb */}
       {showBreadcrumbs && layoutMode !== "fullwidth" && layoutMode !== "digital" && (
-        <div data-axs-id={getSec("info")?.id} className="mx-auto px-3 @min-[640px]:px-5 @min-[1024px]:px-6 py-3" style={{ maxWidth: largeurMax }}>
+        <div data-axs-id={getSec("info")?.id} className="mx-auto px-4 @min-[640px]:px-6 @min-[1024px]:px-8 py-3" style={{ maxWidth: largeurMax }}>
           <div className="flex items-center gap-1 text-xs flex-wrap" style={{ opacity: 0.45 }}>
             <Link href={`/${slug}`} className="hover:opacity-100 transition-opacity">{tx("Accueil")}</Link>
             <ChevronRight size={10} />
@@ -1691,7 +1691,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
         </div>
       )}
 
-      <main className="mx-auto px-3 @min-[640px]:px-5 @min-[1024px]:px-6 pb-20" style={{ maxWidth: largeurMax }}>
+      <main className="mx-auto px-4 @min-[640px]:px-6 @min-[1024px]:px-8 pb-20" style={{ maxWidth: largeurMax }}>
 
         {/* Amazon : galerie gauche + colonne infos droite, sticky */}
         {layoutMode === "amazon" && (
