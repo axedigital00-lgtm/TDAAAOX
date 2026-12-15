@@ -76,8 +76,17 @@ export default function InscriptionPage() {
   // Retour de « Continuer avec Google » : compte connecté sans boutique, plus besoin d'email ni de mot de passe.
   const [google, setGoogle] = useState<string | null>(null);
   useEffect(() => {
-    fetch("/api/auth/session").then((r) => r.json()).then((s) => { if (s?.user?.email && !s.user.tenantId && s.user.role === "owner") setGoogle(s.user.email); }).catch(() => {});
+    fetch("/api/auth/session").then((r) => r.json()).then((s) => {
+      if (!s?.user?.email || s.user.tenantId || s.user.role !== "owner") return;
+      setGoogle(s.user.email);
+      setPrenomGoogle(String(s.user.name ?? "").trim().split(/\s+/)[0] ?? "");
+    }).catch(() => {});
   }, []);
+  // Prénom repris du compte Google, une fois la progression rechargée (Google ne donne pas le numéro).
+  const [prenomGoogle, setPrenomGoogle] = useState("");
+  useEffect(() => {
+    if (charge && prenomGoogle) setP((x) => (x.prenom.trim() ? x : { ...x, prenom: prenomGoogle }));
+  }, [charge, prenomGoogle]);
   const [nomSaisi, setNomSaisi] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [voirMdp, setVoirMdp] = useState(false);
@@ -503,6 +512,14 @@ export default function InscriptionPage() {
         <>
           <Stella>{tr("Excellent choix. Plus que deux petites étapes avant le décollage.")}</Stella>
           <Question id="q-identite">{tr("Faisons connaissance")}</Question>
+          {google ? (
+            <p className="text-[14px] text-gray-600">{tr("Connecté avec Google :")} <strong className="text-[#111111]">{google}</strong></p>
+          ) : (
+            <div className="space-y-2">
+              <BoutonGoogle retour="/inscription" texte="S'inscrire avec Google" />
+              <p className="text-center text-[13px] text-gray-400">{tr("Ton prénom est rempli pour toi, il ne reste que ton numéro. Ou remplis tout toi-même :")}</p>
+            </div>
+          )}
           <form onSubmit={(e) => { e.preventDefault(); validerIdentite(); }} className="space-y-4">
             {champ("prenom", "Ton prénom", { value: p.prenom, autoComplete: "given-name", placeholder: "Aminata", onChange: (e) => setP((x) => ({ ...x, prenom: e.target.value })) })}
             {champ("whatsapp", "Ton numéro WhatsApp", { value: p.whatsapp, type: "tel", inputMode: "tel", autoComplete: "tel", placeholder: exempleTelephone(p.paysCode), onChange: (e) => setP((x) => ({ ...x, whatsapp: e.target.value })) })}
@@ -584,8 +601,8 @@ export default function InscriptionPage() {
         <Link href="/" aria-label={tr("Accueil Axso")}><img src="/logo.png" alt="Axso" className="h-8 sm:h-9 w-auto" /></Link>
         <div className="flex items-center gap-2 sm:gap-3">
           {!SANS_RETOUR.includes(p.etape) && (
-            <Link href="/connexion" className="inline-flex items-center min-h-[44px] text-[13px] sm:text-[14px] text-gray-600 font-medium text-right leading-tight px-1">
-              {tr("Déjà un compte ?")}{" "}<span className="font-semibold text-[#111111] underline decoration-1 underline-offset-4">{tr("Connexion")}</span>
+            <Link href="/connexion" className="inline-flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 min-h-[44px] text-[13px] sm:text-[14px] text-gray-600 font-medium text-right leading-tight px-1">
+              <span>{tr("Déjà un compte ?")}</span><span className="font-semibold text-[#111111] underline decoration-1 underline-offset-4">{tr("Connexion")}</span>
             </Link>
           )}
           <BoutonSon coupe={coupe} onClick={basculerSon} />
