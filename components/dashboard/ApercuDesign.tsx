@@ -55,6 +55,8 @@ export function fichierDuTheme(slug?: string | null): string | null {
   return m ? `${m[1]}.html` : null;
 }
 
-/** Message de confirmation avant de remplacer le design actif. */
-export const CONFIRMER_CHANGEMENT = (nom: string) =>
-  `Activer « ${nom} » ?\n\nTa page d'accueil sera remplacée par ce design : les modifications faites sur ton design actuel (textes, images, styles, réglages) seront perdues.\n\nTes produits, ta fiche produit et tes pages À propos / Contact sont conservés.`;
+/** Message de confirmation avant de remplacer le design actif. `reprise` : designs AXSO, dont les textes sont repris (/api/themes/provisionner). */
+export const CONFIRMER_CHANGEMENT = (nom: string, reprise = true) =>
+  reprise
+    ? `Activer « ${nom} » ?\n\nTes textes seront repris et adaptés au nouveau design. Les couleurs, polices et images changent.\n\nTes produits, ta fiche produit et tes pages À propos / Contact sont conservés.`
+    : `Activer « ${nom} » ?\n\nTa page d'accueil sera remplacée par ce design : les modifications faites sur ton design actuel (textes, images, styles, réglages) seront perdues.\n\nTes produits, ta fiche produit et tes pages À propos / Contact sont conservés.`;

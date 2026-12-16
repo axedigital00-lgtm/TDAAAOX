@@ -398,7 +398,7 @@ export function injecterGrilleLibrairie(params: {
 // vrais pour toute boutique du secteur (ni avis, ni chiffres, ni promesses) — on garde toutes les
 // sections et les cartes de démonstration (remplacées par les vrais produits dès qu'il y en a, voir
 // lib/vitrine-design.ts::rafraichirGrillesProduits) ; seule la bannière prend le nom et la description.
-export function personnaliserAccueilLibrairie(vueHtml: string, p: { nom: string; accroche?: string | null; description?: string | null }, garderSections = false): string {
+export function personnaliserAccueilLibrairie(vueHtml: string, p: { nom: string; accroche?: string | null; description?: string | null; bouton?: string | null }, garderSections = false): string {
   const vue = parse(vueHtml).firstChild as ParsedElement | null;
   if (!vue?.childNodes) return vueHtml;
   const blocs = vue.childNodes.filter((n) => (n as ParsedElement).tagName) as ParsedElement[];
@@ -412,6 +412,9 @@ export function personnaliserAccueilLibrairie(vueHtml: string, p: { nom: string;
     if (surtitre && p.accroche?.trim()) surtitre.set_content(echapperHtml(p.accroche.trim()));
     const paragraphe = entete.querySelectorAll("p").find((e) => !e.children.length);
     if (paragraphe && p.description?.trim()) paragraphe.set_content(echapperHtml(p.description.trim()));
+    // Bouton repris de l'ancien design (changement de design) ; sinon celui du modèle reste.
+    const bouton = entete.querySelector("a.btn-primary") ?? entete.querySelectorAll("a").find((e) => !e.children.length && e.text.trim());
+    if (bouton && !bouton.children.length && p.bouton?.trim()) bouton.set_content(echapperHtml(p.bouton.trim()));
     return vue.outerHTML;
   }
   for (const b of blocs) if (b !== entete && b !== grille) b.remove();
@@ -429,7 +432,7 @@ export function personnaliserAccueilLibrairie(vueHtml: string, p: { nom: string;
   h1.set_content(echapperHtml(p.nom));
   if (surtitre && p.accroche?.trim()) surtitre.set_content(echapperHtml(p.accroche.trim()));
   if (paragraphe && p.description?.trim()) paragraphe.set_content(echapperHtml(p.description.trim()));
-  if (bouton) bouton.set_content("Voir la boutique");
+  if (bouton) bouton.set_content(echapperHtml(p.bouton?.trim() || "Voir la boutique"));
   const gardes = new Set([surtitre && p.accroche?.trim() ? surtitre : null, paragraphe && p.description?.trim() ? paragraphe : null, bouton]);
   for (const e of textes) if (!gardes.has(e)) {
     // Le cadre qui ne contenait que ce texte part avec lui (sinon une case vide reste dans la bannière).

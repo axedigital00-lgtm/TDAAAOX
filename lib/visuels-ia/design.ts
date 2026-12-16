@@ -141,6 +141,34 @@ export function texteAcceptable(avant: string, apres: unknown): apres is string 
   return !/(garanti|gratuit|certifi|n°\s?1|meilleur|fcfa|%|rembours)/i.test(t) || /(garanti|gratuit|certifi|meilleur|fcfa|%|rembours)/i.test(avant);
 }
 
+/** Textes du design que quitte la boutique (ceux de l'IA et ceux écrits par le marchand), repris sur le nouveau. */
+export interface AnciensTextes { hero: { titre?: string; surtitre?: string; paragraphe?: string; bouton?: string }; textes: string[] }
+
+/** Relève les textes d'un design : bannière (titre, surtitre, accroche, bouton) et tous les autres textes. */
+export function releverTextes(html: string[]): AnciensTextes {
+  const hero: AnciensTextes["hero"] = {};
+  for (const h of html) {
+    const h1 = parse(h).querySelector("h1");
+    if (!h1) continue;
+    const entete = h1.closest("section, header") ?? (h1.parentNode as HTMLElement);
+    const tous = entete.querySelectorAll("*"), i = tous.indexOf(h1), dansH1 = new Set(h1.querySelectorAll("*"));
+    const textes = tous.filter((e) => e !== h1 && !dansH1.has(e) && e.childNodes.some((n) => n.nodeType === 3 && /\p{L}{2}/u.test(n.text)));
+    const avant = textes.filter((e) => tous.indexOf(e) < i), apres = textes.filter((e) => tous.indexOf(e) > i);
+    const garde = (e?: HTMLElement) => (e ? net(e) || undefined : undefined);
+    hero.titre = garde(h1);
+    hero.surtitre = garde(avant.filter((e) => e.tagName !== "A" && e.tagName !== "BUTTON").pop()); // le plus proche du titre
+    hero.paragraphe = garde(apres.find((e) => e.tagName === "P" && !e.children.length) ?? apres.find((e) => e.tagName === "P"));
+    hero.bouton = garde(apres.find((e) => e.tagName === "A" && e.classList.contains("btn-primary")) ?? apres.find((e) => e.tagName === "A" || e.tagName === "BUTTON"));
+    break;
+  }
+  return { hero, textes: textesDuDesign(html).slice(0, 150) };
+}
+
+/** Texte de l'IA : un texte déjà validé de la boutique est repris tel quel, sinon mêmes garde-fous que texteAcceptable. */
+export function repriseAcceptable(avant: string, apres: unknown, valides: Set<string>): apres is string {
+  return typeof apres === "string" && ((valides.has(apres.trim()) && !/[<>{}]/.test(apres)) || texteAcceptable(avant, apres));
+}
+
 /** Remplace les textes encore identiques à l'original du design : ceux modifiés par le marchand restent. */
 export function remplacerTextes(html: string, table: Record<string, string>): string {
   const racine = parse(html);

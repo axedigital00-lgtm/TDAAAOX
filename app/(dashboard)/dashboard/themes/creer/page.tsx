@@ -39,6 +39,7 @@ export default function CreerThemePage() {
   async function utiliserDesignLibrairie(fichier: string, nom: string) {
     if (!confirm(CONFIRMER_CHANGEMENT(nom))) return;
     setProvisionnant(fichier);
+    const attente = toast.loading(tr("Stella adapte tes textes au nouveau design…"));
     try {
       const res = await fetch("/api/themes/provisionner", {
         method: "POST",
@@ -51,6 +52,7 @@ export default function CreerThemePage() {
     } catch {
       toast.error(tr("Erreur lors de l'activation"));
     } finally {
+      toast.dismiss(attente);
       setProvisionnant(null);
     }
   }
@@ -84,7 +86,7 @@ export default function CreerThemePage() {
     if (!importFile) { toast.error(tr("Choisissez un fichier .html à analyser")); return; }
     if (importFile.size > 300_000) { toast.error(tr("Fichier trop volumineux (300 Ko maximum).")); return; }
     if (rapport?.erreurs.length && !confirm(tr("Ce fichier ne respecte pas le standard (voir la liste). L'importer quand même ?"))) return;
-    if (typeImport !== "page" && !confirm(CONFIRMER_CHANGEMENT(importFile.name))) return;
+    if (typeImport !== "page" && !confirm(CONFIRMER_CHANGEMENT(importFile.name, false))) return;
     setImporting(true);
     try {
       // Le HTML est lu ici et envoyé tel quel : pas de passage par le stockage de fichiers.

@@ -218,8 +218,10 @@ export default function BuilderPage() {
     return true;
   }, [tenant]);
 
+  // Changement de design en cours (PanelModeles) : rien n'est enregistré avant le rechargement de la boutique.
+  const changementDesign = useRef(false);
   const handleSave = useCallback(async () => {
-    if (!config || !tenant) return;
+    if (!config || !tenant || changementDesign.current) return;
     setSaving(true);
     try {
       // Merge animation CSS into customCss
@@ -399,7 +401,9 @@ export default function BuilderPage() {
           onSyncWithServer={syncWithServer}
           // Rendu après le chargement de la boutique, côté navigateur : l'adresse se lit directement.
           pageInitiale={(new URLSearchParams(window.location.search).get("page") as any) || undefined}
-          modeles={<PanelModeles tenant={tenant} onApplied={refetchTenant} />}
+          modeles={<PanelModeles tenant={tenant}
+            onAvant={async () => { if (hasChanges) await handleSave(); changementDesign.current = true; }}
+            onApplied={async () => { try { await refetchTenant(); } finally { changementDesign.current = false; } }} />}
           panneauxPages={{
             produit: <PanelProduit config={config} setProductPage={setProductPage} set={set} boutiqueCreeLe={tenant?.createdAt ?? null} />,
             apropos: <PanelPageSections config={config} set={set} pageKey="aboutPage" titre={tr("À propos")} />,

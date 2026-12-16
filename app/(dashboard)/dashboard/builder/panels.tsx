@@ -831,7 +831,9 @@ export function PanelBoutons({ config, setBoutons, setNavStyle }: any) {
 }
 
 // ─── Panel Modèles — bibliothèque AXSO Design, applicable sans quitter le Constructeur ──
-export function PanelModeles({ tenant, onApplied }: { tenant: any; onApplied: () => Promise<void> }) {
+// onAvant : enregistre les retouches en cours et suspend l'enregistrement automatique (sinon l'état local de
+// l'ancien design écraserait les textes adaptés) ; onApplied : recharge la boutique et le réactive.
+export function PanelModeles({ tenant, onAvant, onApplied }: { tenant: any; onAvant?: () => Promise<void>; onApplied: () => Promise<void> }) {
   const tr = useT();
   const [applying, setApplying] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -857,16 +859,17 @@ export function PanelModeles({ tenant, onApplied }: { tenant: any; onApplied: ()
     setApplying(fichier);
     setErreur(null);
     try {
+      await onAvant?.();
       const res = await fetch("/api/themes/provisionner", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ fichier }),
       });
       if (!res.ok) throw new Error();
-      await onApplied();
     } catch {
       setErreur("Erreur lors de l'application du modèle — réessaie dans un instant.");
     } finally {
+      await onApplied().catch(() => {});
       setApplying(null);
     }
   }
@@ -877,6 +880,12 @@ export function PanelModeles({ tenant, onApplied }: { tenant: any; onApplied: ()
         {tr("Tous les designs AXSO — tes vrais produits sont branchés automatiquement.")}
       </p>
       {erreur && <p className="text-[13px] text-red-600 px-0.5">{tr(erreur)}</p>}
+      {applying && (
+        <p role="status" className="flex items-center gap-2 text-[13px] text-gray-700 px-0.5">
+          <Loader2 size={14} className="animate-spin text-[#F5A623] shrink-0" />
+          {tr("Stella adapte tes textes au nouveau design…")}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-2.5">
         {designsPour(tenant?.themeConfig?.modeBoutique === "digital").map((e) => {
           const actif = estActif(e.fichier);

@@ -8,8 +8,8 @@
 // server-only : ne jamais l'importer depuis un composant "use client".
 import { lireTemplate } from "./templates-design";
 import { prisma } from "./prisma";
-import { ajouterEmplacements, nomsUnivers, poserVisuels } from "./visuels-ia/design";
-import { demanderTextes, ficheBoutique } from "./visuels-ia/service";
+import { ajouterEmplacements, nomsUnivers, poserVisuels, releverTextes, type AnciensTextes } from "./visuels-ia/design";
+import { demanderTextes, enregistrerFiche, ficheBoutique } from "./visuels-ia/service";
 import { resolveThemeConfig, type ThemeConfig } from "./theme-config";
 import { prixClient } from "./pricing";
 import { formatMontant } from "./utils";
@@ -69,8 +69,10 @@ export async function provisionerThemeDepuisLibrairie(params: {
   // la galerie (voir app/api/themes/provisionner). `categorie` reste requis
   // dans ce cas pour construire le reste du ThemeConfig (socle structurel).
   fichier?: string;
+  // Changement de design : textes de l'ancien design, repris sur le nouveau (voir appliquerDesign).
+  anciens?: AnciensTextes;
 }): Promise<{ id: string }> {
-  const { tenantId, categorie, produits, slug, nomBoutique } = params;
+  const { tenantId, categorie, produits, slug, nomBoutique, anciens } = params;
   // Textes de démonstration de l'accueil remplacés par ceux de la boutique (voir personnaliserAccueilLibrairie).
   const boutique_ = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { nomBoutique: true, categorie: true, description: true, themeConfig: true } });
   // Boutique digitale : un seul thème, quel que soit le design demandé ; une boutique physique ne peut pas l'avoir.
@@ -84,8 +86,10 @@ export async function provisionerThemeDepuisLibrairie(params: {
   const vues = extraireVuesLibrairie({ htmlBrut, slug });
   if (!vues) throw new Error(`Bibliothèque AXSO Design : ${entree.fichier} ne suit pas la convention à 6 vues attendue.`);
 
+  const h = anciens?.hero;
   const accueil = personnaliserAccueilLibrairie(vues.home, {
-    nom: boutique_?.nomBoutique || nomBoutique || entree.nom, accroche: boutique_?.categorie, description: boutique_?.description,
+    nom: h?.titre || boutique_?.nomBoutique || nomBoutique || entree.nom, accroche: h?.surtitre || boutique_?.categorie,
+    description: h?.paragraphe || boutique_?.description, bouton: h?.bouton,
   }, !!entree.accueilComplet);
   // Images d'exemple → emplacements de la boutique, remplis par ses images IA (lib/visuels-ia).
   const fiche = await ficheBoutique(tenantId);
@@ -138,7 +142,7 @@ export async function provisionerThemeDepuisLibrairie(params: {
   });
 
   // Textes du nouveau design adaptés à la boutique, en arrière-plan ; images manquantes mises en file.
-  if (fiche) await demanderTextes(tenantId).catch(() => {});
+  if (fiche) await demanderTextes(tenantId, anciens).catch(() => {});
   return { id: theme.id };
 }
 
@@ -156,8 +160,9 @@ export async function provisionerThemeInitial(params: {
   devise: string;
   commissionRate?: number;
   fichier?: string;
+  anciens?: AnciensTextes;
 }): Promise<{ id: string }> {
-  const { tenantId, categorie, slug, nomBoutique, devise, commissionRate, fichier } = params;
+  const { tenantId, categorie, slug, nomBoutique, devise, commissionRate, fichier, anciens } = params;
   const produitsDb = await prisma.produit.findMany({
     where: { tenantId, actif: true },
     orderBy: { createdAt: "desc" },
@@ -172,7 +177,7 @@ export async function provisionerThemeInitial(params: {
     description: p.description,
     type: p.type,
   }));
-  return provisionerThemeDepuisLibrairie({ tenantId, categorie, produits, slug, nomBoutique, fichier });
+  return provisionerThemeDepuisLibrairie({ tenantId, categorie, produits, slug, nomBoutique, fichier, anciens });
 }
 
 // ─── Designs proposés & doublons ───────────────────────────────────────────────
@@ -228,17 +233,31 @@ export async function appliquerDesign(tenantId: string, fichier?: string) {
   await designsOrigine(tenantId);
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
   if (!tenant) return null;
-  const theme = await provisionerThemeInitial({
-    tenantId, categorie: tenant.categorie, slug: tenant.slug, nomBoutique: tenant.nomBoutique,
-    devise: tenant.devise, commissionRate: tenant.commissionRate ?? 0.1, fichier,
-  });
   // L'ancienne config (customCss, productPage… du marchand) est fusionnée avec le nouveau design, SANS
   // l'ancien builderTree (voir appliquerNouveauTheme) : il enveloppe l'ancien design et s'afficherait à sa place.
   const ancienConfig = await resolveThemeConfigAsync(tenant.themeId, tenantId, (tenant.themeConfig as any) || {});
+  // Ses textes (y compris ceux modifiés dans le Constructeur, dans builderTree) passent au nouveau design.
+  const anciens = releverTextes(htmlDuDesign(ancienConfig));
+  // Sans fiche, l'adaptation des textes ne tournerait pas : fiche de base d'après ce que le marchand a saisi.
+  if (!(await ficheBoutique(tenantId))) await enregistrerFiche(tenantId, null);
+  const theme = await provisionerThemeInitial({
+    tenantId, categorie: tenant.categorie, slug: tenant.slug, nomBoutique: tenant.nomBoutique,
+    devise: tenant.devise, commissionRate: tenant.commissionRate ?? 0.1, fichier, anciens,
+  });
   const nouveauBase = await resolveThemeConfigAsync(theme.id, tenantId, {});
   const themeConfig = appliquerNouveauTheme(ancienConfig, nouveauBase);
   await prisma.tenant.update({ where: { id: tenantId }, data: { themeId: theme.id, themeConfig: themeConfig as any } });
   // Un seul Theme de design par boutique — l'ancien n'est plus référencé.
   await supprimerThemesDesignInactifs(tenantId, theme.id);
   return { theme, slug: tenant.slug };
+}
+
+/** HTML d'un design tel que le marchand le voit : sections du Constructeur (accueil), sinon le design, puis ses autres pages. */
+function htmlDuDesign(cfg: ThemeConfig): string[] {
+  const c = cfg as Record<string, any>;
+  const sections: string[] = [];
+  const parcourir = (nodes: any[]) => nodes?.forEach((n) => { if (n?.type === "embed-html" && typeof n.config?.html === "string") sections.push(n.config.html); parcourir(n?.children); });
+  if (Array.isArray(c.builderTree)) parcourir(c.builderTree);
+  const pages = ["builderHtmlProduits", "builderHtmlProduit", "builderHtmlPanierChrome", "builderHtmlCheckoutChrome", "builderHtmlConfirmationChrome"];
+  return [...(sections.length ? sections : [c.builderHtml]), ...pages.map((k) => c[k])].filter((h): h is string => typeof h === "string" && !!h);
 }

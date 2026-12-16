@@ -55,7 +55,7 @@ export default function ThemesPage() {
   // Thèmes perso (import manuel ou anciens thèmes créés avant la bibliothèque) —
   // un Theme existe déjà, on ne fait qu'assigner directement son id.
   async function activerCustom(id: string) {
-    if (!confirm(CONFIRMER_CHANGEMENT(themes.find((t) => t.id === id)?.nom || "ce thème"))) return;
+    if (!confirm(CONFIRMER_CHANGEMENT(themes.find((t) => t.id === id)?.nom || "ce thème", false))) return;
     setActivating(id);
     try {
       await fetch("/api/tenants", {
@@ -79,6 +79,7 @@ export default function ThemesPage() {
   async function activerLibrairie(fichier: string, nom: string) {
     if (!confirm(CONFIRMER_CHANGEMENT(nom))) return;
     setActivating(fichier);
+    const attente = toast.loading(tr("Stella adapte tes textes au nouveau design…"));
     try {
       const res = await fetch("/api/themes/provisionner", {
         method: "POST",
@@ -96,6 +97,7 @@ export default function ThemesPage() {
     } catch {
       toast.error(tr("Erreur lors de l'activation"));
     } finally {
+      toast.dismiss(attente);
       setActivating(null);
     }
   }

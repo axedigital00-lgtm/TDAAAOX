@@ -6,7 +6,7 @@ import { cloudflareConfigure, genererImageCloudflare, QuotaImages } from "@/lib/
 import { completionAuto, hasDeepSeek, hasGemini, questionSurImage } from "@/lib/llm-client";
 import type { BlockNode } from "@/lib/theme-config";
 import { composerFicheComplete, lireCleImage, poserImageFiche } from "@/lib/fiche-complete";
-import { remplacerTextes, resoudreAdresses, textesDuDesign, texteAcceptable, PREFIXE } from "./design";
+import { remplacerTextes, repriseAcceptable, resoudreAdresses, textesDuDesign, PREFIXE, type AnciensTextes } from "./design";
 import { ESSAIS_MAX, VERROU_MS, affichage, consigneSimple, ficheDeBase, lireFiche, lireVerdict, prochainEssai, questionVerification, tacheProduit, tachesDeLaBoutique, type Fiche, type Tache } from "./regles";
 
 export async function ficheBoutique(tenantId: string): Promise<Fiche | null> {
@@ -58,10 +58,11 @@ export async function preparerVisuels(tenantId: string) {
 
 const nomPays = (code?: string | null) => { try { return code ? new Intl.DisplayNames(["en"], { type: "region" }).of(code) : null; } catch { return null; } };
 
-/** (Re)met en file l'adaptation des textes du design en place — à chaque nouveau design. */
-export async function demanderTextes(tenantId: string) {
-  const neuf = { statut: "attente", essais: 0, prochainEssaiAt: new Date(), verrouAt: null, erreur: null };
-  await prisma.visuelIa.upsert({ where: { tenantId_cle: { tenantId, cle: "textes" } }, create: { tenantId, cle: "textes", type: "textes", consigne: "" }, update: neuf });
+/** (Re)met en file l'adaptation des textes du design en place — à chaque nouveau design. `anciens` : textes du design quitté, à reprendre. */
+export async function demanderTextes(tenantId: string, anciens?: AnciensTextes) {
+  const consigne = anciens ? JSON.stringify(anciens) : "";
+  const neuf = { statut: "attente", essais: 0, prochainEssaiAt: new Date(), verrouAt: null, erreur: null, consigne };
+  await prisma.visuelIa.upsert({ where: { tenantId_cle: { tenantId, cle: "textes" } }, create: { tenantId, cle: "textes", type: "textes", consigne }, update: neuf });
 }
 
 /** Images pour des produits ajoutés sans photo (Magic Import…). */
@@ -72,11 +73,11 @@ export async function demanderImagesProduits(tenantId: string, produits: { id: s
 
 // ─── Traitement ──────────────────────────────────────────────────────────────
 
-async function prendre(tenantId?: string) {
+async function prendre(tenantId?: string, type?: string) {
   const maintenant = new Date(), perime = new Date(maintenant.getTime() - VERROU_MS);
   const libre = { OR: [{ statut: "attente", prochainEssaiAt: { lte: maintenant } }, { statut: "encours", verrouAt: { lt: perime } }] };
   for (let i = 0; i < 5; i++) {
-    const v = await prisma.visuelIa.findFirst({ where: { ...libre, ...(tenantId && { tenantId }) }, orderBy: [{ priorite: "asc" }, { essais: "asc" }, { createdAt: "asc" }] });
+    const v = await prisma.visuelIa.findFirst({ where: { ...libre, ...(tenantId && { tenantId }), ...(type && { type }) }, orderBy: [{ priorite: "asc" }, { essais: "asc" }, { createdAt: "asc" }] });
     if (!v) return null;
     // Verrou : un seul traitement gagne la mise à jour.
     const { count } = await prisma.visuelIa.updateMany({ where: { id: v.id, updatedAt: v.updatedAt, ...libre }, data: { statut: "encours", verrouAt: maintenant, essais: { increment: 1 } } });
@@ -169,12 +170,21 @@ async function traiterTextes(v: Visuel) {
   if (!textes.length) return void (await fini());
   if (!hasGemini() && !hasDeepSeek()) throw new Error("Aucun modèle de texte");
 
+  // Changement de design : textes déjà validés de la boutique (ancien design, retouches du marchand comprises).
+  let anciens: AnciensTextes | null = null;
+  try { anciens = v.consigne ? JSON.parse(v.consigne) : null; } catch {}
+  const valides = new Set([...(anciens?.textes ?? []), ...Object.values(anciens?.hero ?? {})].filter((t): t is string => typeof t === "string" && !!t.trim()));
+  const reprise = valides.size ? `
+Textes déjà validés de la boutique, venant de son design précédent (une ligne par texte) — à réutiliser en priorité :
+${[...valides].map((t) => `- ${t}`).join("\n")}
+Pour chaque texte numéroté du nouveau design qui joue le même rôle qu'un texte déjà validé (titre ou surtitre de section, accroche, bouton, à-propos, bandeau, avantage, pied de page…), renvoie ce texte validé mot pour mot. N'écris du neuf que là où aucun texte validé ne correspond.` : "";
+
   const table: Record<string, string> = {};
   for (let i = 0; i < textes.length; i += 60) {
     const lot = textes.slice(i, i + 60);
     const { text } = await completionAuto([
       { role: "system", content: `Tu adaptes les textes d'un design de boutique en ligne à ce que vend réellement la boutique. Ce qu'elle vend : ${fiche.activite || fiche.activiteEn}.${fiche.aEviter ? ` À ne jamais évoquer : ${fiche.aEviter}.` : ""}
-Les textes viennent d'un autre métier. Ne renvoie QUE ceux qui ne conviennent pas à cette boutique (autre métier, autre produit, vocabulaire inadapté), réécrits en français, même longueur, même ton, même rôle. Les textes généraux (panier, paiement, commander, contact, accueil…) ne changent pas.
+Les textes viennent d'un autre métier. Ne renvoie QUE ceux qui ne conviennent pas à cette boutique (autre métier, autre produit, vocabulaire inadapté, texte de démonstration), réécrits en français, même longueur, même ton, même rôle. Les textes généraux (panier, paiement, commander, contact, accueil…) ne changent pas.${reprise}
 Interdits : inventer un prix, un chiffre, une promesse, une garantie, un avis, une marque, une ville, un délai.
 Réponds uniquement en JSON : {"<numéro>": "<nouveau texte>"}` },
       { role: "user", content: lot.map((t, n) => `${n}. ${t}`).join("\n") },
@@ -182,7 +192,7 @@ Réponds uniquement en JSON : {"<numéro>": "<nouveau texte>"}` },
     const reponse = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? "{}");
     for (const [n, neuf] of Object.entries(reponse)) {
       const avant = lot[Number(n)];
-      if (avant && avant !== neuf && texteAcceptable(avant, neuf)) table[avant] = (neuf as string).trim();
+      if (avant && avant !== neuf && repriseAcceptable(avant, neuf, valides)) table[avant] = neuf.trim();
     }
   }
   if (Object.keys(table).length) {
@@ -206,11 +216,11 @@ const arbre = (nodes: BlockNode[], f: (h: string) => string): BlockNode[] => nod
 }));
 
 /** Traite la file jusqu'à l'échéance. Renvoie le nombre de demandes traitées. */
-export async function traiterVisuels(o: { tenantId?: string; max?: number; dureeMs?: number } = {}) {
+export async function traiterVisuels(o: { tenantId?: string; type?: string; max?: number; dureeMs?: number } = {}) {
   const fin = Date.now() + (o.dureeMs ?? 40_000), max = o.max ?? 12;
   let traites = 0, echecs = 0;
   while (Date.now() < fin && traites < max) {
-    const v = await prendre(o.tenantId);
+    const v = await prendre(o.tenantId, o.type);
     if (!v) break;
     traites++;
     try { await (v.type === "textes" ? traiterTextes(v) : v.type === "fiche-texte" ? traiterFicheTexte(v) : traiterImage(v)); }
