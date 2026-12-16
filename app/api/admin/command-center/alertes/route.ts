@@ -4,6 +4,7 @@ import { contexteApi, analyser } from "@/lib/command-center/serveur";
 import { getT } from "@/lib/i18n/serveur";
 import { peutVoir } from "@/lib/command-center/rbac";
 import { prisma } from "@/lib/prisma";
+import { RETRAITS_MANUELS } from "@/lib/wallet";
 
 export async function GET(req: NextRequest) {
   const c = await contexteApi("alertes", req);
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
   // Retraits à faire à la main : en tête. L'id suit le plus récent, donc un
   // nouveau retrait fait revenir l'alerte même si la précédente a été vue.
   if (peutVoir(c.session.role, "finances")) {
-    const where = { statut: { in: ["en_attente", "traitement"] } };
+    const where = RETRAITS_MANUELS;
     const [n, dernier] = await Promise.all([prisma.retrait.count({ where }), prisma.retrait.findFirst({ where, orderBy: { createdAt: "desc" }, select: { id: true } })]);
     if (n && dernier) liste.unshift({ id: `retraits-${dernier.id}`, categorie: "critique", titre: `💸 ${n} retrait(s) à valider`, detail: "Les marchands attendent leur argent : fais le transfert puis marque-le payé.", lien: "/admin/finances" });
     // Retraits des livreurs (lib/gains-livreur.ts), même circuit.

@@ -1,9 +1,9 @@
-// Circuit manuel des retraits (tous depuis le 20/10/2026, voir lib/wallet.ts) : Axso fait le
-// transfert à la main puis clôture ici.
+// Circuit manuel des retraits (pays ou opérateur non couvert par pawaPay, virements, voir lib/wallet.ts) :
+// Axso fait le transfert à la main puis clôture ici.
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSession, getAdminSessionPour, estAdminComplet } from "@/lib/admin-auth";
 import { journaliser } from "@/lib/command-center/serveur";
-import { cloturerRetraitManuel } from "@/lib/wallet";
+import { cloturerRetraitManuel, RETRAITS_MANUELS } from "@/lib/wallet";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
@@ -11,8 +11,9 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
 
   const retraits = await prisma.retrait.findMany({
-    // « traitement » aussi : les anciens transferts lancés automatiquement se clôturent ici à la main.
-    where: { statut: { in: ["en_attente", "traitement"] } },
+    // Circuit manuel seulement (et anciens transferts « traitement » sans pawaPay). Jamais un retrait
+    // confié à pawaPay ni en attente de solde : il partira tout seul (anti double paiement).
+    where: RETRAITS_MANUELS,
     orderBy: { createdAt: "asc" },
     take: 100,
   });

@@ -59,6 +59,14 @@ test("Retrait : en attente sans transfert, puis payé (marchand prévenu) ou ref
   const ancien = await prisma.retrait.create({ data: { tenantId, montant: 1000, devise: "XAF", methode: "mobile_money", destinataire: "+237677123456", statut: "traitement", reference: `ANCIEN-${X}` } as any });
   await cloturerRetraitManuel(ancien.id, true);
   assert.equal((await prisma.retrait.findUniqueOrThrow({ where: { id: ancien.id } })).statut, "complete");
+
+  // Confié à pawaPay (payoutId) ou en attente de solde pawaPay : jamais clôturé à la main (anti double paiement).
+  const walletId = (await prisma.wallet.findUniqueOrThrow({ where: { tenantId } })).id;
+  for (const data of [{ statut: "attente_solde" }, { statut: "traitement", payoutId: `p-${X}` }]) {
+    const auto = await prisma.retrait.create({ data: { walletId, tenantId, montant: 1000, devise: "XAF", methode: "mobile_money", destinataire: "+237677123456", ...data } });
+    await assert.rejects(cloturerRetraitManuel(auto.id, true), /automatiquement/);
+    assert.equal((await prisma.retrait.findUniqueOrThrow({ where: { id: auto.id } })).statut, data.statut);
+  }
 });
 
 test("Numéro invalide pour le pays de la boutique : refusé avant tout débit", async () => {

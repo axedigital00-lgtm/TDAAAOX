@@ -32,7 +32,9 @@ export async function POST(req: NextRequest) {
   const { id, action } = await req.json().catch(() => ({}));
   if (typeof id !== "string" || !["payer", "refuser"].includes(action)) return NextResponse.json({ error: "Requête invalide" }, { status: 400 });
   try {
-    const avant = await prisma.retraitAffilie.findUnique({ where: { id }, select: { statut: true, montant: true, devise: true, userId: true } });
+    const avant = await prisma.retraitAffilie.findUnique({ where: { id }, select: { statut: true, montant: true, devise: true, userId: true, payoutId: true } });
+    // Anti double paiement : seul le circuit manuel se clôture ici, jamais un retrait confié à pawaPay.
+    if (!avant || avant.statut !== "en_attente" || avant.payoutId) return NextResponse.json({ error: "Ce retrait est versé automatiquement par pawaPay : rien à faire à la main" }, { status: 400 });
     await cloturerRetraitAffilie(id, action === "payer");
     await journaliser(session, `retrait_affilie.${action}`, "RetraitAffilie", id, avant, { statut: action === "payer" ? "complete" : "echoue" });
     return NextResponse.json({ success: true });

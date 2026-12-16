@@ -6,7 +6,7 @@
 // recrédite le marchand (appliquerStatutTransfert → rembourserRetraitEchoue).
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
-import { appliquerStatutTransfert, signalerRetraitAValider } from "@/lib/wallet";
+import { appliquerStatutTransfert, EMAIL_RETRAITS, refRetrait, signalerRetraitAValider } from "@/lib/wallet";
 import { clientPawapay, deviseIso3, paysPawapay, type ClientPawapay } from "./pawapay";
 
 /** Versement automatique possible dans ce pays (au moins un opérateur ouvert aux versements sur le compte) ? */
@@ -42,34 +42,76 @@ async function cibleVersement(client: ClientPawapay, destinataire: string, devis
   return { raison: !op ? "Opérateur non reconnu" : devisePays !== devise ? `Devise ${devise} ≠ ${devisePays ?? op.pays}` : "Versement automatique non ouvert pour cet opérateur" };
 }
 
-/** Lance (ou relance, sans risque de doublon) le versement pawaPay d'un retrait Mobile Money. */
-export async function lancerVersement(retraitId: string, client: ClientPawapay | null = clientPawapay()): Promise<"envoye" | "manuel" | "refuse"> {
+/**
+ * Solde du compte pawaPay insuffisant (ou illisible) pour un versement : Axso est alerté (push + e-mail),
+ * une seule fois par retrait (au passage en attente_solde). Rien à valider : le versement repart seul.
+ */
+export async function alerterSoldePawapay(p: { pour: "un marchand" | "un parrain"; montant: number; devise: string; solde: number | null; beneficiaire: string; destinataire: string; reference: string; lien: string }) {
+  const { pousserAdmins } = await import("@/lib/push");
+  const { envoyerEmailTexte } = await import("@/lib/email");
+  const { SITE_AXSO } = await import("@/lib/utils");
+  const montant = `${p.montant.toLocaleString("fr-FR")} ${p.devise}`;
+  const solde = p.solde === null ? "illisible" : `${p.solde.toLocaleString("fr-FR")} ${p.devise}`;
+  const sujet = `Solde pawaPay insuffisant pour payer ${p.pour} : ${montant} à verser, solde ${solde}`;
+  await Promise.allSettled([
+    pousserAdmins({ titre: "Solde pawaPay insuffisant", message: `${montant} à verser à ${p.beneficiaire}, solde ${solde}`, lien: p.lien, type: "retrait_a_valider" }),
+    envoyerEmailTexte({
+      a: EMAIL_RETRAITS, repondreA: EMAIL_RETRAITS, boutique: "Axso", sujet,
+      texte: `${sujet}.\n\nBénéficiaire : ${p.beneficiaire}, ${p.destinataire}. Réf. ${p.reference}.\n\nRien à valider : le versement repart tout seul dès que le solde suffit (vérifié à chaque passage de la tâche planifiée, toutes les 5 minutes). Approvisionnez le portefeuille pawaPay de ce pays.\n\n${SITE_AXSO}${p.lien}`,
+    }),
+  ]);
+}
+
+/**
+ * Lance (ou relance, sans risque de doublon) le versement pawaPay d'un retrait Mobile Money.
+ * Statuts : en_attente (circuit manuel : seul état que l'admin peut clôturer à la main) → attente_solde
+ * (solde pawaPay insuffisant, retenté par la tâche planifiée) → traitement (versement parti) → complete / echoue.
+ */
+export async function lancerVersement(retraitId: string, client: ClientPawapay | null = clientPawapay()): Promise<"envoye" | "manuel" | "refuse" | "attente_solde"> {
   const r = await prisma.retrait.findUnique({ where: { id: retraitId } });
-  if (!r || !["en_attente", "traitement"].includes(r.statut) || r.methode !== "mobile_money") return "manuel";
+  if (!r || !["en_attente", "traitement", "attente_solde"].includes(r.statut) || r.methode !== "mobile_money") return "manuel";
   // Sans pawaPay (ou pays non couvert), le circuit manuel reste : Axso est prévenu et verse à la main.
-  if (!client) { await signalerRetraitAValider(r.id).catch(() => {}); return "manuel"; }
+  // Un retrait déjà en attente de solde n'y bascule jamais (couverture momentanément illisible : on retentera).
+  if (!client) {
+    if (r.statut === "attente_solde") return "attente_solde";
+    await signalerRetraitAValider(r.id).catch(() => {}); return "manuel";
+  }
   const cible = await cibleVersement(client, r.destinataire, r.devise);
   if ("raison" in cible) {
+    if (r.statut === "attente_solde") return "attente_solde";
     await prisma.retrait.update({ where: { id: r.id }, data: { notes: [r.notes, `${cible.raison} : versement manuel`].filter(Boolean).join(" · ") } });
     await signalerRetraitAValider(r.id).catch(() => {});
     return "manuel";
   }
   const { op } = cible;
+  // Solde pawaPay vérifié avant d'envoyer : insuffisant ou illisible → le retrait attend (déjà débité du
+  // portefeuille du marchand, ni échec ni recrédit) ; Axso alerté une fois, au passage en attente_solde.
+  if (!r.payoutId) {
+    const solde = await client.solde(op.pays, r.devise, op.operateur).catch(() => null);
+    if (solde === null || solde < r.montant) {
+      const { count } = await prisma.retrait.updateMany({ where: { id: r.id, statut: { in: ["en_attente", "traitement"] } }, data: { statut: "attente_solde" } });
+      if (count) {
+        const t = await prisma.tenant.findUnique({ where: { id: r.tenantId }, select: { nomBoutique: true } });
+        await alerterSoldePawapay({ pour: "un marchand", montant: r.montant, devise: r.devise, solde, beneficiaire: t?.nomBoutique ?? r.tenantId, destinataire: r.destinataire, reference: refRetrait(r.id), lien: "/admin/finances" })
+          .catch((e) => console.error("[wallet/retrait] alerte solde", r.id, e?.message));
+      }
+      return "attente_solde";
+    }
+  }
   const { frais, envoye } = fraisRetrait(r.montant);
   const payoutId = r.payoutId ?? randomUUID();
   await prisma.retrait.updateMany({ where: { id: r.id, payoutId: null }, data: { payoutId, frais, operateur: op.operateur, destinataire: `+${op.telephone}` } });
   const id = (await prisma.retrait.findUniqueOrThrow({ where: { id: r.id }, select: { payoutId: true } })).payoutId!;
+  // Statut posé AVANT l'envoi : un versement parti n'est jamais « en_attente » (liste manuelle de l'admin) ;
+  // la tâche planifiée relit tout « traitement » (réponse perdue comprise).
+  await prisma.retrait.updateMany({ where: { id: r.id, statut: { in: ["en_attente", "attente_solde"] } }, data: { statut: "traitement" } });
   const res = await client.verser({ payoutId: id, telephone: op.telephone, operateur: op.operateur, montant: envoye, devise: r.devise, message: "AXSO retrait" }).catch(() => null);
-  if (res?.accepte) {
-    await prisma.retrait.updateMany({ where: { id: r.id, statut: "en_attente" }, data: { statut: "traitement" } });
-    return "envoye";
-  }
   if (res && !res.accepte) {
     await prisma.retrait.update({ where: { id: r.id }, data: { notes: [r.notes, `Versement refusé : ${res.motif}`].filter(Boolean).join(" · ") } });
     await appliquerStatutTransfert(r.id, "failed");
     return "refuse";
   }
-  return "envoye"; // réponse perdue : la tâche planifiée relit le statut (et relance le même payoutId si besoin)
+  return "envoye"; // accepté, ou réponse perdue : la tâche planifiée relit le statut (et relance le même payoutId si besoin)
 }
 
 
@@ -97,10 +139,12 @@ export async function passeVersements(client: ClientPawapay | null = clientPawap
     select: { payoutId: true }, take: 100,
   });
   for (const r of [...attente, ...affilies]) await synchroniserVersement(r.payoutId!, client).catch((e) => console.error("[pawapay] versement", r.payoutId, e instanceof Error ? e.message : e));
-  // Retraits d'affiliés en attente de solde : retentés à chaque passage, sans limite de durée.
+  // Retraits en attente de solde (marchands, puis affiliés) : retentés à chaque passage, sans limite de durée.
+  const soldesM = await prisma.retrait.findMany({ where: { statut: "attente_solde" }, orderBy: { createdAt: "asc" }, select: { id: true }, take: 100 });
+  for (const r of soldesM) await lancerVersement(r.id, client).catch((e) => console.error("[pawapay] attente de solde", r.id, e instanceof Error ? e.message : e));
   const soldes = await prisma.retraitAffilie.findMany({ where: { statut: "attente_solde" }, orderBy: { createdAt: "asc" }, select: { id: true }, take: 100 });
   for (const r of soldes) await lancerVersementAffilie(r.id, client).catch((e) => console.error("[pawapay] attente de solde", r.id, e instanceof Error ? e.message : e));
-  return { actif: true, verifies: attente.length + affilies.length + soldes.length };
+  return { actif: true, verifies: attente.length + affilies.length + soldesM.length + soldes.length };
 }
 
 // ─── Retraits des affiliés et parrains (commissions) : même circuit, sans validation d'Axso ───
@@ -111,7 +155,7 @@ export async function passeVersements(client: ClientPawapay | null = clientPawap
 
 /** Lance (ou relance, sans doublon : payoutId stable) le versement pawaPay d'un retrait d'affilié. */
 export async function lancerVersementAffilie(retraitId: string, client: ClientPawapay | null = clientPawapay()): Promise<"envoye" | "manuel" | "refuse" | "attente_solde"> {
-  const { signalerRetraitAffilie, cloturerRetraitAffilie, alerterSoldeInsuffisant } = await import("@/lib/affiliation");
+  const { signalerRetraitAffilie, cloturerRetraitAffilie } = await import("@/lib/affiliation");
   const r = await prisma.retraitAffilie.findUnique({ where: { id: retraitId } });
   if (!r || !["en_attente", "traitement", "attente_solde"].includes(r.statut)) return "manuel";
   const cible = client ? await cibleVersement(client, r.destinataire, r.devise) : { raison: "pawaPay non configuré" };
@@ -128,7 +172,11 @@ export async function lancerVersementAffilie(retraitId: string, client: ClientPa
     const solde = await client.solde(op.pays, r.devise, op.operateur).catch(() => null);
     if (solde === null || solde < r.montant) {
       const { count } = await prisma.retraitAffilie.updateMany({ where: { id: r.id, statut: { in: ["en_attente", "traitement"] } }, data: { statut: "attente_solde" } });
-      if (count) await alerterSoldeInsuffisant(r.id, solde).catch((e) => console.error("[affiliation] alerte solde", r.id, e?.message));
+      if (count) {
+        const u = await prisma.user.findUnique({ where: { id: r.userId }, select: { name: true, email: true } });
+        await alerterSoldePawapay({ pour: "un parrain", montant: r.montant, devise: r.devise, solde, beneficiaire: `${u?.name ?? "affilié"}${u?.email ? ` (${u.email})` : ""}`, destinataire: r.destinataire, reference: `AXSO-AFF-${r.id}`, lien: "/admin/affilies" })
+          .catch((e) => console.error("[affiliation] alerte solde", r.id, e?.message));
+      }
       return "attente_solde";
     }
   }

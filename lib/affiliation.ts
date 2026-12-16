@@ -236,22 +236,6 @@ export async function signalerRetraitAffilie(retraitId: string) {
   ]);
 }
 
-/** Solde pawaPay insuffisant pour verser un retrait d'affilié : Axso alerté (push + e-mail), une fois par retrait. */
-export async function alerterSoldeInsuffisant(retraitId: string, solde: number | null) {
-  const r = await prisma.retraitAffilie.findUniqueOrThrow({ where: { id: retraitId }, include: { user: { select: { name: true, email: true } } } });
-  const montant = `${r.montant.toLocaleString("fr-FR")} ${r.devise}`;
-  const leSolde = solde === null ? "illisible" : `${solde.toLocaleString("fr-FR")} ${r.devise}`;
-  const nom = r.user.name ?? r.user.email ?? "affilié";
-  await Promise.allSettled([
-    pousserAdmins({ titre: "Solde pawaPay insuffisant", message: `${montant} à verser à ${nom}, solde ${leSolde}`, lien: "/admin/affilies", type: "retrait_a_valider" }),
-    envoyerEmailTexte({
-      a: EMAIL_RETRAITS, repondreA: EMAIL_RETRAITS, boutique: "Axso",
-      sujet: `Solde pawaPay insuffisant pour payer un parrain : ${montant} à verser, solde ${leSolde}`,
-      texte: `Solde pawaPay insuffisant pour payer un parrain : ${montant} à verser, solde ${leSolde}.\n\nBénéficiaire : ${nom}${r.user.email ? ` (${r.user.email})` : ""}, ${r.destinataire}. Réf. AXSO-AFF-${r.id}.\n\nRien à valider : le versement repart tout seul dès que le solde suffit (vérifié à chaque passage de la tâche planifiée). Approvisionnez le portefeuille pawaPay de ce pays.\n\n${SITE_AXSO}/admin/affilies`,
-    }),
-  ]);
-}
-
 /** Clôture (versement pawaPay terminé, ou Axso en circuit manuel) : payé (affilié prévenu) ou échoué (commissions de nouveau disponibles). */
 export async function cloturerRetraitAffilie(retraitId: string, paye: boolean) {
   const { count } = await prisma.retraitAffilie.updateMany({ where: { id: retraitId, statut: { in: ["en_attente", "traitement"] } }, data: { statut: paye ? "complete" : "echoue" } });

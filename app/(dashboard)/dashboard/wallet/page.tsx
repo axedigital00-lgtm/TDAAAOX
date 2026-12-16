@@ -60,7 +60,8 @@ function StatutBadge({ statut }: { statut: string }) {
     completed:  { label: "Complété",   color: "#15803D", bg: "#F0FDF4", border: "#BBF7D0", icon: CheckCircle2 },
     complete:   { label: "Complété",   color: "#15803D", bg: "#F0FDF4", border: "#BBF7D0", icon: CheckCircle2 },
     en_attente: { label: "En attente", color: "#B45309", bg: "#FFFBEB", border: "#FDE68A", icon: Clock       },
-    traitement: { label: "En cours",   color: "#D97706", bg: "#FFFBEB", border: "#FDE68A", icon: Loader2     },
+    traitement: { label: "Paiement en cours", color: "#D97706", bg: "#FFFBEB", border: "#FDE68A", icon: Loader2 },
+    attente_solde: { label: "Paiement en cours", color: "#D97706", bg: "#FFFBEB", border: "#FDE68A", icon: Loader2 },
     en_cours:   { label: "En cours",   color: "#D97706", bg: "#FFFBEB", border: "#FDE68A", icon: Loader2     },
     echoue:     { label: "Échoué",     color: "#DC2626", bg: "#FEF2F2", border: "#FECACA", icon: XCircle     },
   };

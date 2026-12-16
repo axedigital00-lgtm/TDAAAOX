@@ -1085,7 +1085,7 @@ model Retrait {
   methode      String // mobile_money | virement_bancaire
   destinataire String
   operateur    String? // MTN | Orange | Wave | M-Pesa | ...
-  statut       String   @default("en_attente") // en_attente | traitement | complete | echoue
+  statut       String   @default("en_attente") // en_attente (circuit manuel) | attente_solde (solde pawaPay insuffisant, retenté) | traitement | complete | echoue
   reference    String?
   notes        String?
   // Versement automatique pawaPay : identifiant du payout (UUID) et frais déduits du montant envoyé.

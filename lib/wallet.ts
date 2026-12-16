@@ -136,7 +136,7 @@ export async function crediterBonusWallet(tenantId: string, montant: number, dev
 // fait le transfert lui-même, puis le marque payé ou refusé dans Admin › Finances.
 
 // Lie la ligne RETRAIT du wallet à son retrait.
-const refRetrait = (retraitId: string) => `AXSO-${retraitId}`;
+export const refRetrait = (retraitId: string) => `AXSO-${retraitId}`;
 
 // Numéro mobile camerounais au format international (+2376…), ou null.
 export function telCameroun(saisie: string): string | null {
@@ -294,11 +294,21 @@ async function prevenirMarchandRetrait(retraitId: string, paye: boolean) {
   }).catch((e) => console.error("[wallet/retrait] notification", retraitId, e?.message));
 }
 
+/**
+ * Retraits que l'admin peut payer ou refuser à la main : circuit manuel (pays ou opérateur non couvert,
+ * virement) et anciens transferts restés « traitement » sans versement pawaPay. Jamais un retrait
+ * confié à pawaPay (payoutId) ni en attente de solde : il partira tout seul.
+ */
+export const RETRAITS_MANUELS = { payoutId: null, statut: { in: ["en_attente", "traitement"] } } satisfies Prisma.RetraitWhereInput;
+export const estRetraitManuel = (r: { payoutId: string | null; statut: string }) => r.payoutId === null && ["en_attente", "traitement"].includes(r.statut);
+
 // Clôture d'un retrait par l'admin (y compris un ancien retrait resté « en cours »).
 // Deux clôtures simultanées : une seule gagne (mise à jour conditionnelle), l'autre échoue.
 export async function cloturerRetraitManuel(retraitId: string, paye: boolean) {
   const retrait = await prisma.retrait.findUnique({ where: { id: retraitId } });
   if (!retrait) throw new Error("Retrait introuvable");
+  // Anti double paiement : un retrait confié à pawaPay (payoutId, attente de solde) ne se clôture jamais à la main.
+  if (!estRetraitManuel(retrait)) throw new Error("Ce retrait est versé automatiquement par pawaPay : rien à faire à la main");
   if (!(await appliquerStatutTransfert(retraitId, paye ? "complete" : "failed"))) throw new Error("Ce retrait est déjà traité");
 }
 
@@ -364,7 +374,7 @@ export async function getWalletResume(tenantId: string) {
 
   const [enCours, sequestre, taux] = await Promise.all([
     // Tous les retraits ouverts, pas seulement les 10 affichés.
-    prisma.retrait.aggregate({ where: { walletId: wallet.id, statut: { in: ["en_attente", "traitement"] } }, _sum: { montant: true } }),
+    prisma.retrait.aggregate({ where: { walletId: wallet.id, statut: { in: ["en_attente", "attente_solde", "traitement"] } }, _sum: { montant: true } }),
     ventesEnSequestre(wallet.id),
     tauxDuJour(),
   ]);

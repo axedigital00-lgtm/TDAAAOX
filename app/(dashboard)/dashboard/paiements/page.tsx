@@ -214,7 +214,7 @@ export default async function PaiementsPage() {
                 <div className="text-right">
                   <p className="text-sm font-bold text-indigo-600">{formatMontant(r.montant, r.devise)}</p>
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${r.statut === "complete" ? "bg-green-100 text-green-700" : r.statut === "echoue" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>
-                    {r.statut === "complete" ? t("Complété") : r.statut === "echoue" ? t("Échoué") : t("En cours")}
+                    {r.statut === "complete" ? t("Complété") : r.statut === "echoue" ? t("Échoué") : t("Paiement en cours")}
                   </span>
                 </div>
               </div>
