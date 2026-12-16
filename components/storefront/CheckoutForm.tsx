@@ -173,7 +173,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
   const loading = loadingCanal !== null;
   const [done, setDone] = useState<{ commandeId: string; numero: string; viaWhatsapp: boolean; whatsappUrl: string | null; trackingToken?: string } | null>(null);
   const paysClient = useVisiteur()?.pays;
-  // Pays livrés, plus celui du visiteur s'il n'est pas livré : il le voit présélectionné, boutons grisés.
+  // Pays livrés, plus celui du visiteur s'il n'est pas livré : présélectionné, il peut commander quand même.
   const visiteurHorsZone = !!paysClient && !livreDans(paysLivres, paysClient);
   const optionsPays = [...optionsPaysLivres(paysLivres), ...(visiteurHorsZone ? PAYS_OPTIONS.filter((p) => p.code === paysClient) : [])];
   const [form, setForm] = useState({ nom: "", telephone: "", adresse: "", ville: "", pays: paysParDefaut(optionsPays, paysClient, paysBoutique), email: "" });
@@ -321,9 +321,8 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
     obtenirPosition();
   }
 
-  // Les moyens de la boutique restent visibles ; grisés si elle ne livre pas dans le pays choisi.
+  // Les moyens de la boutique restent actifs partout, même hors zone de livraison.
   const moyens = moyensPhysique(paiement, { paysBoutique });
-  const horsZone = !livreDans(paysLivres, codePays(form.pays));
 
   async function commander(canal: Canal) {
     if (!form.nom.trim() || !form.telephone.trim()) { toast.error(t("Nom et téléphone obligatoires")); return; }
@@ -764,8 +763,8 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
 
           {moyens.enLigne && (
             <div className="space-y-1.5">
-              <button onClick={() => commander("en_ligne")} disabled={loading || horsZone}
-                className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40 flex items-center justify-center gap-3 shadow-lg"
+              <button onClick={() => commander("en_ligne")} disabled={loading}
+                className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg"
                 style={{ background: theme.accent, color: "#fff" }}>
                 {loadingCanal === "en_ligne" ? <Loader2 size={18} className="animate-spin" /> : <Phone size={18} />}
                 {t("Payer maintenant par {0}", operateursEnLigne(paysBoutique).join(" / "))}
@@ -775,8 +774,8 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
           )}
 
           {moyens.whatsapp && (
-            <button onClick={() => commander("whatsapp")} disabled={loading || horsZone}
-              className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40 flex items-center justify-center gap-3 shadow-lg"
+            <button onClick={() => commander("whatsapp")} disabled={loading}
+              className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg"
               style={{ background: "#25D366", color: "#fff", boxShadow: "0 4px 20px rgba(37,211,102,0.4)" }}>
               {loadingCanal === "whatsapp" ? <Loader2 size={18} className="animate-spin" /> : <MessageCircle size={18} />}
               {loadingCanal === "whatsapp" ? t("Création de la commande…") : t("Commander via WhatsApp")}
@@ -784,18 +783,12 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
           )}
 
           {moyens.livraison && (
-            <button onClick={() => commander("direct")} disabled={loading || horsZone}
-              className="w-full py-3.5 rounded-2xl font-bold text-sm transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:opacity-40 flex items-center justify-center gap-3 border-2"
+            <button onClick={() => commander("direct")} disabled={loading}
+              className="w-full py-3.5 rounded-2xl font-bold text-sm transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3 border-2"
               style={{ borderColor: theme.accent, color: theme.accent, background: `${theme.accent}08` }}>
               {loadingCanal === "direct" ? <Loader2 size={16} className="animate-spin" /> : <ClipboardList size={16} />}
               {loadingCanal === "direct" ? t("Création de la commande…") : t("Commander · paiement à la livraison")}
             </button>
-          )}
-
-          {horsZone && (
-            <p className="text-sm text-center rounded-2xl border p-4 leading-relaxed" style={{ borderColor: `${theme.accent}30` }}>
-              {t("Cette boutique ne livre pas encore dans ce pays. Contactez-la pour commander.")}
-            </p>
           )}
 
           <div className="flex items-center gap-2 text-xs opacity-40 justify-center text-center">

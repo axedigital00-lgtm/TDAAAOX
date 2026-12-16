@@ -24,7 +24,6 @@ import { RuptureStock, sortirStock } from "@/lib/stock";
 import { COOKIE_XP, noterConversion } from "@/lib/builder/experiences";
 import { noterReponses } from "@/lib/reglages-produit";
 import { lireReglagesPaiement, moyensPhysique } from "@/lib/paiement-pays";
-import { livreDans, paysLivres } from "@/lib/livraison-reglages";
 import { synchroniserSheets } from "@/lib/commande-express/sheets";
 
 function genToken() { return randomBytes(20).toString("hex"); }
@@ -55,12 +54,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Pays où la boutique livre (Ma boutique → Livraison), puis moyen choisi accepté par la boutique (le navigateur ne fait que proposer).
-    const livres = paysLivres(tenant);
-    if (!livreDans(livres, client?.pays)) {
-      return NextResponse.json({ error: "Cette boutique ne livre pas encore dans ce pays. Contactez-la pour commander." }, { status: 409 });
-    }
+    // Hors zone de livraison : la commande passe quand même (décision du fondateur, 16/12), le marchand s'arrange avec le client.
     const moyens = moyensPhysique(lireReglagesPaiement(tenant.parametresPaiement), {
-      paysClient: codePays(client?.pays), paysBoutique: tenant.pays, paysLivres: livres,
+      paysClient: codePays(client?.pays), paysBoutique: tenant.pays,
     });
     if (enLigne ? !moyens.enLigne : !(viaWhatsapp ? moyens.whatsapp : moyens.livraison)) {
       return NextResponse.json({ error: enLigne ? "Le paiement en ligne n'est pas proposé par cette boutique" : "Ce moyen de commande n'est pas proposé par cette boutique" }, { status: 409 });

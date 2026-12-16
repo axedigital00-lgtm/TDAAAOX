@@ -153,7 +153,7 @@ export function AxiaBulle() {
     window.dispatchEvent(new CustomEvent("axia:assister", { detail: { question } }));
   }, [pathname]);
 
-  useEffect(() => { finRef.current?.scrollIntoView({ block: "end" }); }, [messages, reflechit, panneau]);
+  useEffect(() => { finRef.current?.scrollIntoView({ block: "end" }); }, [messages, reflechit, panneau, liste]);
   // Le cadre de l'admin (DashboardShell) réserve la place du panneau et réduit la barre latérale.
   useEffect(() => { window.dispatchEvent(new CustomEvent("axia:panneau", { detail: panneau })); }, [panneau]);
 
@@ -228,7 +228,11 @@ export function AxiaBulle() {
     setEnCours(null);
     if (p.action?.confirmation) {
       const succes = !!r?.succes;
-      setRetour({ succes, texte: succes ? t("C'est fait.") : r?.resultat || t("L'action n'a pas pu être faite.") });
+      const texte = succes ? t("C'est fait.") : r?.resultat || t("L'action n'a pas pu être faite.");
+      setRetour({ succes, texte });
+      // La conversation le sait : sans cette trace, Stella croit encore attendre l'accord et le redemande.
+      const quoi = p.message.split("\n")[0];
+      setMessages((m) => [...m, { role: "assistant", content: succes ? t("✅ Autorisé et fait : {0}.", quoi) : t("❌ Autorisé, mais « {0} » n'a pas pu être fait : {1}", quoi, texte) }]);
       setListe((l) => l.filter((x) => x.id !== p.id));
       return;
     }
@@ -241,6 +245,7 @@ export function AxiaBulle() {
 
   function refuser(p: Proposition) {
     retirer(p.id);
+    if (p.action?.confirmation) setMessages((m) => [...m, { role: "assistant", content: t("Refusé, je n'ai rien fait : {0}.", p.message.split("\n")[0]) }]);
     decider(p.id, "refuser").catch(() => {});
   }
 
@@ -258,7 +263,7 @@ export function AxiaBulle() {
     return (
       <div key={p.id} className="axd-axia-card" data-confirmation={confirmation || undefined}>
         {confirmation && <p className="axd-axia-card__tag">{t("Ton accord est nécessaire")}</p>}
-        <p style={{ margin: 0, color: "var(--color-text-strong)" }}>{p.message}</p>
+        <p style={{ margin: 0, color: "var(--color-text-strong)", whiteSpace: "pre-line" }}>{p.message}</p>
         <div className="axd-axia-card__actions">
           {oui && (
             <button onClick={() => accepter(p)} disabled={occupe} className="axd-btn axd-btn--primary axd-btn--sm">
@@ -305,7 +310,6 @@ export function AxiaBulle() {
           </div>
           <div className="axd-axia-drawer__msgs" aria-live="polite">
             {retour && <p className="axd-axia-retour" data-succes={retour.succes}>{retour.texte}</p>}
-            {liste.map(carte)}
             {!liste.length && !messages.length && <p style={{ color: "var(--color-text-secondary)", margin: 0 }}>{t("Rien à signaler pour le moment. Pose-moi une question ou demande-moi d'agir, sans quitter cette page.")}</p>}
             {messages.map((m, i) => {
               const formulaire = m.role === "assistant" && i === messages.length - 1 && !reflechit ? formulaireDansActions(m.actions) : null;
@@ -335,6 +339,9 @@ export function AxiaBulle() {
               );
             })}
             {reflechit && <div className="axd-axia-msg axd-axia-msg--ai" style={{ color: "var(--color-text-subdued)" }}><Loader2 size={13} className="animate-spin" style={{ display: "inline", marginRight: 6, verticalAlign: "-2px" }} />{t("Stella analyse…")}</div>}
+            {/* Messages de Stella (ceux du compteur) sous la conversation, là où le panneau s'ouvre ; demandes d'accord en dernier. */}
+            {liste.filter((p) => !p.action?.confirmation).map(carte)}
+            {liste.filter((p) => p.action?.confirmation).map(carte)}
             <div ref={finRef} />
           </div>
           <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="axd-axia-drawer__in">

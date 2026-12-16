@@ -37,7 +37,7 @@
     ".axce-qte{display:flex;align-items:center;gap:10px}.axce-qte button{width:44px;height:44px;border-radius:12px;border:1.5px solid #e3e3e3;background:#fff;font-size:20px;cursor:pointer;color:#111}.axce-qte b{min-width:24px;text-align:center;font-size:17px}" +
     ".axce-pos{margin-top:10px;width:100%;height:44px;border-radius:12px;border:1.5px dashed #ccc;background:#fafafa;font:600 14px inherit;font-family:inherit;cursor:pointer;color:#333}" +
     ".axce-total{display:flex;justify-content:space-between;margin:16px 0 4px;font-size:15px}.axce-total b{font-size:17px}.axce-note{font-size:12.5px;color:#666;margin:0 0 12px}" +
-    ".axce-envoi{width:100%;height:54px;border:0;border-radius:14px;background:" + coul + ";color:#fff;font:700 16px/1 inherit;font-family:inherit;cursor:pointer}.axce-envoi:disabled{opacity:.4;cursor:not-allowed}" +
+    ".axce-envoi{width:100%;height:54px;border:0;border-radius:14px;background:" + coul + ";color:#fff;font:700 16px/1 inherit;font-family:inherit;cursor:pointer}.axce-envoi:disabled{opacity:.6}" +
     ".axce-err{color:#c62828;font-size:13.5px;margin:10px 0 0}.axce-ok{text-align:center;padding:10px 0}.axce-ok h3{margin:10px 0 6px;font-size:20px}.axce-ok p{color:#555;font-size:14.5px;margin:0 0 16px}" +
     ".axce-wa{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:14px;background:#1fa855;color:#fff;font-weight:700;text-decoration:none;margin-bottom:10px}.axce-suivi{display:block;color:#333;font-size:14px}" +
     ".axce-hp{position:absolute;left:-9999px;opacity:0}" +
@@ -132,8 +132,6 @@
     return zones && (!C.paysLivres || paysCourant === C.paysBoutique) ? "<label>" + lib(c, "zone", "Ville ou zone de livraison") + '</label><select name="zone" required><option value="">' + t("choisir", "Choisir…") + "</option>" + zones + "</select>"
       : "<label>" + lib(c, "ville", "Ville") + '</label><input name="ville" autocomplete="address-level2" required>';
   }
-  // Pays non livré : bouton grisé + message (voir majZone).
-  var horsZone = function () { return !!C.paysOk && C.paysOk.indexOf(paysCourant) < 0; };
   function paysHtml() {
     if (!C.paysLivres) return "";
     return "<label>" + t("pays", "Pays") + '</label><select name="pays">' + C.paysLivres.map(function (p) { return '<option value="' + echap(p.code) + '"' + (p.code === paysCourant ? " selected" : "") + ">" + echap(p.nom) + "</option>"; }).join("") + "</select>";
@@ -143,7 +141,7 @@
       var r = c.requis ? " required" : "";
       switch (c.cle) {
         case "nom": return "<label>" + lib(c, "nom", "Nom complet") + '</label><input name="nom" autocomplete="name" required>';
-        case "telephone": return "<label>" + lib(c, "telephone", "Téléphone (WhatsApp de préférence)") + '</label><input name="telephone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="' + echap(C.exempleTelephone || "") + '">' +
+        case "telephone": return "<label>" + lib(c, "telephone", "Numéro de téléphone") + '</label><input name="telephone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="' + echap(C.exempleTelephone || "") + '">' +
           '<p class="axce-cons">' + t("consentement", "En indiquant votre numéro, vous acceptez que la boutique vous recontacte au sujet de cette commande.") + "</p>";
         case "email": return "<label>" + lib(c, "email", "E-mail (facultatif)") + '</label><input name="email" type="email" inputmode="email" autocomplete="email"' + r + ">";
         case "ville": champVille = c; return paysHtml() + '<div class="axce-lieu">' + lieuHtml(c, zones) + "</div>";
@@ -195,7 +193,7 @@
       '<input class="axce-hp" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">' +
       (codeSortie ? '<p class="axce-code">✅ ' + t("codeApplique", "Code {0} appliqué à votre commande.").replace("{0}", echap(codeSortie)) + "</p>" : "") +
       '<div class="axce-total"><span>' + t("total", "Total") + '</span><b class="axce-tt"></b></div><p class="axce-note">' + t("note", "Paiement à la livraison. Frais de livraison selon votre zone.") + "</p>" +
-      '<p class="axce-sous axce-hz" hidden>' + t("horsZone", "Cette boutique ne livre pas encore dans ce pays. Contactez-la pour commander.") + '</p><button type="submit" class="axce-envoi">' + (F.boutonEnvoi ? echap(F.boutonEnvoi) : t("valider", "Commander · paiement à la livraison")) + '</button><p class="axce-err" role="alert" hidden></p></form>';
+      '<button type="submit" class="axce-envoi">' + (F.boutonEnvoi ? echap(F.boutonEnvoi) : t("valider", "Commander · paiement à la livraison")) + '</button><p class="axce-err" role="alert" hidden></p></form>';
     voile.appendChild(boite); document.body.appendChild(voile);
     var form = boite.querySelector("form"), err = boite.querySelector(".axce-err"), envoi = boite.querySelector(".axce-envoi");
     // Accessibilité : chaque libellé relié à son champ, erreurs annoncées, focus gardé dans la fenêtre.
@@ -242,9 +240,7 @@
     boite.querySelector(".axce-x").addEventListener("click", fermer);
     boite.querySelectorAll(".axce-qte button").forEach(function (b) { b.addEventListener("click", function () { qte = Math.max(1, Math.min(99, qte + Number(b.getAttribute("data-d")))); maj(); }); });
     var sp = form.querySelector('[name="pays"]');
-    var majZone = function () { var hz = horsZone(); envoi.disabled = hz; boite.querySelector(".axce-hz").hidden = !hz; };
-    majZone();
-    if (sp) sp.addEventListener("change", function () { paysCourant = sp.value; var l = boite.querySelector(".axce-lieu"); if (l) l.innerHTML = lieuHtml(champVille || {}, zones); majZone(); });
+    if (sp) sp.addEventListener("change", function () { paysCourant = sp.value; var l = boite.querySelector(".axce-lieu"); if (l) l.innerHTML = lieuHtml(champVille || {}, zones); });
     var sv = form.querySelector('[name="variante"]'); if (sv) sv.addEventListener("change", function () { variante = P.variantes[Number(sv.value)]; maj(); });
     var bPos = boite.querySelector(".axce-pos");
     if (bPos) bPos.addEventListener("click", function () {

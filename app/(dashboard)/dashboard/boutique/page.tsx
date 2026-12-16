@@ -919,7 +919,7 @@ function PaysLivresEditor({ valeur, paysBoutique, onChange }: { valeur: PaysLivr
     <div>
       <label className={labelCls}>{tr("Pays où je livre")}</label>
       <p className="text-[11.5px] text-[#AAAAAA] leading-snug mb-2">
-        {tr("Seuls ces pays sont proposés au client quand il commande. Ailleurs, il voit « Cette boutique ne livre pas encore dans ce pays ».")}
+        {tr("Ces pays sont proposés au client quand il commande. Un client d'un autre pays peut quand même commander.")}
       </p>
       <div className="flex flex-wrap gap-1.5 mb-2">
         {valeur === "tous"

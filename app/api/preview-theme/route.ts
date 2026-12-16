@@ -1,7 +1,7 @@
 // GET /api/preview-theme?fichier=aube-site.html&produits=[...]&devise=XAF
 // Sert le HTML du template avec les données de l'utilisateur injectées :
 // - grilles accueil/boutique remplies avec les cartes des vrais produits (comme la vitrine)
-// - Nom du design gardé (HALLE, AUBE…) : seule la vraie vitrine prend le nom de la boutique
+// - Nom du design gardé (HALLE, AUBE…), sauf avec &boutique=<nom> (aperçu de l'inscription)
 // - devise/fmt correcte
 // - &digital=1 : adapté à une boutique digitale (lib/liens-design.ts)
 // - Vue "home" forcée, navigations désactivées pour le mode aperçu
@@ -61,7 +61,7 @@ export async function GET(request: Request) {
   const safeDev = /^[A-Z]{3}$/.test(devise) ? devise : "XAF"; // code devise uniquement : rien d'autre n'entre dans le script
   const fmtOverride = `function fmt(n){ return n.toLocaleString('fr-FR') + ' ${safeDev}'; }`;
 
-  html = adapterDocument(html, searchParams.get("digital") === "1"); // sans bouton Panier, comme la vitrine
+  html = adapterDocument(html, searchParams.get("digital") === "1", searchParams.get("boutique") ?? undefined); // sans bouton Panier, comme la vitrine
 
   // Remplacer fmt (comptage d'accolades)
   html = replaceFmt(html, fmtOverride);

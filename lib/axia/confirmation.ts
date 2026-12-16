@@ -60,7 +60,7 @@ const LECTURE = /(^|_)(lister|lire|stats|statut)(_|$)/;
 
 /** Consigne à ajouter au prompt de tout assistant qui passe par demanderConfirmation. */
 export const CONSIGNE_ACCORD = `─── ACTIONS SENSIBLES : ACCORD DU MARCHAND ───
-Toute modification d'un produit (modifier_produit, enrichir_produit : prix, textes, bouton d'achat, champs de commande…), suppression d'un produit, codes promo, synchronisation fournisseurs, popups, générations Higgsfield (crédits payants), envois aux clients (email, WhatsApp, SMS, réseaux sociaux), paiements, publication, retours, livraisons (assigner un livreur, changer le statut d'une commande, confirmer une remise d'espèces) : quand tu appelles un de ces outils, l'action n'est PAS exécutée tout de suite. Le marchand reçoit une demande d'autorisation dans la bulle Stella en bas à droite. Dis-lui en une phrase ce que tu t'apprêtes à faire et que tu attends son feu vert — ne dis jamais que c'est fait.
+Toute modification d'un produit (modifier_produit, enrichir_produit : prix, textes, bouton d'achat, champs de commande…), suppression d'un produit, codes promo, synchronisation fournisseurs, popups, générations Higgsfield (crédits payants), envois aux clients (email, WhatsApp, SMS, réseaux sociaux), paiements, publication, retours, livraisons (assigner un livreur, changer le statut d'une commande, confirmer une remise d'espèces) : quand tu appelles un de ces outils, l'action n'est PAS exécutée tout de suite. Le marchand reçoit une demande d'autorisation (bouton « Autoriser ») dans la fenêtre de Stella, juste sous ta réponse. Dis-lui en une phrase ce que tu t'apprêtes à faire et que tu attends son feu vert — ne dis jamais que c'est fait.
 - Quand le marchand te demande explicitement une de ces actions (« assigne… », « passe la commande en… », « envoie… »), appelle l'outil tout de suite : la bulle EST la demande d'accord. Ne lui redemande pas « tu valides ? » dans le texte, sinon il doit dire oui deux fois.
 - Si c'est toi qui as l'idée (il ne l'a pas demandée), propose-la d'abord en une phrase et attends sa réponse avant d'appeler l'outil.
 - Ne parle JAMAIS de la bulle ni d'une validation en attente si tu n'as pas appelé l'outil dans cette réponse et reçu « EN ATTENTE DE CONFIRMATION ».`;
@@ -94,15 +94,48 @@ async function lisibles(tenantId: string, args: Record<string, any>): Promise<Re
   return a;
 }
 
-function resumerArgs(args: Record<string, any>): string {
+// Noms lisibles des paramètres les plus courants ; les autres sont découpés en mots.
+const LIBELLES: Record<string, string> = {
+  nom: "Nom", description: "Description", prix: "Prix", prixCompare: "Prix barré", cout: "Coût d'achat", categorie: "Catégorie",
+  tags: "Mots-clés", actif: "En vente", featured: "Mis en avant", visibleListage: "Visible dans le catalogue", masquerVentes: "Ventes masquées",
+  texteBoutonAchat: "Texte du bouton d'achat", champsCommande: "Champs du formulaire de commande", type: "Type", stock: "Stock",
+  suivreStock: "Suivi du stock", poids: "Poids", sku: "Référence", codeBarres: "Code-barres", images: "Photos", ajouter_images: "Photos ajoutées",
+  retirer_images: "Photos retirées", videos: "Vidéos", metaTitle: "Titre pour Google", metaDesc: "Description pour Google", ogImage: "Image de partage",
+  fichierUrl: "Fichier", fichierNom: "Nom du fichier", produit: "Produit", commande: "Commande", livreur: "Livreur", statut: "Statut",
+  code: "Code", reduction: "Réduction", pourcentage: "Pourcentage", montant: "Montant", sujet: "Objet", message: "Message", email: "E-mail",
+  telephone: "Téléphone", zones: "Zones", frais: "Frais", paysLivres: "Pays livrés", dateFin: "Fin", dateDebut: "Début",
+};
+const etiquette = (k: string) => LIBELLES[k] ?? (k.replace(/_/g, " ").replace(/([a-zà-ÿ])([A-Z])/g, "$1 $2").toLowerCase().replace(/^./, (c) => c.toUpperCase()));
+const court = (t: string, n = 90) => (t.length > n ? t.slice(0, n).trimEnd() + "…" : t);
+const texteSeul = (t: string) => t.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+// Un élément d'une liste d'objets : son nom, libellé ou titre ; sinon rien de technique.
+const nomElement = (o: any) => (o && typeof o === "object" ? o.nom ?? o.label ?? o.libelle ?? o.titre ?? o.texte ?? o.name ?? null : o);
+
+function valeurLisible(v: unknown): string {
+  if (typeof v === "boolean") return v ? "oui" : "non";
+  if (typeof v === "number") return v.toLocaleString("fr-FR");
+  if (typeof v === "string") return /^https?:\/\//.test(v) ? "1 lien" : court(texteSeul(v));
+  if (Array.isArray(v)) {
+    if (!v.length) return "aucun";
+    const noms = v.map(nomElement).filter((x) => typeof x === "string" || typeof x === "number").map(String);
+    if (noms.length === v.length && !noms.some((x) => /^https?:\/\//.test(x))) return court(noms.slice(0, 4).join(", ") + (v.length > 4 ? ` et ${v.length - 4} autre(s)` : ""));
+    return `${v.length} élément${v.length > 1 ? "s" : ""}`;
+  }
+  if (v && typeof v === "object") {
+    const n = nomElement(v);
+    return typeof n === "string" ? court(n) : "modifié";
+  }
+  return "";
+}
+
+/** Détails d'une action en langage courant : « Prix : 15 000 », jamais de JSON ni d'identifiant. */
+export function resumerArgs(args: Record<string, any>): string {
   return Object.entries(args ?? {})
-    .filter(([, v]) => v !== undefined && v !== null && v !== "")
-    .slice(0, 5)
-    .map(([k, v]) => {
-      const texte = typeof v === "string" ? v : JSON.stringify(v);
-      return `${k.replace(/_/g, " ")} : ${texte.length > 90 ? texte.slice(0, 90) + "…" : texte}`;
-    })
-    .join(" · ");
+    .filter(([k, v]) => v !== undefined && v !== null && v !== "" && !/(^id$|Id$|_id$|token|secret)/i.test(k))
+    .slice(0, 6)
+    .map(([k, v]) => `${etiquette(k)} : ${valeurLisible(v)}`)
+    .filter((l) => !l.endsWith(": "))
+    .join("\n");
 }
 
 function semaine() {
@@ -118,6 +151,18 @@ export async function demanderConfirmation(tenantId: string, outil: string, args
   const cle = agent && !interactif
     ? `confirmation:${agent}:${semaine()}:${createHash("sha1").update(outil + JSON.stringify(args)).digest("hex")}`
     : `confirmation:${randomUUID()}`;
+  // Même action déjà en attente (le marchand a répondu « oui » dans la conversation) : pas de seconde demande.
+  const enAttente = await prisma.axiaProposition.findFirst({
+    where: { tenantId, type: "confirmation", statut: { in: ["nouveau", "vu"] }, action: { path: ["outil"], equals: outil }, createdAt: { gte: new Date(Date.now() - 86_400_000) } },
+    select: { action: true },
+    orderBy: { createdAt: "desc" },
+  }).catch(() => null);
+  if (enAttente && JSON.stringify((enAttente.action as any)?.args ?? {}) === JSON.stringify(args ?? {})) {
+    return {
+      succes: true,
+      resultat: `DÉJÀ EN ATTENTE : « ${libelle} » attend toujours l'accord du marchand. Ne crée pas de nouvelle demande ; dis-lui simplement de cliquer sur « Autoriser », juste sous ta réponse.`,
+    };
+  }
   await prisma.axiaProposition.createMany({
     skipDuplicates: true,
     data: {
@@ -125,13 +170,13 @@ export async function demanderConfirmation(tenantId: string, outil: string, args
       type: "confirmation",
       cle,
       // `origine` : IA externe qui demande (« Claude »…), voir lib/controle-ia.
-      message: (origine ? `${origine} · ` : "") + (details ? `${libelle} — ${details}` : libelle),
+      message: (origine ? `${origine} · ` : "") + (details ? `${libelle}\n${details}` : libelle),
       // `ia` : demande d'une IA externe, exécutée à l'accord par lib/controle-ia (executerAccordIA).
       action: { outil, args, ...(agent && { agent }), ...(ia && { ia }) },
     },
   });
   return {
     succes: true,
-    resultat: `EN ATTENTE DE CONFIRMATION : « ${libelle} » n'est PAS encore fait. Le marchand doit l'autoriser dans la bulle Stella en bas à droite. Dis-lui en une phrase ce que tu t'apprêtes à faire et que tu attends son feu vert ; ne dis jamais que c'est fait.`,
+    resultat: `EN ATTENTE DE CONFIRMATION : « ${libelle} » n'est PAS encore fait. Le marchand doit l'autoriser avec le bouton « Autoriser » qui s'affiche juste sous ta réponse. Dis-lui en une phrase ce que tu t'apprêtes à faire et que tu attends son feu vert ; ne dis jamais que c'est fait.`,
   };
 }

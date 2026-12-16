@@ -1,6 +1,7 @@
 "use client";
 // La boutique qui se construit au fil des réponses : même téléphone que le hero de la landing.
 // Nom dès qu'il est saisi, couleurs et miniature du design une fois choisi, produits après l'analyse.
+import { useState } from "react";
 import { Search, ShoppingBag, Download } from "lucide-react";
 import { useT } from "@/components/I18nProvider";
 import { MANIFESTE_LIBRAIRIE } from "@/lib/axso-design-manifest";
@@ -19,6 +20,9 @@ export function ApercuBoutique({ nom, digital, themeId, produits, devise, compac
   const texte = e?.couleurs.texte || "#111111";
   const nomAffiche = nom.trim() || tr("Ta boutique");
   const fondu = { transition: `background-color .6s ${COURBE}, color .6s ${COURBE}` };
+  // Design choisi : le vrai rendu mobile du thème (même page que le catalogue des designs), au nom de la boutique.
+  const [charge, setCharge] = useState("");
+  const srcTheme = themeId ? `/api/preview-theme?fichier=${encodeURIComponent(themeId)}&boutique=${encodeURIComponent(nomAffiche)}&devise=${encodeURIComponent(devise)}${digital ? "&digital=1" : ""}` : "";
 
   // Mobile : une bande compacte sous la jauge, pour garder la question au premier plan.
   if (compact) {
@@ -41,7 +45,14 @@ export function ApercuBoutique({ nom, digital, themeId, produits, devise, compac
   return (
     <div aria-label={tr("Aperçu de ta boutique")} role="img"
       className="relative w-[270px] h-[550px] rounded-[44px] bg-[#111111] p-[10px] shadow-[0_40px_80px_-20px_rgba(17,17,17,0.55)]">
-      <div className="w-full h-full rounded-[34px] overflow-hidden flex flex-col" style={{ background: fond, color: texte, ...fondu }}>
+      <div className="relative w-full h-full rounded-[34px] overflow-hidden flex flex-col" style={{ background: fond, color: texte, ...fondu }}>
+        {srcTheme && (
+          // Écran de 250 px : la page est rendue à 390 px de large (téléphone) puis réduite.
+          <iframe key={srcTheme} src={srcTheme} title={tr("Aperçu de ta boutique")} tabIndex={-1} aria-hidden
+            onLoad={() => setCharge(srcTheme)}
+            className="absolute left-0 top-0 border-0 pointer-events-none origin-top-left transition-opacity duration-500"
+            style={{ width: 390, height: 530 * 390 / 250, transform: `scale(${250 / 390})`, opacity: charge === srcTheme ? 1 : 0, zIndex: 1 }} />
+        )}
         <div className="flex items-center justify-between px-4 pt-3 pb-2">
           <span className="text-[10px] font-semibold">9:41</span>
           <span className="w-16 h-4 rounded-full bg-[#111111]" />

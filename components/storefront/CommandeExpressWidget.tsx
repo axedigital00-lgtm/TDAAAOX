@@ -33,14 +33,14 @@ export async function CommandeExpressWidget({ tenant, produit }: Props) {
   const livres = paysLivres(tenant);
   const visiteur = await paysVisiteur();
   const horsZone = !!visiteur && !livreDans(livres, visiteur);
-  // Visiteur dans un pays non livré : son pays est ajouté et présélectionné, le bouton est grisé.
+  // Visiteur dans un pays non livré : son pays est ajouté et présélectionné, la commande reste possible.
   const optionsPays = [...optionsPaysLivres(livres), ...(horsZone ? PAYS_OPTIONS.filter((p) => p.code === visiteur) : [])];
   const paysBoutique = codePays(tenant.pays);
   const paysClient = [visiteur, paysBoutique].find((c) => c && optionsPays.some((p) => p.code === c)) ?? optionsPays[0]?.code ?? tenant.pays ?? "";
   const config = {
     slug: tenant.slug, devise: tenant.devise, pays: tenant.pays ?? "", paysBoutique, paysClient,
     paysLivres: optionsPays.length > 1 ? optionsPays.map((p) => ({ code: p.code, nom: T(p.nom) })) : null,
-    paysOk: livres === "tous" ? null : livres, couleur: r.couleur, boutonCollant: r.boutonCollant, demanderEmail: r.demanderEmail,
+    couleur: r.couleur, boutonCollant: r.boutonCollant, demanderEmail: r.demanderEmail,
     texteBouton: T(r.texteBouton), canal: lireReglagesPaiement(tenant.parametresPaiement).livraison ? "direct" : "whatsapp",
     zones: lireReglagesLivraison(tenant.parametresLivraison).zones.map((z) => z.nom),
     exempleTelephone: exempleTelephone(tenant.pays), jeton: signerJeton(tenant.id),
@@ -54,7 +54,7 @@ export async function CommandeExpressWidget({ tenant, produit }: Props) {
     produit: { id: produit.id, nom: produit.nom, prix: produit.prix, image: produit.images[0] ?? null, variantes: (produit.variantes ?? []).map((v) => ({ nom: v.nom, valeur: v.valeur, prix: v.prix })) },
     textes: Object.fromEntries(Object.entries({
       commander: "Commander maintenant", titre: "Commander", fermer: "Fermer", option: "Option", quantite: "Quantité", nom: "Nom complet",
-      telephone: "Numéro de téléphone", pays: "Pays", horsZone: "Cette boutique ne livre pas encore dans ce pays. Contactez-la pour commander.", email: "E-mail (facultatif)", zone: "Ville ou zone de livraison", choisir: "Choisir…", ville: "Ville",
+      telephone: "Numéro de téléphone", pays: "Pays", email: "E-mail (facultatif)", zone: "Ville ou zone de livraison", choisir: "Choisir…", ville: "Ville",
       quartier: "Quartier", repere: "Repère (facultatif)", repereEx: "Ex. face pharmacie", position: "Partager ma position (facultatif)",
       positionEnCours: "Localisation…", positionOk: "Position partagée", positionKo: "Position refusée : indiquez un repère", total: "Total",
       note: "Paiement à la livraison. Frais de livraison selon votre zone.", valider: "Commander · paiement à la livraison", envoi: "Envoi de la commande…",

@@ -305,11 +305,17 @@ export function corrigerLiensHtml(html: string | undefined, { slug: slugConnu, c
 }
 
 /** Aperçu brut d'un design (/api/preview-theme) : seul le <body> est retouché, le document (doctype, scripts) reste intact. */
-export function adapterDocument(doc: string, digital: boolean): string {
+export function adapterDocument(doc: string, digital: boolean, nom?: string): string {
   const debut = doc.search(/<body\b/i), fin = doc.search(/<\/body>/i);
   if (debut < 0 || fin < 0) return doc;
   const racine = parse(doc.slice(debut, fin));
   if (digital) adapterDigital(racine, "apercu"); else retirerPanier(racine, "apercu");
+  // Nom de la boutique à la place de celui du design (aperçu de l'inscription), comme la vraie vitrine.
+  if (nom?.trim()) {
+    nommerBoutique(racine, nom.trim().slice(0, 60));
+    // Autres emplacements marqués (ex. titre du hero de BAZAR) : le nom aussi.
+    for (const el of racine.querySelectorAll("[data-axso-nom]")) el.set_content(echapper(nom.trim().slice(0, 60)));
+  }
   // Fiche produit de démonstration : pas de panier, on commande (ou on achète, en digital) directement.
   for (const el of racine.querySelectorAll("button, a")) {
     if (/ajouter au panier/i.test(el.text)) el.set_content(el.innerHTML.replace(/ajouter au panier/i, digital ? "Acheter" : "Commander"));
