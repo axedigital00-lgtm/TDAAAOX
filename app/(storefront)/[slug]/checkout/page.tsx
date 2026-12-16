@@ -14,6 +14,7 @@ import { nettoyerChamps } from "@/lib/reglages-produit";
 import { Lock } from "lucide-react";
 import { getT } from "@/lib/i18n/serveur";
 import { lireReglagesPaiement } from "@/lib/paiement-pays";
+import { paysLivres } from "@/lib/livraison-reglages";
 import { ficheDuProduit, sectionsFiche, whatsappFicheActif } from "@/lib/fiche-produit";
 
 interface Props {
@@ -57,7 +58,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   const reglages = lireReglagesPaiement(tenant.parametresPaiement);
   const quantite = article ? sectionsFiche(ficheDuProduit(cfg, article.produitId)).find((s) => s.type === "quantity")?.config ?? {} : null;
   const whatsappFiche = !quantite || whatsappFicheActif(quantite as Record<string, unknown>, tenant.createdAt);
-  const paiement = { paiement: { ...reglages, whatsapp: reglages.whatsapp && (whatsappFiche || !reglages.livraison) } };
+  const paiement = { paiement: { ...reglages, whatsapp: reglages.whatsapp && (whatsappFiche || !reglages.livraison) }, paysLivres: paysLivres(tenant) };
   const theme = cfg.colors;
 
   // Boutique à design : même en-tête / pied de page que le reste de la boutique.

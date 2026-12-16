@@ -24,6 +24,8 @@ import { RuptureStock, sortirStock } from "@/lib/stock";
 import { COOKIE_XP, noterConversion } from "@/lib/builder/experiences";
 import { noterReponses } from "@/lib/reglages-produit";
 import { lireReglagesPaiement, moyensPhysique } from "@/lib/paiement-pays";
+import { livreDans, paysLivres } from "@/lib/livraison-reglages";
+import { synchroniserSheets } from "@/lib/commande-express/sheets";
 
 function genToken() { return randomBytes(20).toString("hex"); }
 
@@ -52,12 +54,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Boutique introuvable" }, { status: 404 });
     }
 
-    // Moyen choisi : accepté par la boutique et possible pour le pays du client (le navigateur ne fait que proposer).
+    // Pays où la boutique livre (Ma boutique → Livraison), puis moyen choisi accepté par la boutique (le navigateur ne fait que proposer).
+    const livres = paysLivres(tenant);
+    if (!livreDans(livres, client?.pays)) {
+      return NextResponse.json({ error: "Cette boutique ne livre pas encore dans ce pays. Contactez-la pour commander." }, { status: 409 });
+    }
     const moyens = moyensPhysique(lireReglagesPaiement(tenant.parametresPaiement), {
-      paysClient: codePays(client?.pays), paysBoutique: tenant.pays,
+      paysClient: codePays(client?.pays), paysBoutique: tenant.pays, paysLivres: livres,
     });
     if (enLigne ? !moyens.enLigne : !(viaWhatsapp ? moyens.whatsapp : moyens.livraison)) {
-      return NextResponse.json({ error: enLigne ? "Le paiement en ligne n'est pas proposé par cette boutique" : "Le paiement à la livraison n'est pas proposé pour votre pays" }, { status: 409 });
+      return NextResponse.json({ error: enLigne ? "Le paiement en ligne n'est pas proposé par cette boutique" : "Ce moyen de commande n'est pas proposé par cette boutique" }, { status: 409 });
     }
 
     const produits = await prisma.produit.findMany({
@@ -216,6 +222,9 @@ export async function POST(req: NextRequest) {
 
     // Test A/B en cours : commande attribuée à la variante vue par ce visiteur (lib/builder/experiences.ts).
     await noterConversion(tenantId, req.cookies.get(COOKIE_XP)?.value);
+    // Ligne dans la feuille Google du marchand dès la commande (il appelle le client tout de suite) : juste après
+    // la réponse (waitUntil sur Cloudflare), sans attendre la tâche planifiée. Commande express comprise.
+    after(() => synchroniserSheets(tenantId).catch((e) => console.error("[sheets]", tenantId, e instanceof Error ? e.message : e)));
     // En ligne : rien n'est annoncé avant le paiement (« paiement_confirme » au retour de pawaPay).
     if (pawapay && paiement) {
       const r = await lancerPaiementCommande(pawapay, { depositId, depot: paiement.depot, montantDepot: paiement.montantDepot, commande, tenant, origine: req.nextUrl.origin });

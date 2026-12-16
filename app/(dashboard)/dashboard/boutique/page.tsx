@@ -39,12 +39,12 @@ import { PlanBadge } from "@/components/dashboard/PlanBadge";
 import { NouvelleBoutiqueModal } from "@/components/dashboard/NouvelleBoutiqueModal";
 import { ModuleTutorial, BoutonRevoirTutoriel } from "@/components/dashboard/ModuleTutorial";
 import { urlBoutique } from "@/lib/utils";
-import { PAYS_DEVISES } from "@/lib/devise-convert";
+import { PAYS_DEVISES, PAYS_OPTIONS, GROUPES_PAYS, codePays } from "@/lib/devise-convert";
 import { SelectPays } from "@/components/ui/SelectPays";
 import { aAcces, NOMS_PALIERS, type Palier } from "@/lib/plans";
 import { iconePlateforme } from "@/components/brand/LogoPlateforme";
 import { useT } from "@/components/I18nProvider";
-import { lireReglagesLivraison, normaliserZone, type ZoneLivraison } from "@/lib/livraison-reglages";
+import { lireReglagesLivraison, normaliserZone, paysLivres, type PaysLivres, type ZoneLivraison } from "@/lib/livraison-reglages";
 import { BannierePub } from "@/components/dashboard/BannierePub";
 import { CarteAffilies } from "@/components/dashboard/CarteAffilies";
 
@@ -126,7 +126,7 @@ export default function BoutiquePage() {
     logoUrl: "", bannerUrl: "", themeId: "terre-et-or",
     metaTitle: "", metaDescription: "",
     facebook: "", instagram: "", tiktok: "", twitter: "",
-    livraisonGratuite: false, fraisLivraison: "0", livraisonMin: "0", delaiLivraison: "", zones: [] as ZoneLivraison[],
+    livraisonGratuite: false, fraisLivraison: "0", livraisonMin: "0", delaiLivraison: "", zones: [] as ZoneLivraison[], paysLivres: [] as PaysLivres,
   });
   // Règles avancées (Logistique → Livraison) : rappelées ici pour que les deux réglages se voient.
   const [regles, setRegles] = useState<{ zone: string; actif: boolean }[]>([]);
@@ -150,7 +150,7 @@ export default function BoutiquePage() {
           tiktok: social.tiktok || "", twitter: social.twitter || "",
           livraisonGratuite: livraison.gratuite,
           fraisLivraison: String(livraison.frais), livraisonMin: String(livraison.minimum),
-          delaiLivraison: livraison.delai, zones: livraison.zones,
+          delaiLivraison: livraison.delai, zones: livraison.zones, paysLivres: paysLivres(t),
         };
         setForm(loaded);
         setSavedForm(loaded);
@@ -208,6 +208,8 @@ export default function BoutiquePage() {
             minimum: parseFloat(form.livraisonMin) || 0,
             delai: form.delaiLivraison.trim(),
             zones: lireReglagesLivraison({ zones: form.zones }).zones,
+            // Écrit seulement s'il a déjà été réglé ou vient d'être modifié : sinon il suit le pays de la boutique.
+            ...((lireReglagesLivraison(tenant?.parametresLivraison).paysLivres !== null || JSON.stringify(form.paysLivres) !== JSON.stringify(savedForm?.paysLivres)) && { paysLivres: form.paysLivres }),
           },
         }),
       });
@@ -624,6 +626,7 @@ export default function BoutiquePage() {
                   </div>
                 </div>
               )}
+              <PaysLivresEditor valeur={form.paysLivres} paysBoutique={codePays(form.pays) ?? "CM"} onChange={v => set("paysLivres", v)} />
               <div>
                 <label className={labelCls}>{tr("Zones de livraison")}</label>
                 <p className="text-[11.5px] text-[#AAAAAA] leading-snug mb-2">
@@ -902,6 +905,47 @@ function LongueurBadge({ n, min, max }: { n: number; min: number; max: number })
     <span className="text-[10px] font-bold leading-none px-2 py-1 rounded-full" style={{ color, background: bg }}>
       {n} / {tr(max)} car.
     </span>
+  );
+}
+
+// ─── Pays où je livre : seuls ces pays sont proposés dans le formulaire de commande ─
+const NOM_PAYS: Record<string, string> = Object.fromEntries(PAYS_OPTIONS.map((p) => [p.code, p.nom]));
+function PaysLivresEditor({ valeur, paysBoutique, onChange }: { valeur: PaysLivres; paysBoutique: string; onChange: (v: PaysLivres) => void }) {
+  const tr = useT();
+  const liste = valeur === "tous" ? [] : valeur;
+  const ajouter = (codes: string[]) => onChange([...new Set([...liste, ...codes])]);
+  const chip = "inline-flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-full border";
+  return (
+    <div>
+      <label className={labelCls}>{tr("Pays où je livre")}</label>
+      <p className="text-[11.5px] text-[#AAAAAA] leading-snug mb-2">
+        {tr("Seuls ces pays sont proposés au client quand il commande. Ailleurs, il voit « Cette boutique ne livre pas encore dans ce pays ».")}
+      </p>
+      <div className="flex flex-wrap gap-1.5 mb-2">
+        {valeur === "tous"
+          ? <span className={`${chip} border-[#F5A623] bg-[#FFF8EC] text-[#111111]`}>{tr("Tous les pays")}</span>
+          : liste.map((c) => (
+            <button key={c} type="button" disabled={liste.length === 1} onClick={() => onChange(liste.filter((x) => x !== c))}
+              className={`${chip} border-[#F5A623] bg-[#FFF8EC] text-[#111111] disabled:cursor-default`}
+              aria-label={liste.length === 1 ? tr(NOM_PAYS[c] ?? c) : tr("Retirer {0}", tr(NOM_PAYS[c] ?? c))}>
+              {tr(NOM_PAYS[c] ?? c)}{liste.length > 1 && <span aria-hidden>×</span>}
+            </button>
+          ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <select value="" onChange={(e) => e.target.value && ajouter([e.target.value])} aria-label={tr("Ajouter un pays")}
+          className="bg-white border border-[#E8E8E8] rounded-2xl px-3 py-2 text-[12.5px] text-[#111111] outline-none">
+          <option value="">{tr("+ Ajouter un pays…")}</option>
+          {PAYS_OPTIONS.filter((p) => !liste.includes(p.code)).map((p) => <option key={p.code} value={p.code}>{tr(p.nom)}</option>)}
+        </select>
+        {Object.entries(GROUPES_PAYS).map(([nom, codes]) => (
+          <button key={nom} type="button" onClick={() => ajouter(codes)} className={`${chip} border-[#E8E8E8] bg-white text-[#555555]`}>+ {nom}</button>
+        ))}
+        <button type="button" onClick={() => onChange(valeur === "tous" ? [paysBoutique] : "tous")} className={`${chip} border-[#E8E8E8] bg-white text-[#555555]`}>
+          {valeur === "tous" ? tr("Seulement mon pays") : tr("Tous les pays")}
+        </button>
+      </div>
+    </div>
   );
 }
 

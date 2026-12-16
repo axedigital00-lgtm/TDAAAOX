@@ -10,7 +10,7 @@ test("anciens formats relus", () => {
   assert.equal(r.zones[0].frais, null);
   assert.equal(r.frais, 1500);
   assert.equal(r.minimum, 20000);
-  assert.deepEqual(lireReglagesLivraison(null), { gratuite: false, frais: 0, minimum: 0, delai: "", zones: [] });
+  assert.deepEqual(lireReglagesLivraison(null), { gratuite: false, frais: 0, minimum: 0, delai: "", zones: [], paysLivres: null });
 });
 
 test("zones avec tarif, montant invalide ignoré", () => {

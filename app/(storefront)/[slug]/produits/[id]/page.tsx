@@ -18,6 +18,7 @@ import { habillageDesign } from "@/components/storefront/templates/HabillageDesi
 import { ViewContentTracker } from "@/components/storefront/ViewContentTracker";
 import { StorefrontNavbar } from "@/components/storefront/StorefrontNavbar";
 import { ProductPageClient } from "@/components/storefront/ProductPageClient";
+import { ElementsPagesVitrine } from "@/components/storefront/ElementsPagesVitrine";
 import { CommandeExpressWidget } from "@/components/storefront/CommandeExpressWidget";
 import { lireReglagesPaiement } from "@/lib/paiement-pays";
 import { lienBoutique } from "@/lib/origine-site";
@@ -262,6 +263,8 @@ export default async function ProduitPage({ params }: Props) {
   const express = <CommandeExpressWidget tenant={tenant} produit={{ id: produit.id, nom: produit.nom, type: produit.type, prix: prixAffiche, images: produit.images, variantes: produit.variantes }} />;
   // Données structurées (Google : prix, stock, avis en étoiles, fil d'Ariane).
   const seo = <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(donneesProduit(tenant, { ...produit, prix: prixAffiche, avis: produit.avis.map((a) => ({ note: a.note, titre: a.titre, commentaire: a.commentaire, auteur: a.client?.nom, date: a.createdAt })) })) }} />;
+  // Réglages d'éléments de CETTE fiche (Constructeur), à défaut ceux du template global.
+  const elements = <ElementsPagesVitrine slug={slug} elementsPages={cfg.elementsPages} produitId={produit.id} />;
   if (Habillage) {
     return (
       <Habillage>
@@ -269,6 +272,7 @@ export default async function ProduitPage({ params }: Props) {
         <ProductPageClient produit={produitProps} tenant={tenantProps} produitsSimilaires={produitsSimilaires} sansPied />
         {express}
         {seo}
+        {elements}
       </Habillage>
     );
   }
@@ -276,6 +280,7 @@ export default async function ProduitPage({ params }: Props) {
   return (
     <>
       {seo}
+      {elements}
       <ViewContentTracker produitId={produit.id} nom={produit.nom} prix={prixAffiche} devise={tenant.devise} />
       <StorefrontNavbar
         slug={slug}

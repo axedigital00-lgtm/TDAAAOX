@@ -11,7 +11,7 @@ import { lireReglagesPaiement } from "@/lib/paiement-pays";
 import { useElementsApercu } from "../pages/useElementsApercu";
 import { ApercuPage } from "../pages/ApercuPage";
 import type { PageEditee } from "../pages/pages";
-import type { ElementsPage } from "@/lib/elements-pages";
+import { reglagesFiche } from "@/lib/elements-pages";
 
 // Fiche en cours d'édition (null = template global) — partagée entre le
 // panneau « Fiche produit » et cet aperçu.
@@ -70,18 +70,18 @@ export function ApercuFiche(props: PropsApercu) {
   const id = choisi ? montrables.find(p => p.id === choisi)?.id : montrables.find(p => !perso?.[p.id])?.id;
   if (!id) return <ApercuFicheExemple {...props} />;
   return <ApercuPage slug={props.tenant.slug} chemin={`/produits/${id}`} device={props.device} version={props.version} onNaviguer={props.onNaviguer}
-    reglages={props.config.elementsPages?.produit as ElementsPage | undefined} selection={props.selection} onChoisir={props.onChoisir} />;
+    reglages={reglagesFiche(props.config.elementsPages, choisi)} selection={props.selection} onChoisir={props.onChoisir} />;
 }
 
 // Aperçu d'exemple (boutique sans produit en ligne) : même composant que la
 // boutique, alimenté par la config en cours d'édition.
 function ApercuFicheExemple({ config, tenant, device, selection, onChoisir }: PropsApercu) {
-  // Chaque élément de la fiche se sélectionne d'un clic (réglages de config.elementsPages.produit).
+  // Chaque élément de la fiche se sélectionne d'un clic (réglages de la fiche choisie, lib/elements-pages.ts).
   const [zone, setZone] = useState<HTMLDivElement | null>(null);
-  useElementsApercu(zone, config.elementsPages?.produit as ElementsPage | undefined, selection, onChoisir);
+  const produitId = useFicheCible(s => s.produitId);
+  useElementsApercu(zone, reglagesFiche(config.elementsPages, produitId), selection, onChoisir);
   const t = useT();
   const [produit, setProduit] = useState<Produit>(EXEMPLE);
-  const produitId = useFicheCible(s => s.produitId);
 
   // Produit choisi dans le panneau, sinon le premier de la boutique.
   useEffect(() => {

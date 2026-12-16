@@ -13,6 +13,7 @@ import { ATTR_EL, racineElement } from "./boutique/elements-dom";
 import { majStyleElement, type ElementStyles } from "@/lib/element-styles";
 import { appliquerActionPage, uid, type ActionPage } from "@/lib/pages-annexes";
 import { SECTIONS_FICHE, TYPES_FICHE, appliquerActionFiche, commandeExpressSurFiche, ficheDuProduit, sectionRemplie, sectionsFiche, typesIndisponibles, type ActionFiche, whatsappFicheActif } from "@/lib/fiche-produit";
+import { cleFiche, reglagesFiche } from "@/lib/elements-pages";
 import { useFicheCible } from "./boutique/ApercuFiche";
 import { useSectionPage } from "./pages/useElementsApercu";
 import { ImageUpload } from "@/components/ui/ImageUpload";
@@ -1652,13 +1653,19 @@ export function PanelProduit({ config, setProductPage, set, boutiqueCreeLe }: an
       setComposition("erreur");
     } catch { setComposition("erreur"); }
   };
+  // Réglages d'éléments de la fiche (couleurs, textes… choisis dans l'aperçu) : « produit:<id> » suit la fiche du produit.
   const revenirGlobal = () => set((p: ThemeConfig) => {
     const { [cible as string]: _, ...reste } = p.productPagesParProduit || {};
-    return { ...p, productPagesParProduit: reste };
+    const { [cleFiche(cible)]: _el, ...elements } = p.elementsPages || {};
+    return { ...p, productPagesParProduit: reste, elementsPages: elements };
   });
   const appliquerATous = () => {
     if (!confirm(tr("Appliquer cette fiche à tous les produits ?\n\nLes fiches personnalisées des autres produits seront remplacées."))) return;
-    set((p: ThemeConfig) => ({ ...p, productPage: pp, productPagesParProduit: {} }));
+    set((p: ThemeConfig) => {
+      const elements = Object.fromEntries(Object.entries(p.elementsPages || {}).filter(([k]) => !k.startsWith("produit:")));
+      const fiche = reglagesFiche(p.elementsPages, cible);
+      return { ...p, productPage: pp, productPagesParProduit: {}, elementsPages: fiche ? { ...elements, produit: fiche } : elements };
+    });
     choisir(null);
   };
   const updateSection = (id: string, patch: Record<string, any>) => agir({ action: "configurer", section: id, config: patch });

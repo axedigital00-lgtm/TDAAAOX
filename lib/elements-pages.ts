@@ -82,3 +82,9 @@ export function appliquerContenus(doc: Document, contenus?: Record<string, Conte
 }
 
 export const cssElementsPage = (p?: ElementsPage) => cssElements(p?.styles, "", true, true);
+
+// Fiche produit : chaque produit garde ses propres réglages d'éléments (« produit:<id> ») ;
+// sans réglages propres, il suit ceux du template global (« produit »).
+export const cleFiche = (produitId?: string | null) => (produitId ? `produit:${produitId}` : "produit");
+export const reglagesFiche = (pages: ElementsPages | undefined, produitId?: string | null): ElementsPage | undefined =>
+  (produitId ? pages?.[cleFiche(produitId)] : undefined) ?? pages?.produit;

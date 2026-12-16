@@ -10,7 +10,7 @@ import { TOUT_ECRITURE } from "@/lib/permissions";
 
 test("enLigne : désactivé par défaut, compte comme moyen actif", () => {
   assert.equal(lireReglagesPaiement(null).enLigne, false);
-  assert.deepEqual(lireReglagesPaiement({ livraison: false, whatsapp: false, enLigne: true }), { livraison: false, whatsapp: false, livraisonHorsPays: false, enLigne: true });
+  assert.deepEqual(lireReglagesPaiement({ livraison: false, whatsapp: false, enLigne: true }), { livraison: false, whatsapp: false, enLigne: true });
   assert.equal(lireReglagesPaiement({ livraison: false, whatsapp: false, enLigne: false }).livraison, true);
 });
 
@@ -38,7 +38,7 @@ test("checkout : paiement en ligne proposé seulement si activé et pays de la b
 });
 
 test("enregistrement : pays non couvert refusé, jamais aucun moyen, autres choix inchangés", () => {
-  assert.deepEqual(validerReglagesPaiement({}, { enLigne: true }, "CM"), { ok: true, reglages: { livraison: true, whatsapp: true, livraisonHorsPays: false, enLigne: true } });
+  assert.deepEqual(validerReglagesPaiement({}, { enLigne: true }, "CM"), { ok: true, reglages: { livraison: true, whatsapp: true, enLigne: true } });
   assert.equal(validerReglagesPaiement({}, { enLigne: true }, "SN").ok, false);
   assert.equal(validerReglagesPaiement({}, { livraison: false, whatsapp: false }, "SN").ok, false);
   const seulEnLigne = validerReglagesPaiement({ whatsapp: false }, { livraison: false, enLigne: true }, "CM");

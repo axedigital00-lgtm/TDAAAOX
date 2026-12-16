@@ -22,7 +22,8 @@ import { ApercuPage } from "../pages/ApercuPage";
 import { PanneauPage } from "../pages/PanneauPage";
 import { SelecteurPage } from "../pages/SelecteurPage";
 import { PAGES, cleLibre, pageDepuisChemin, type PageEditee } from "../pages/pages";
-import { selecteurDe, lireContenu, type ElementsPage, type ContenuPage } from "@/lib/elements-pages";
+import { selecteurDe, lireContenu, cleFiche, reglagesFiche, type ElementsPage, type ContenuPage } from "@/lib/elements-pages";
+import { ficheDuProduit } from "@/lib/fiche-produit";
 import { nomNoeud } from "./libelles";
 import { convertirDesignEnSections } from "@/lib/decoupage-design";
 import { lireElement, modifierElement, appliquerContenu, selectionnerParent, racineElement, nomElement } from "./elements-dom";
@@ -135,9 +136,20 @@ export function BoutiqueBuilder(p: Props) {
     });
   };
   const cleEl = elPage ? (elPage.tous && elPage.groupe ? elPage.groupe : elPage.exact) : "";
-  const reglagesPage = config.elementsPages?.[page];
+  // Fiche produit : les réglages vont à la fiche choisie (« produit:<id> »), jamais aux autres produits.
+  // Première modification d'un produit qui suit le template global : il reçoit sa propre fiche (copie du global).
+  const ficheCible = useFicheCible((s) => s.produitId);
+  const reglagesPage = page === "produit" ? reglagesFiche(config.elementsPages, ficheCible) : config.elementsPages?.[page];
   const majPage = (fn: (r: ElementsPage) => ElementsPage) =>
-    set((c) => ({ ...c, elementsPages: { ...c.elementsPages, [page]: fn(c.elementsPages?.[page] ?? {}) } }));
+    set((c) => {
+      if (page !== "produit" || !ficheCible) return { ...c, elementsPages: { ...c.elementsPages, [page]: fn(c.elementsPages?.[page] ?? {}) } };
+      return {
+        ...c,
+        elementsPages: { ...c.elementsPages, [cleFiche(ficheCible)]: fn(reglagesFiche(c.elementsPages, ficheCible) ?? {}) },
+        productPagesParProduit: { ...c.productPagesParProduit, [ficheCible]: ficheDuProduit(c, ficheCible) ?? {} },
+      };
+    });
+  useEffect(() => setElPage(null), [ficheCible]); // autre fiche : l'élément choisi appartenait à la précédente
   const [ajout, setAjout] = useState<{ mode: "section"; zone: Zone; index: number } | { mode: "bloc"; sectionId: string } | null>(null);
   // Section/bloc survolé, partagé entre le panneau de gauche et l'aperçu (surbrillance seulement).
   const [survolId, setSurvolId] = useState<string | null>(null);

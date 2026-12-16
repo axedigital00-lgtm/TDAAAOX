@@ -3,15 +3,18 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { pageDepuisChemin } from "@/lib/pages-boutique";
-import { appliquerContenus, cssElementsPage, type ElementsPages } from "@/lib/elements-pages";
+import { appliquerContenus, cssElementsPage, reglagesFiche, type ElementsPages } from "@/lib/elements-pages";
 import { StyleCss } from "./StyleCss";
 
 // Réglages par élément de la page affichée (catalogue, commande, À propos,
 // contact, fiche produit) faits dans le Constructeur : styles dès le serveur,
 // textes/liens/images réappliqués après chaque rendu de la page.
-export function ElementsPagesVitrine({ slug, elementsPages }: { slug: string; elementsPages?: ElementsPages }) {
+// Fiche produit : réglages propres au produit (ou ceux du template global), rendus par la page
+// du produit qui passe `produitId` (l'adresse peut porter le slug du produit, pas son id).
+export function ElementsPagesVitrine({ slug, elementsPages, produitId }: { slug: string; elementsPages?: ElementsPages; produitId?: string }) {
   const page = pageDepuisChemin(slug, usePathname() ?? "");
-  const reglages = page ? elementsPages?.[page] : undefined;
+  const reglages = page === "produit" ? (produitId ? reglagesFiche(elementsPages, produitId) : undefined)
+    : page ? elementsPages?.[page] : undefined;
   const contenus = reglages?.contenus;
 
   useEffect(() => {

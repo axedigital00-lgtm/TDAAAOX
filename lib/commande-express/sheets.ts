@@ -89,9 +89,12 @@ export async function creerFeuille(tenantId: string, p: { nom: string; regle: Re
 // Clé de ligne : la fiche Commande express si elle existe, sinon « c:<id de la commande> ».
 async function commandesRecentes(tenantId: string) {
   const commandes = await prisma.commande.findMany({
-    where: { tenantId, canal: { not: "pos" }, createdAt: { gte: new Date(Date.now() - HISTORIQUE_MS) } }, orderBy: { createdAt: "asc" }, take: 2000,
+    // Les 2000 plus récentes (et non les 2000 plus anciennes : au-delà, les nouvelles n'entraient qu'une fois
+    // les anciennes sorties de la fenêtre de 60 jours, c.-à-d. le lendemain). Remises ensuite dans l'ordre d'arrivée.
+    where: { tenantId, canal: { not: "pos" }, createdAt: { gte: new Date(Date.now() - HISTORIQUE_MS) } }, orderBy: { createdAt: "desc" }, take: 2000,
     select: { id: true, numero: true, createdAt: true, clientNom: true, clientTelephone: true, clientEmail: true, ville: true, adresseLivraison: true, latitudeClient: true, longitudeClient: true, montantSousTotal: true, montantLivraison: true, montantTotal: true, devise: true, statut: true, trackingToken: true, tenant: { select: { slug: true } }, lignes: { select: { produitId: true, nom: true, quantite: true, variante: true } } },
   });
+  commandes.reverse();
   const fiches = new Map((await prisma.commandeExpress.findMany({ where: { tenantId, commandeId: { in: commandes.map((c) => c.id) } } })).map((f) => [f.commandeId!, f]));
   const ids = [...new Set([...fiches.values()].map((f) => f.agentId).filter((x): x is string => !!x))];
   const agents = new Map((ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : []).map((u) => [u.id, u.name]));
@@ -118,42 +121,48 @@ export async function synchroniserSheets(tenantId: string): Promise<{ ajoutees: 
   if (!count) return null;
   let ajoutees = 0, modifiees = 0, erreur: string | null = null, reconnecter = false;
   try {
-    const [cnx, feuilles, commandes] = await Promise.all([
-      prisma.connexionSheets.findUniqueOrThrow({ where: { tenantId } }),
-      prisma.feuilleReleasit.findMany({ where: { tenantId, actif: true } }),
-      commandesRecentes(tenantId),
-    ]);
-    const colonnes = lireColonnes(cnx.colonnes), lues = feuilles.map((f) => ({ ...f, regle: lireRegle(f.regle) }));
-    let token: string | null = null;
-    for (const f of lues) {
-      try {
-        // Colonnes changées : nouvel onglet, l'ancien reste intact avec les notes du marchand.
-        if (JSON.stringify(f.entetes) !== JSON.stringify(colonnes)) {
-          token ??= await acces(tenantId);
-          const onglet = `Commandes ${new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, "h")}`;
-          const d = await google(token, `/${f.spreadsheetId}:batchUpdate`, { corps: { requests: [{ addSheet: { properties: { title: onglet, index: 0, gridProperties: { frozenRowCount: 1 } } } }] } });
-          await preparerOnglet(token, f.spreadsheetId, d.replies[0].addSheet.properties.sheetId, onglet, colonnes);
-          await prisma.$transaction([prisma.ligneSheets.deleteMany({ where: { tenantId, feuilleId: f.id } }), prisma.feuilleReleasit.update({ where: { id: f.id }, data: { onglet, entetes: colonnes } })]);
-          f.onglet = onglet;
+    // Commande arrivée pendant le passage (verrou pris, son propre déclenchement a été refusé) : on repasse
+    // tout de suite au lieu de la laisser attendre la tâche planifiée.
+    for (let tour = 0; tour < 3; tour++) {
+      const debut = new Date();
+      const [cnx, feuilles, commandes] = await Promise.all([
+        prisma.connexionSheets.findUniqueOrThrow({ where: { tenantId } }),
+        prisma.feuilleReleasit.findMany({ where: { tenantId, actif: true } }),
+        commandesRecentes(tenantId),
+      ]);
+      const colonnes = lireColonnes(cnx.colonnes), lues = feuilles.map((f) => ({ ...f, regle: lireRegle(f.regle) }));
+      let token: string | null = null;
+      for (const f of lues) {
+        try {
+          // Colonnes changées : nouvel onglet, l'ancien reste intact avec les notes du marchand.
+          if (JSON.stringify(f.entetes) !== JSON.stringify(colonnes)) {
+            token ??= await acces(tenantId);
+            const onglet = `Commandes ${new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, "h")}`;
+            const d = await google(token, `/${f.spreadsheetId}:batchUpdate`, { corps: { requests: [{ addSheet: { properties: { title: onglet, index: 0, gridProperties: { frozenRowCount: 1 } } } }] } });
+            await preparerOnglet(token, f.spreadsheetId, d.replies[0].addSheet.properties.sheetId, onglet, colonnes);
+            await prisma.$transaction([prisma.ligneSheets.deleteMany({ where: { tenantId, feuilleId: f.id } }), prisma.feuilleReleasit.update({ where: { id: f.id }, data: { onglet, entetes: colonnes } })]);
+            f.onglet = onglet;
+          }
+          const ecrites = new Map((await prisma.ligneSheets.findMany({ where: { tenantId, feuilleId: f.id }, select: { commandeExpressId: true, empreinte: true } })).map((l) => [l.commandeExpressId, l.empreinte]));
+          const aEcrire = commandes.filter((c) => feuillesPour(lues, c).includes(f) || ecrites.has(c.id)).map((c) => { const valeurs = ligneFeuille(c.ligne, colonnes); return { id: c.id, numero: c.ligne.numero, valeurs, empreinte: empreinteLigne(valeurs) }; }).filter((x) => ecrites.get(x.id) !== x.empreinte);
+          if (aEcrire.length) {
+            token ??= await acces(tenantId);
+            const lu = await google(token, `/${f.spreadsheetId}/values/${encodeURIComponent(plage(f.onglet, "A:A"))}`);
+            const rang = new Map<string, number>((lu.values ?? []).map((v: unknown[], i: number) => [String(v[0] ?? ""), i + 1]));
+            const fin = lettre(colonnes.length - 1);
+            const maj = aEcrire.filter((x) => rang.has(x.numero)), neuves = aEcrire.filter((x) => !rang.has(x.numero) && !ecrites.has(x.id)), supprimees = aEcrire.filter((x) => !rang.has(x.numero) && ecrites.has(x.id));
+            if (maj.length) await google(token, `/${f.spreadsheetId}/values:batchUpdate`, { corps: { valueInputOption: "RAW", data: maj.map((x) => ({ range: plage(f.onglet, `A${rang.get(x.numero)}:${fin}${rang.get(x.numero)}`), values: [x.valeurs] })) } });
+            if (neuves.length) await google(token, `/${f.spreadsheetId}/values/${encodeURIComponent(plage(f.onglet, `A1:${fin}1`))}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { corps: { values: neuves.map((x) => x.valeurs) } });
+            for (const x of [...maj, ...neuves, ...supprimees]) await prisma.ligneSheets.upsert({ where: { feuilleId_commandeExpressId: { feuilleId: f.id, commandeExpressId: x.id } }, create: { tenantId, feuilleId: f.id, commandeExpressId: x.id, empreinte: x.empreinte }, update: { empreinte: x.empreinte } });
+            ajoutees += neuves.length; modifiees += maj.length;
+          }
+          if (f.erreur) await prisma.feuilleReleasit.update({ where: { id: f.id }, data: { erreur: null } });
+        } catch (e) {
+          if (e instanceof ErreurSheets && e.reconnecter) throw e;
+          await prisma.feuilleReleasit.update({ where: { id: f.id }, data: { erreur: (e instanceof Error ? e.message : "Erreur").slice(0, 200) } });
         }
-        const ecrites = new Map((await prisma.ligneSheets.findMany({ where: { tenantId, feuilleId: f.id }, select: { commandeExpressId: true, empreinte: true } })).map((l) => [l.commandeExpressId, l.empreinte]));
-        const aEcrire = commandes.filter((c) => feuillesPour(lues, c).includes(f) || ecrites.has(c.id)).map((c) => { const valeurs = ligneFeuille(c.ligne, colonnes); return { id: c.id, numero: c.ligne.numero, valeurs, empreinte: empreinteLigne(valeurs) }; }).filter((x) => ecrites.get(x.id) !== x.empreinte);
-        if (aEcrire.length) {
-          token ??= await acces(tenantId);
-          const lu = await google(token, `/${f.spreadsheetId}/values/${encodeURIComponent(plage(f.onglet, "A:A"))}`);
-          const rang = new Map<string, number>((lu.values ?? []).map((v: unknown[], i: number) => [String(v[0] ?? ""), i + 1]));
-          const fin = lettre(colonnes.length - 1);
-          const maj = aEcrire.filter((x) => rang.has(x.numero)), neuves = aEcrire.filter((x) => !rang.has(x.numero) && !ecrites.has(x.id)), supprimees = aEcrire.filter((x) => !rang.has(x.numero) && ecrites.has(x.id));
-          if (maj.length) await google(token, `/${f.spreadsheetId}/values:batchUpdate`, { corps: { valueInputOption: "RAW", data: maj.map((x) => ({ range: plage(f.onglet, `A${rang.get(x.numero)}:${fin}${rang.get(x.numero)}`), values: [x.valeurs] })) } });
-          if (neuves.length) await google(token, `/${f.spreadsheetId}/values/${encodeURIComponent(plage(f.onglet, `A1:${fin}1`))}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { corps: { values: neuves.map((x) => x.valeurs) } });
-          for (const x of [...maj, ...neuves, ...supprimees]) await prisma.ligneSheets.upsert({ where: { feuilleId_commandeExpressId: { feuilleId: f.id, commandeExpressId: x.id } }, create: { tenantId, feuilleId: f.id, commandeExpressId: x.id, empreinte: x.empreinte }, update: { empreinte: x.empreinte } });
-          ajoutees += neuves.length; modifiees += maj.length;
-        }
-        if (f.erreur) await prisma.feuilleReleasit.update({ where: { id: f.id }, data: { erreur: null } });
-      } catch (e) {
-        if (e instanceof ErreurSheets && e.reconnecter) throw e;
-        await prisma.feuilleReleasit.update({ where: { id: f.id }, data: { erreur: (e instanceof Error ? e.message : "Erreur").slice(0, 200) } });
       }
+      if (!(await prisma.commande.count({ where: { tenantId, canal: { not: "pos" }, createdAt: { gte: debut } } }))) break;
     }
   } catch (e) {
     erreur = (e instanceof Error ? e.message : "Erreur").slice(0, 200);

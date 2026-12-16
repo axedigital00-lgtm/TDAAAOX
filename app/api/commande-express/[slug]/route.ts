@@ -21,7 +21,6 @@ import { formulairePour, lireFormulaire, lireReponses } from "@/lib/commande-exp
 import { marquerRecuperee } from "@/lib/commande-express/abandons";
 import { envoyerAchatCommande } from "@/lib/commande-express/pixels-serveur";
 import { attribuer } from "@/lib/commande-express/equipe";
-import { synchroniserSheets } from "@/lib/commande-express/sheets";
 import { codeDejaVerifie, codeRequis, envoyerCode, lireOtp, masquer, verifierCode } from "@/lib/commande-express/otp";
 
 const limite = rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "commande-express" });
@@ -142,10 +141,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   // Tourniquet : la commande est attribuée au prochain agent de confirmation.
   if (fiche) await attribuer(t.id, fiche.id).catch(() => null);
   // Conversion serveur (Meta, TikTok) après la réponse : l'acheteur n'attend pas.
-  // Après la réponse (l'acheteur n'attend pas) : conversion serveur et ligne dans la feuille Google.
-  if (fiche) after(async () => {
-    await envoyerAchatCommande(t.id, fiche.id, "creation", { ip: getClientIp(req), userAgent: req.headers.get("user-agent") }).catch(() => null);
-    await synchroniserSheets(t.id).catch(() => null);
-  });
+  // La ligne de la feuille Google est déclenchée par whatsapp-creer (après la réponse, fiche déjà complétée).
+  if (fiche) after(() => envoyerAchatCommande(t.id, fiche.id, "creation", { ip: getClientIp(req), userAgent: req.headers.get("user-agent") }).catch(() => null));
   return NextResponse.json(reponse);
 }

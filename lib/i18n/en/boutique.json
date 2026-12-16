@@ -414,7 +414,6 @@
  "Safari (Mac)": "Safari (Mac)",
  "(optionnel)": "(optional)",
  "Commander · paiement à la livraison": "Order · Cash on delivery",
- "Cette boutique ne propose pas encore de moyen de paiement pour une livraison dans votre pays. Contactez-la pour commander.": "This store doesn't offer a payment method for delivery to your country yet. Contact them to place an order.",
  "Indiquez votre nom et votre numéro Mobile Money.": "Enter your name and Mobile Money number.",
  "Indiquez un e-mail valide : votre accès y sera envoyé.": "Enter a valid email address: your access details will be sent there.",
  "Paiement indisponible pour le moment": "Payment currently unavailable",
@@ -618,5 +617,6 @@
  "Code reçu sur WhatsApp au {0}": "Code sent via WhatsApp to {0}",
  "Vérifiez votre numéro": "Verify your number",
  "Entrez le code à 6 chiffres reçu sur WhatsApp.": "Enter the 6-digit code received on WhatsApp.",
- "Valider mon code": "Confirm my code"
+ "Valider mon code": "Confirm my code",
+ "Cette boutique ne livre pas encore dans ce pays. Contactez-la pour commander.": "This store doesn't deliver to this country yet. Contact them to place an order."
 }

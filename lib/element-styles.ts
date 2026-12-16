@@ -115,8 +115,21 @@ export function cssElements(styles?: ElementStyles, racine = "", avecImports = t
 const SANS_MARGE_AUTO = "a,button,img,input,select,textarea,span,label,svg,video,h1,h2,h3,h4,h5,h6,p,li";
 function margeFond(s: ElementStyle | undefined, sel: string) {
   if (!s || !(s.fond || s.degrade || s.imageFond)) return "";
-  if (s.paddingHaut || s.paddingDroite || s.paddingBas || s.paddingGauche) return "";
-  return `${sel}:not(${SANS_MARGE_AUTO}){padding:clamp(16px,4cqw,40px) !important;box-sizing:border-box !important}`;
+  const auto = "clamp(16px,4cqw,40px)";
+  const marge = s.paddingHaut || s.paddingDroite || s.paddingBas || s.paddingGauche ? ""
+    : `${sel}:not(${SANS_MARGE_AUTO}){padding:${auto} !important;box-sizing:border-box !important}`;
+  return marge + pleineLargeur(s, sel, marge ? auto : "0px");
+}
+
+// Bloc de page (data-axs-bloc, ex. section sous la fiche produit) avec un arrière-plan : le FOND va
+// d'un bord à l'autre de l'écran, comme Shopify — marges négatives jusqu'aux bords du conteneur
+// @container (100cqw, sans barre de défilement, juste aussi dans l'aperçu) ; le CONTENU ne bouge pas
+// (la marge intérieure s'augmente d'autant). Largeur ou marges réglées par le marchand : respectées.
+function pleineLargeur(s: ElementStyle, sel: string, defaut: string) {
+  if (s.largeur || s.largeurMax || s.margeGauche || s.margeDroite) return "";
+  const deborde = "calc(50cqw - 50%)";
+  return `${sel}[data-axs-bloc]{margin-left:calc(50% - 50cqw) !important;margin-right:calc(50% - 50cqw) !important;`
+    + `padding-left:calc(${deborde} + ${s.paddingGauche || defaut}) !important;padding-right:calc(${deborde} + ${s.paddingDroite || defaut}) !important;box-sizing:border-box !important}`;
 }
 
 export function policesDe(styles?: ElementStyles): string[] {

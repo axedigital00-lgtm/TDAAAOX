@@ -359,7 +359,6 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
         livraison: { type: "boolean", description: "Paiement à la livraison (commande directe)" },
         whatsapp: { type: "boolean", description: "Commande via WhatsApp, payée à la livraison" },
         enLigne: { type: "boolean", description: "Paiement en ligne par Mobile Money (+10 % de frais sur les articles, argent versé après la livraison)" },
-        livraisonHorsPays: { type: "boolean", description: "Paiement à la livraison accepté pour un client d'un autre pays" },
       },
       required: [],
     },
@@ -393,7 +392,8 @@ export const AXIA_TOOLS: AxiaToolDef[] = [
         gratuite: { type: "boolean", description: "Livraison gratuite pour toutes les commandes" },
         frais: { type: "number", description: "Frais de livraison fixes (ignoré si gratuite=true)" },
         minimumGratuit: { type: "number", description: "Montant de commande à partir duquel la livraison devient gratuite (0 = désactivé)" },
-        zones: { type: "array", items: { type: "string" }, description: "Zones/villes/pays desservis (remplace la liste existante)" },
+        zones: { type: "array", items: { type: "string" }, description: "Quartiers/villes desservis dans le pays de la boutique (remplace la liste existante)" },
+        paysLivres: { type: "array", items: { type: "string" }, description: "Pays où la boutique livre, codes ISO2 (ex. [\"CM\", \"GA\"]) ; [\"tous\"] = tous les pays. Un client d'un autre pays ne peut pas commander. Remplace la liste existante." },
       },
       required: [],
     },
@@ -1598,17 +1598,17 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
         const brut = (t?.parametresPaiement && typeof t.parametresPaiement === "object" ? t.parametresPaiement : {}) as Record<string, unknown>;
         const regles = ["livraison", "whatsapp", "enLigne"].some((k) => typeof brut[k] === "boolean");
         const lignes = moyensDisponibles(t?.pays).map((m) => `- ${m.libelle} ${m.disponible ? (r[m.cle] ? "[ACTIF]" : "[inactif]") : "[indisponible dans ce pays]"} : ${m.explication}`);
-        return { succes: true, resultat: `Moyens de paiement (pays : ${t?.pays ?? "?"}) — ${regles ? "DÉJÀ RÉGLÉS par le marchand" : "JAMAIS RÉGLÉS (valeurs par défaut)"} :\n${lignes.join("\n")}\nOption : paiement à la livraison hors du pays ${r.livraisonHorsPays ? "activé" : "désactivé"}.` };
+        return { succes: true, resultat: `Moyens de paiement (pays : ${t?.pays ?? "?"}) — ${regles ? "DÉJÀ RÉGLÉS par le marchand" : "JAMAIS RÉGLÉS (valeurs par défaut)"} :\n${lignes.join("\n")}\nLes pays où la boutique livre se règlent avec configurer_livraison (paysLivres).` };
       }
 
       case "configurer_moyens_paiement": {
-        const saisie = Object.fromEntries((["livraison", "whatsapp", "enLigne", "livraisonHorsPays"] as const).filter((k) => typeof args[k] === "boolean").map((k) => [k, args[k]]));
+        const saisie = Object.fromEntries((["livraison", "whatsapp", "enLigne"] as const).filter((k) => typeof args[k] === "boolean").map((k) => [k, args[k]]));
         if (!Object.keys(saisie).length) return { succes: false, resultat: "Aucun choix reçu : demande au marchand quels moyens de paiement il veut. Rien n'a été modifié." };
         const r = await enregistrerReglagesPaiement(tenantId, saisie);
         if (!r.ok) return { succes: false, resultat: `${r.erreur} Rien n'a été modifié.` };
         const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { pays: true } });
         const actifs = moyensDisponibles(t?.pays).filter((m) => m.disponible && r.reglages[m.cle]).map((m) => m.libelle);
-        return { succes: true, resultat: `Moyens de paiement enregistrés : ${actifs.join(", ")}${r.reglages.livraisonHorsPays ? " (paiement à la livraison accepté hors du pays)" : ""}.` };
+        return { succes: true, resultat: `Moyens de paiement enregistrés : ${actifs.join(", ")}.` };
       }
 
       case "publier_boutique": {
@@ -1694,12 +1694,16 @@ export const executerOutilDirect: ToolExecutor = async (nom, args, tenantId) => 
           frais: args.frais ?? lu.frais,
           minimum: args.minimumGratuit ?? lu.minimum,
           zones,
+          ...(Array.isArray(args.paysLivres) && args.paysLivres.length && {
+            paysLivres: args.paysLivres.some((c: string) => String(c).toLowerCase() === "tous") ? "tous" : lireReglagesLivraison({ paysLivres: args.paysLivres }).paysLivres ?? lu.paysLivres,
+          }),
         };
         await prisma.tenant.update({ where: { id: tenantId }, data: { parametresLivraison } });
         const resume = parametresLivraison.gratuite
           ? "livraison gratuite pour tous"
           : `${parametresLivraison.frais} de frais${parametresLivraison.minimum > 0 ? `, offerte dès ${parametresLivraison.minimum}` : ""}`;
-        return { succes: true, resultat: `✅ Livraison configurée : ${resume}${zones.length ? ` — zones : ${zones.map((z) => z.nom).join(", ")}` : ""}` };
+        const pays = lireReglagesLivraison(parametresLivraison).paysLivres;
+        return { succes: true, resultat: `✅ Livraison configurée : ${resume}${zones.length ? ` — zones : ${zones.map((z) => z.nom).join(", ")}` : ""}${pays ? ` — pays livrés : ${pays === "tous" ? "tous" : pays.join(", ")}` : ""}` };
       }
 
       case "ajouter_regle_livraison": {

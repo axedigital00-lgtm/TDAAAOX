@@ -1,9 +1,12 @@
 // Réglages « Ma boutique → Livraison » (Tenant.parametresLivraison, JSON) : lecture unique, utilisable
 // côté serveur et navigateur. Accepte les anciens formats : zones en simple liste de noms, et les clés
 // locale / gratuiteA écrites par l'inscription IA (jamais lues par le calcul jusqu'ici).
+import { PAYS_OPTIONS, codePays } from "./devise-convert";
 
 export type ZoneLivraison = { nom: string; frais: number | null; delai: string }; // frais null = tarif standard
-export type ReglagesLivraison = { gratuite: boolean; frais: number; minimum: number; delai: string; zones: ZoneLivraison[] };
+/** Pays où la boutique livre (codes ISO2), ou « tous ». */
+export type PaysLivres = string[] | "tous";
+export type ReglagesLivraison = { gratuite: boolean; frais: number; minimum: number; delai: string; zones: ZoneLivraison[]; paysLivres: PaysLivres | null }; // null = jamais réglé
 
 /** « Bépanda » = « bepanda » = « BEPANDA  » : comparaison des noms de quartier. */
 export const normaliserZone = (t?: string | null) =>
@@ -30,8 +33,31 @@ export function lireReglagesLivraison(brut: unknown): ReglagesLivraison {
     minimum: montant(pl.minimum) ?? montant(pl.gratuiteA) ?? 0,
     delai: String(pl.delai ?? "").trim(),
     zones,
+    paysLivres: pl.paysLivres === "tous" ? "tous"
+      : Array.isArray(pl.paysLivres) && pl.paysLivres.length ? [...new Set(pl.paysLivres.map((c: unknown) => codePays(String(c))).filter((c: string | null): c is string => !!c))] : null,
   };
 }
+
+/**
+ * Pays où la boutique livre (Ma boutique → Livraison). Jamais réglé : le pays de la boutique, ou tous les
+ * pays si l'ancienne case « Paiement à la livraison hors de votre pays » (parametresPaiement) était cochée.
+ */
+export function paysLivres(t: { pays?: string | null; parametresLivraison?: unknown; parametresPaiement?: unknown }): PaysLivres {
+  const r = lireReglagesLivraison(t.parametresLivraison).paysLivres;
+  if (r === "tous" || r?.length) return r!;
+  if ((t.parametresPaiement as { livraisonHorsPays?: unknown } | null)?.livraisonHorsPays === true) return "tous";
+  const c = codePays(t.pays);
+  return c ? [c] : "tous";
+}
+
+/** La boutique livre-t-elle dans ce pays ? (code ISO2 ou nom ; pays inconnu = pas de blocage) */
+export const livreDans = (liste: PaysLivres, pays?: string | null) => {
+  const c = codePays(pays);
+  return liste === "tous" || !c || liste.includes(c);
+};
+
+/** Pays proposés dans les formulaires de commande, dans l'ordre alphabétique. */
+export const optionsPaysLivres = (liste: PaysLivres) => (liste === "tous" ? PAYS_OPTIONS : PAYS_OPTIONS.filter((p) => liste.includes(p.code)));
 
 export function trouverZone(zones: ZoneLivraison[], nom?: string | null) {
   const cle = normaliserZone(nom);

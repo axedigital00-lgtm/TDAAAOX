@@ -46,3 +46,20 @@ test("Bloc avec un fond : marge intérieure par défaut (contenu décollé des b
   assert.ok(!cssElements({ b: { base: { fond: "#0f766e", paddingHaut: "0" } } }, "", false).includes("clamp("));
   assert.ok(!cssElements({ b: { base: { couleur: "#f00" } } }, "", false).includes("clamp("));
 });
+
+test("Bloc de page avec un fond : fond jusqu'aux bords de l'écran, contenu à sa place", async () => {
+  const { cssElements } = await import("@/lib/element-styles");
+  const css = cssElements({ b: { base: { fond: "#0f766e" } } }, "", false, true);
+  assert.ok(css.includes("b[data-axs-bloc]{margin-left:calc(50% - 50cqw) !important;"));
+  assert.ok(css.includes("padding-left:calc(calc(50cqw - 50%) + clamp(16px,4cqw,40px)) !important"));
+  assert.ok(!cssElements({ b: { base: { fond: "#0f766e", largeur: "50%" } } }, "", false, true).includes("data-axs-bloc"), "largeur réglée : respectée");
+  assert.ok(!cssElements({ b: { base: { couleur: "#f00" } } }, "", false, true).includes("data-axs-bloc"), "sans fond : inchangé");
+});
+
+test("Fiche produit : chaque produit garde ses réglages d'éléments, sinon ceux du template global", async () => {
+  const { reglagesFiche, cleFiche } = await import("@/lib/elements-pages");
+  const pages = { produit: { styles: { a: { base: { fond: "#111111" } } } }, [cleFiche("p1")]: { styles: { a: { base: { fond: "#222222" } } } } };
+  assert.equal(reglagesFiche(pages, "p1"), pages["produit:p1"]);
+  assert.equal(reglagesFiche(pages, "p2"), pages.produit);
+  assert.equal(reglagesFiche(pages, null), pages.produit);
+});

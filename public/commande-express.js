@@ -25,8 +25,7 @@
     try { return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: sansCentimes ? 0 : 2 }).format(n) + " " + (sansCentimes ? "FCFA" : C.devise); } catch (e) { return n + " " + C.devise; }
   };
   var css = ".axce-barre{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147483000;display:flex;justify-content:center;pointer-events:none}" +
-    ".axce-barre button{pointer-events:auto;width:100%;max-width:520px;height:54px;border:0;border-radius:16px;background:" + coul + ";color:#fff;font:700 16px/1 inherit;font-family:inherit;box-shadow:0 10px 30px rgba(0,0,0,.25);cursor:pointer;animation:axce-p 2.4s ease-in-out infinite}" +
-    "@keyframes axce-p{50%{transform:scale(1.02)}}@media (prefers-reduced-motion:reduce){.axce-barre button{animation:none}}" +
+    ".axce-barre button{pointer-events:auto;width:100%;max-width:520px;height:54px;border:0;border-radius:16px;background:" + coul + ";color:#fff;font:700 16px/1 inherit;font-family:inherit;box-shadow:0 10px 30px rgba(0,0,0,.25);cursor:pointer}" +
     ".axce-voile{position:fixed;inset:0;z-index:2147483001;background:rgba(10,15,25,.55);display:flex;align-items:flex-end;justify-content:center}" +
     "@media (min-width:640px){.axce-voile{align-items:center}}" +
     ".axce-boite{background:#fff;color:#111;width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));font-family:inherit;box-shadow:0 -10px 40px rgba(0,0,0,.25)}" +
@@ -38,7 +37,7 @@
     ".axce-qte{display:flex;align-items:center;gap:10px}.axce-qte button{width:44px;height:44px;border-radius:12px;border:1.5px solid #e3e3e3;background:#fff;font-size:20px;cursor:pointer;color:#111}.axce-qte b{min-width:24px;text-align:center;font-size:17px}" +
     ".axce-pos{margin-top:10px;width:100%;height:44px;border-radius:12px;border:1.5px dashed #ccc;background:#fafafa;font:600 14px inherit;font-family:inherit;cursor:pointer;color:#333}" +
     ".axce-total{display:flex;justify-content:space-between;margin:16px 0 4px;font-size:15px}.axce-total b{font-size:17px}.axce-note{font-size:12.5px;color:#666;margin:0 0 12px}" +
-    ".axce-envoi{width:100%;height:54px;border:0;border-radius:14px;background:" + coul + ";color:#fff;font:700 16px/1 inherit;font-family:inherit;cursor:pointer}.axce-envoi:disabled{opacity:.6}" +
+    ".axce-envoi{width:100%;height:54px;border:0;border-radius:14px;background:" + coul + ";color:#fff;font:700 16px/1 inherit;font-family:inherit;cursor:pointer}.axce-envoi:disabled{opacity:.4;cursor:not-allowed}" +
     ".axce-err{color:#c62828;font-size:13.5px;margin:10px 0 0}.axce-ok{text-align:center;padding:10px 0}.axce-ok h3{margin:10px 0 6px;font-size:20px}.axce-ok p{color:#555;font-size:14.5px;margin:0 0 16px}" +
     ".axce-wa{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:14px;background:#1fa855;color:#fff;font-weight:700;text-decoration:none;margin-bottom:10px}.axce-suivi{display:block;color:#333;font-size:14px}" +
     ".axce-hp{position:absolute;left:-9999px;opacity:0}" +
@@ -53,10 +52,13 @@
   if (M) css += ".axce-boite{background:" + M.fond + ";color:" + M.texte + ";box-shadow:" + M.ombre + "}" +
     ".axce-boite input,.axce-boite select,.axce-boite textarea,.axce-qte button,.axce-pal,.axce-x{background:" + M.champ + ";color:" + M.texte + ";border-color:" + M.bordure + ";border-radius:" + M.rayon + "px}" +
     ".axce-envoi,.axce-up button{border-radius:" + M.rayon + "px}.axce-tete span,.axce-note,.axce-ok p,.axce-up p,.axce-suivi,.axce-sous{color:inherit;opacity:.75}.axce-case{border-color:" + M.bordure + "}";
-  var anim = { pulse: "axce-p 2.4s ease-in-out infinite", shake: "axce-s 3s ease-in-out infinite", glow: "axce-g 2s ease-in-out infinite", aucune: "none" }[F.animation || "pulse"] || "none";
-  css += "@keyframes axce-s{0%,88%,100%{transform:translateX(0)}90%,94%,98%{transform:translateX(-4px)}92%,96%{transform:translateX(4px)}}" +
-    "@keyframes axce-g{50%{box-shadow:0 0 0 8px " + coul + "33,0 10px 30px rgba(0,0,0,.25)}}" +
-    ".axce-barre button{animation:" + anim + "}@media (prefers-reduced-motion:reduce){.axce-barre button{animation:none}}" +
+  // Bouton collant ET boutons « Commander » de la fiche qui ouvrent ce formulaire (data-axso-commande).
+  // Amplitudes assez fortes pour se voir sur téléphone (l'ancienne pulsation à 2 % passait inaperçue).
+  var anim = { pulse: "axce-p 1.6s ease-in-out infinite", shake: "axce-s 2.5s ease-in-out infinite", glow: "axce-g 1.8s ease-in-out infinite", aucune: "none" }[F.animation || "pulse"] || "none";
+  css += "@keyframes axce-p{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}" +
+    "@keyframes axce-s{0%,70%,100%{transform:translateX(0) rotate(0)}74%,82%,90%{transform:translateX(-6px) rotate(-1.5deg)}78%,86%,94%{transform:translateX(6px) rotate(1.5deg)}}" +
+    "@keyframes axce-g{0%,100%{box-shadow:0 0 0 0 " + coul + "99,0 10px 30px rgba(0,0,0,.25)}60%{box-shadow:0 0 0 14px " + coul + "00,0 10px 30px rgba(0,0,0,.25)}}" +
+    ".axce-barre button,[data-axso-commande]{animation:" + anim + "}@media (prefers-reduced-motion:reduce){.axce-barre button,[data-axso-commande]{animation:none}}" +
     ".axce-boite textarea{width:100%;box-sizing:border-box;min-height:80px;border:1.5px solid #e3e3e3;border-radius:12px;padding:10px 12px;font:16px/1.4 inherit;font-family:inherit}" +
     ".axce-sous{margin:-6px 0 10px;font-size:13.5px;color:#555}.axce-cons{font-size:11.5px;color:#888;margin:8px 0 0}.axce-chk{display:flex;gap:10px;align-items:center;font-weight:500!important}.axce-chk input{width:20px!important;height:20px!important}";
   // CSS personnalisé du marchand (nettoyé à l'enregistrement), appliqué en dernier.
@@ -124,6 +126,18 @@
     { cle: "nom", visible: true }, { cle: "telephone", visible: true }, { cle: "email", visible: !!C.demanderEmail }, { cle: "ville", visible: true },
     { cle: "quartier", visible: true }, { cle: "repere", visible: true }, { cle: "position", visible: true }];
   var lib = function (c, cle, def) { return echap(c.libelle || t(cle, def)); };
+  // Pays de livraison : liste des pays livrés si la boutique en a plusieurs ; quartiers seulement dans son pays.
+  var paysCourant = C.paysClient || C.pays, champVille = null;
+  function lieuHtml(c, zones) {
+    return zones && (!C.paysLivres || paysCourant === C.paysBoutique) ? "<label>" + lib(c, "zone", "Ville ou zone de livraison") + '</label><select name="zone" required><option value="">' + t("choisir", "Choisir…") + "</option>" + zones + "</select>"
+      : "<label>" + lib(c, "ville", "Ville") + '</label><input name="ville" autocomplete="address-level2" required>';
+  }
+  // Pays non livré : bouton grisé + message (voir majZone).
+  var horsZone = function () { return !!C.paysOk && C.paysOk.indexOf(paysCourant) < 0; };
+  function paysHtml() {
+    if (!C.paysLivres) return "";
+    return "<label>" + t("pays", "Pays") + '</label><select name="pays">' + C.paysLivres.map(function (p) { return '<option value="' + echap(p.code) + '"' + (p.code === paysCourant ? " selected" : "") + ">" + echap(p.nom) + "</option>"; }).join("") + "</select>";
+  }
   function champsHtml(zones) {
     return CHAMPS.filter(function (c) { return c.visible !== false; }).map(function (c) {
       var r = c.requis ? " required" : "";
@@ -132,8 +146,7 @@
         case "telephone": return "<label>" + lib(c, "telephone", "Téléphone (WhatsApp de préférence)") + '</label><input name="telephone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="' + echap(C.exempleTelephone || "") + '">' +
           '<p class="axce-cons">' + t("consentement", "En indiquant votre numéro, vous acceptez que la boutique vous recontacte au sujet de cette commande.") + "</p>";
         case "email": return "<label>" + lib(c, "email", "E-mail (facultatif)") + '</label><input name="email" type="email" inputmode="email" autocomplete="email"' + r + ">";
-        case "ville": return zones ? "<label>" + lib(c, "zone", "Ville ou zone de livraison") + '</label><select name="zone" required><option value="">' + t("choisir", "Choisir…") + "</option>" + zones + "</select>"
-          : "<label>" + lib(c, "ville", "Ville") + '</label><input name="ville" autocomplete="address-level2" required>';
+        case "ville": champVille = c; return paysHtml() + '<div class="axce-lieu">' + lieuHtml(c, zones) + "</div>";
         case "quartier": return "<label>" + lib(c, "quartier", "Quartier") + '</label><input name="quartier"' + r + ">";
         case "repere": return "<label>" + lib(c, "repere", "Repère (facultatif)") + '</label><input name="repere" placeholder="' + t("repereEx", "Ex. face pharmacie") + '"' + r + ">";
         case "position": return '<button type="button" class="axce-pos">📍 ' + lib(c, "position", "Partager ma position (facultatif)") + "</button>";
@@ -182,7 +195,7 @@
       '<input class="axce-hp" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">' +
       (codeSortie ? '<p class="axce-code">✅ ' + t("codeApplique", "Code {0} appliqué à votre commande.").replace("{0}", echap(codeSortie)) + "</p>" : "") +
       '<div class="axce-total"><span>' + t("total", "Total") + '</span><b class="axce-tt"></b></div><p class="axce-note">' + t("note", "Paiement à la livraison. Frais de livraison selon votre zone.") + "</p>" +
-      '<button type="submit" class="axce-envoi">' + (F.boutonEnvoi ? echap(F.boutonEnvoi) : t("valider", "Commander · paiement à la livraison")) + '</button><p class="axce-err" role="alert" hidden></p></form>';
+      '<p class="axce-sous axce-hz" hidden>' + t("horsZone", "Cette boutique ne livre pas encore dans ce pays. Contactez-la pour commander.") + '</p><button type="submit" class="axce-envoi">' + (F.boutonEnvoi ? echap(F.boutonEnvoi) : t("valider", "Commander · paiement à la livraison")) + '</button><p class="axce-err" role="alert" hidden></p></form>';
     voile.appendChild(boite); document.body.appendChild(voile);
     var form = boite.querySelector("form"), err = boite.querySelector(".axce-err"), envoi = boite.querySelector(".axce-envoi");
     // Accessibilité : chaque libellé relié à son champ, erreurs annoncées, focus gardé dans la fenêtre.
@@ -228,6 +241,10 @@
     voile.addEventListener("click", function (e) { if (e.target === voile) fermer(); });
     boite.querySelector(".axce-x").addEventListener("click", fermer);
     boite.querySelectorAll(".axce-qte button").forEach(function (b) { b.addEventListener("click", function () { qte = Math.max(1, Math.min(99, qte + Number(b.getAttribute("data-d")))); maj(); }); });
+    var sp = form.querySelector('[name="pays"]');
+    var majZone = function () { var hz = horsZone(); envoi.disabled = hz; boite.querySelector(".axce-hz").hidden = !hz; };
+    majZone();
+    if (sp) sp.addEventListener("change", function () { paysCourant = sp.value; var l = boite.querySelector(".axce-lieu"); if (l) l.innerHTML = lieuHtml(champVille || {}, zones); majZone(); });
     var sv = form.querySelector('[name="variante"]'); if (sv) sv.addEventListener("change", function () { variante = P.variantes[Number(sv.value)]; maj(); });
     var bPos = boite.querySelector(".axce-pos");
     if (bPos) bPos.addEventListener("click", function () {
@@ -243,7 +260,7 @@
         var nom = (form.querySelector('[name="nom"]') || {}).value || "", tel = (form.querySelector('[name="telephone"]') || {}).value || "";
         if (nom.trim().length < 2 || tel.replace(/D/g, "").length < 8 || captureEnvoyee === tel + nom) return;
         captureEnvoyee = tel + nom;
-        try { fetch("/api/commande-express/" + encodeURIComponent(C.slug) + "/abandon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cle: cle(), nom: nom.trim(), telephone: tel, pays: C.pays, produitId: P.id, quantite: qte, montant: prixUnit() * qte }), keepalive: true }); } catch (e) {}
+        try { fetch("/api/commande-express/" + encodeURIComponent(C.slug) + "/abandon", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cle: cle(), nom: nom.trim(), telephone: tel, pays: paysCourant, produitId: P.id, quantite: qte, montant: prixUnit() * qte }), keepalive: true }); } catch (e) {}
       }, 1500);
     });
 
@@ -269,7 +286,7 @@
       envoi.disabled = true; envoi.textContent = t("envoi", "Envoi de la commande…");
       var corps = {
         cle: cle(), jeton: C.jeton, duree: Date.now() - ouvertA, site: v("site"), champs: reponses, variante: C.ab ? groupeAb : undefined, produitId: P.id, canal: C.canal || "direct", source: Object.assign({ page: location.href.slice(0, 300) }, src),
-        client: { nom: v("nom"), telephone: v("telephone"), email: v("email") || undefined, ville: v("ville") || v("zone"), pays: C.pays },
+        client: { nom: v("nom"), telephone: v("telephone"), email: v("email") || undefined, ville: v("ville") || v("zone"), pays: paysCourant },
         items: [{ produitId: P.id, quantite: qte, variante: variante ? variante.nom + ": " + variante.valeur : undefined }].concat(
           Array.prototype.map.call(boite.querySelectorAll(".axce-case input:checked"), function (c) { return { produitId: c.getAttribute("data-produit"), quantite: 1 }; })),
         codePromo: codeSortie || undefined,

@@ -10,7 +10,7 @@ import { AgentActiveIndicator } from "@/components/dashboard/AgentActiveIndicato
 import { FulfillmentKanban } from "@/components/dashboard/logistique/FulfillmentKanban";
 import { useT } from "@/components/I18nProvider";
 import { PAYS_OPTIONS, GROUPES_PAYS } from "@/lib/devise-convert";
-import { lireReglagesLivraison, trouverZone } from "@/lib/livraison-reglages";
+import { lireReglagesLivraison, paysLivres, trouverZone, type PaysLivres } from "@/lib/livraison-reglages";
 
 interface ReglePort {
   id: string;
@@ -81,6 +81,7 @@ export function LivraisonPanel() {
   // sinon le marchand ne trouvait pas d'où venaient les frais facturés à ses clients.
   const [standard, setStandard] = useState<{ frais: number; gratuite: boolean; minimum: number; devise: string } | null>(null);
   const [paysBoutique, setPaysBoutique] = useState("");
+  const [livres, setLivres] = useState<PaysLivres>([]);
 
   useEffect(() => {
     Promise.all([
@@ -93,6 +94,7 @@ export function LivraisonPanel() {
       const reg = lireReglagesLivraison(tenantData?.tenant?.parametresLivraison);
       setZonesConfigurees(reg.zones.map((z) => z.nom));
       setStandard({ frais: reg.frais, gratuite: reg.gratuite, minimum: reg.minimum, devise: tenantData?.tenant?.devise ?? "XAF" });
+      if (tenantData?.tenant) setLivres(paysLivres(tenantData.tenant));
       const paysT = tenantData?.tenant?.pays ?? "";
       setPaysBoutique(paysT);
       if (paysT) setForm((f) => ({ ...f, pays: [paysT] }));
@@ -220,6 +222,7 @@ export function LivraisonPanel() {
                 {tx("Ajoutés à chaque commande quand aucun tarif ci-dessous ne correspond.")}
                 {!standard.gratuite && standard.minimum > 0 && <>{" "}{tx("Offerts dès {0} d'achat.", `${standard.minimum.toLocaleString(tx.loc)}`)}</>}
               </p>
+              <p style={{ margin: "4px 0 0", fontSize: 13, opacity: 0.7 }}>{tx("Pays où vous livrez")} : {livres === "tous" ? tx("Tous les pays") : resumePays(livres)}</p>
             </div>
             <a href="/dashboard/boutique?section=livraison" className="axd-btn axd-btn--sm">{tx("Modifier ou mettre à 0")}</a>
           </div>

@@ -367,19 +367,17 @@ export default function ParametresPage() {
           <h2 className="text-[13px] font-semibold text-[#111111]">{t("Moyens de paiement")}</h2>
         </div>
         <p className="text-[12px] text-[#AAAAAA]">
-          {t("Ce que vos clients peuvent choisir pour vos produits physiques.")}
+          {t("Ce que vos clients peuvent choisir pour vos produits physiques.")}{" "}
+          <Link href="/dashboard/boutique?section=livraison" className="underline underline-offset-2">{t("Pays où vous livrez : Ma boutique → Livraison")}</Link>
         </p>
-        {/* Mêmes moyens et mêmes phrases que Stella (moyensDisponibles) ; « hors pays » est une option du paiement à la livraison. */}
-        {[
-          ...moyensDisponibles(form.pays).map((m) => ({ cle: m.cle, titre: m.libelle, aide: m.explication, indisponible: !m.disponible })),
-          { cle: "livraisonHorsPays" as const, titre: "Paiement à la livraison hors de votre pays", aide: "Désactivé : un client d'un autre pays ne peut pas commander. Évite les colis envoyés loin puis refusés.", indisponible: false },
-        ].map(({ cle, titre, aide, indisponible }, i) => (
+        {/* Mêmes moyens et mêmes phrases que Stella (moyensDisponibles). Les pays livrés : Ma boutique → Livraison. */}
+        {moyensDisponibles(form.pays).map((m) => ({ cle: m.cle, titre: m.libelle, aide: m.explication, indisponible: !m.disponible })).map(({ cle, titre, aide, indisponible }, i) => (
           <label key={cle} className={`flex items-start justify-between gap-4 py-2 ${indisponible ? "opacity-60" : "cursor-pointer"} ${i ? "border-t border-[#F5F5F5]" : ""}`}>
             <span className="min-w-0">
               <span className="block text-[13px] text-[#333333]">{t(titre)}</span>
               <span className="block text-[11.5px] text-[#AAAAAA] leading-snug mt-0.5">{t(aide)}</span>
             </span>
-            <input type="checkbox" checked={paiement[cle] && !indisponible} disabled={indisponible || (cle === "livraisonHorsPays" && !paiement.livraison && !paiement.whatsapp)}
+            <input type="checkbox" checked={paiement[cle] && !indisponible} disabled={indisponible}
               onChange={e => setPaiement(p => ({ ...p, [cle]: e.target.checked }))}
               className="w-4 h-4 mt-0.5 accent-[#F5A623] flex-shrink-0" />
           </label>

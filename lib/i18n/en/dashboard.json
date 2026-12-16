@@ -7539,5 +7539,11 @@
  "Axso verse ses gains à l'affilié, sur les ventes payées en ligne uniquement. Les ventes payées à la livraison ne sont pas partagées.": "Axso pays affiliates their earnings on sales paid online only. Sales paid on delivery are not shared.",
  "Axso verse ses gains à l'affilié et ta part sur ton solde, sur les ventes payées en ligne uniquement.": "Axso pays the affiliate's earnings and adds your share to your balance, on sales paid online only.",
  "Ouvre tes produits aux affiliés depuis leur fiche. Ta part sur leurs ventes est fixée par Axso.": "Open your products to affiliates from their page. Your share of their sales is set by Axso.",
- "Des affiliés font la promotion de ce produit avec leur lien. Les ventes payées en ligne qu'ils t'apportent sont partagées avec eux par Axso.": "Affiliates promote this product with their link. Axso shares with them the sales paid online that they bring you."
+ "Des affiliés font la promotion de ce produit avec leur lien. Les ventes payées en ligne qu'ils t'apportent sont partagées avec eux par Axso.": "Affiliates promote this product with their link. Axso shares with them the sales paid online that they bring you.",
+ "Pays où je livre": "Countries I deliver to",
+ "Seuls ces pays sont proposés au client quand il commande. Ailleurs, il voit « Cette boutique ne livre pas encore dans ce pays ».": "Only these countries are offered to customers when they order. Elsewhere, they see \"This store doesn't deliver to this country yet\".",
+ "Seulement mon pays": "Only my country",
+ "+ Ajouter un pays…": "+ Add a country…",
+ "Pays où vous livrez": "Countries you deliver to",
+ "Pays où vous livrez : Ma boutique → Livraison": "Countries you deliver to: My store → Delivery"
 }

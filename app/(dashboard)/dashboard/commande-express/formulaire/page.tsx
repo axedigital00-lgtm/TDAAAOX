@@ -159,6 +159,10 @@ export default function EditeurFormulairePage() {
                 {f.perso.filter((p) => p.libelle).map((p) => <div key={p.id}><div style={{ fontWeight: 600, fontSize: 12, marginBottom: 3 }}>{p.type === "case" ? "☐ " : ""}{p.libelle}{p.requis ? " *" : ""}</div>{p.type !== "case" && <div style={{ height: 34, borderRadius: m.rayon, background: m.champ, border: `1.5px solid ${m.bordure}` }} />}</div>)}
                 <div style={{ height: 44, borderRadius: m.rayon, background: d.reglages.couleur, color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, marginTop: 6 }}>{f.boutonEnvoi || t("Commander · paiement à la livraison")}</div>
               </div>
+              {/* Bouton collant de la fiche avec l'animation choisie : mêmes images clés que public/commande-express.js. */}
+              <style>{`@keyframes axce-p{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}@keyframes axce-s{0%,70%,100%{transform:translateX(0) rotate(0)}74%,82%,90%{transform:translateX(-6px) rotate(-1.5deg)}78%,86%,94%{transform:translateX(6px) rotate(1.5deg)}}@keyframes axce-g{0%,100%{box-shadow:0 0 0 0 ${d.reglages.couleur}99}60%{box-shadow:0 0 0 14px ${d.reglages.couleur}00}}@media (prefers-reduced-motion:reduce){.axce-apercu-anim{animation:none!important}}`}</style>
+              <div key={f.animation} className="axce-apercu-anim" style={{ height: 46, borderRadius: 14, background: d.reglages.couleur, color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, marginTop: 12,
+                animation: ({ pulse: "axce-p 1.6s ease-in-out infinite", shake: "axce-s 2.5s ease-in-out infinite", glow: "axce-g 1.8s ease-in-out infinite" } as Record<string, string>)[f.animation] ?? "none" }}>{d.reglages.texteBouton}</div>
             </div>
             <div style={{ marginTop: 12 }}><Banner tone="info">{t("Les prix et le total sont toujours recalculés par AXSO à la commande.")}</Banner></div>
           </Card>

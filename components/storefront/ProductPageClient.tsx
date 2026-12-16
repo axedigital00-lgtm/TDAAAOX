@@ -436,8 +436,10 @@ function VariantSelector({ variantes, accent, radius, selected, onSelect, cfg, s
 // ─── Wrapper de style par section (fond, texte, espacement, largeur, alignement) ─
 // `id` : posé en data-axs-id pour que le Constructeur relie l'aperçu à la section du panneau.
 // Sans style : simple bloc (empty:hidden — une section qui n'affiche rien ne crée pas d'espace).
-function StyledSection({ id, style, children }: { id?: string; style?: SectionStyle; children: React.ReactNode }) {
-  if (!style) return <div data-axs-id={id} className="empty:hidden">{children}</div>;
+// `bloc` : section sous la fiche (pleine largeur de la page) — avec un fond, celui-ci va d'un bord à l'autre
+// de l'écran (data-axs-bloc, voir pleineLargeur dans lib/element-styles.ts) ; le contenu ne bouge pas.
+function StyledSection({ id, style, bloc, children }: { id?: string; style?: SectionStyle; bloc?: boolean; children: React.ReactNode }) {
+  if (!style) return <div data-axs-id={id} data-axs-bloc={bloc || undefined} className="empty:hidden">{children}</div>;
   const paddingMap: Record<string, string> = { none: "0", sm: "24px", md: "48px", lg: "72px", xl: "96px" };
   const margeMap: Record<string, string> = { none: "0", sm: "16px", md: "32px", lg: "56px" };
   const maxWidthMap: Record<string, string> = { full: "100%", medium: "896px", narrow: "640px" };
@@ -445,12 +447,14 @@ function StyledSection({ id, style, children }: { id?: string; style?: SectionSt
   const zoomMap: Record<string, number> = { sm: 0.92, md: 1, lg: 1.1, xl: 1.2 };
   const py = paddingMap[style.paddingY || "none"];
   const my = style.marginY ? margeMap[style.marginY] : style.bgColor ? "32px" : undefined;
+  const pleine = bloc && !!style.bgColor;
   return (
-    <div data-axs-id={id} style={{
+    <div data-axs-id={id} data-axs-bloc={bloc || undefined} style={{
       background: style.bgColor || undefined,
       color: style.textColor || undefined,
-      padding: style.bgColor ? `${py} 24px` : (py !== "0" ? `${py} 0` : undefined),
-      borderRadius: style.bgColor ? "24px" : undefined,
+      padding: style.bgColor ? `${py} ${pleine ? "calc(50cqw - 50% + 24px)" : "24px"}` : (py !== "0" ? `${py} 0` : undefined),
+      marginLeft: pleine ? "calc(50% - 50cqw)" : undefined, marginRight: pleine ? "calc(50% - 50cqw)" : undefined,
+      borderRadius: style.bgColor && !pleine ? "24px" : undefined,
       marginTop: my, marginBottom: style.marginY ? my : undefined,
       zoom: style.fontScale && style.fontScale !== "md" ? zoomMap[style.fontScale] : undefined,
     }}>
@@ -679,7 +683,7 @@ function ImageEtTexte({ el, hauteur, largeur, droite, accent, radius, slug, rapp
 
 // Cadre commun des sections de contenu (le fond se règle dans Arrière-plan, lib/element-styles.ts).
 function FondSection({ accent, children }: { accent: string; children: React.ReactNode }) {
-  return <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>{children}</div>;
+  return <div data-axs-bloc className="py-12 border-t" style={{ borderColor: `${accent}10` }}>{children}</div>;
 }
 
 function ImageTexteSection({ config, accent, radius, slug, rappel }: { config: Record<string, any>; accent: string; radius: string; slug: string; rappel?: React.ReactNode }) {
@@ -1833,7 +1837,7 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
 
         {/* Below sections in order */}
         {belowSections.map(sec => (
-          <StyledSection key={sec.id} id={sec.id} style={sec.style}>
+          <StyledSection key={sec.id} id={sec.id} style={sec.style} bloc>
 
             {sec.type === "description" && (() => {
               // Description : mise en forme du marchand (puces, gras, titres), alignement choisi (A10).
