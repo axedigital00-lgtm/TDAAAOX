@@ -51,9 +51,30 @@ function rangerEntete(entete: HTMLElement) {
   if (nav && barre && actions) barre.insertBefore(nav, actions);
 }
 
+// En-têtes « logo | menu | boutons » (la plupart des designs : flex + space-between, ou menu en
+// margin:auto) : le menu s'y plaçait au milieu de l'espace LIBRE, donc décalé selon la longueur
+// du nom de la boutique et le nombre de boutons ajoutés (pays, compte, favoris…) — jusqu'à 90 px.
+// Les trois zones sont repérées ici ; le CSS (ordinateur) en fait une grille où le menu est centré
+// sur la page tant que tout tient sur une ligne, sans jamais chevaucher le nom ni les boutons.
+const CACHE = "[data-axs-panier-retire],[data-axs-menu-btn],script,style,template";
+function repererZones(entete: HTMLElement) {
+  const nav = entete.querySelector<HTMLElement>("nav");
+  const ligne = nav?.parentElement;
+  // Ligne déjà en grille (CARAT, LISIÈRE, KIOSQUE… : nom au centre ou menu déjà centré) : gardée telle quelle.
+  if (!nav || !ligne || ligne.hasAttribute("data-axs-3zones") || getComputedStyle(ligne).display !== "flex") return;
+  const zones = [...ligne.children].filter((el) => el === nav || (!el.matches(CACHE) && getComputedStyle(el).display !== "none" && !/absolute|fixed/.test(getComputedStyle(el).position)));
+  const [logo, menu, actions] = zones;
+  if (zones.length !== 3 || menu !== nav || !logo.matches(":is(.logo,[data-axso-nom]), :has(.logo,[data-axso-nom])")) return;
+  ligne.setAttribute("data-axs-3zones", "");
+  logo.setAttribute("data-axs-zone", "logo");
+  nav.setAttribute("data-axs-zone", "menu");
+  actions.setAttribute("data-axs-zone", "actions");
+}
+
 function poserMenus(racine: ParentNode = document) {
   racine.querySelectorAll<HTMLElement>(`${EMBED} header`).forEach((entete, i) => {
     rangerEntete(entete);
+    repererZones(entete);
     const nav = entete.querySelector("nav");
     // Menu « Minimal » (NavigationDesign) : il a déjà son bouton.
     if (!nav || nav.querySelectorAll("a").length < 2 || entete.querySelector("[data-axs-burger], [data-axs-menu-btn]")) return;
@@ -84,6 +105,24 @@ function poserMenus(racine: ParentNode = document) {
 // Nom de la boutique : en entier, sur 2 lignes au plus et sans pousser les liens
 // du menu hors de vue — la taille baisse au besoin (16 px minimum).
 function ajusterNoms() {
+  // Ordinateur : menu centré (grille, data-axs-3zones) s'il tient sur une ligne avec le nom et les
+  // boutons ; sinon disposition d'origine du design (data-axs-serre) ; et si là encore les liens
+  // se coupent (« ACC/UEIL ») ou débordent, menu replié derrière le bouton, comme sur téléphone.
+  const range = document.createRange();
+  const coupe = (a: Element) => {
+    range.selectNodeContents(a);
+    const hauts = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.top);
+    return hauts.length > 1 && Math.max(...hauts) - Math.min(...hauts) > parseFloat(getComputedStyle(a).fontSize);
+  };
+  document.querySelectorAll<HTMLElement>(`${EMBED} header`).forEach((h) => {
+    const nav = h.querySelector("nav"), ligne = h.matches("[data-axs-3zones]") ? h : h.querySelector<HTMLElement>("[data-axs-3zones]");
+    ligne?.removeAttribute("data-axs-serre"); h.removeAttribute("data-axs-replie");
+    if (!nav || matchMedia("(max-width:900px)").matches) return;
+    // Débordement de la grille (jusque dans la marge intérieure de l'en-tête) : trop serré.
+    const fin = ligne && ligne.getBoundingClientRect().right - parseFloat(getComputedStyle(ligne).paddingRight);
+    if (ligne && [...ligne.children].some((z) => z.getBoundingClientRect().right > fin! + 1)) ligne.setAttribute("data-axs-serre", "");
+    if (h.hasAttribute("data-axs-menu") && (nav.scrollWidth > nav.clientWidth + 1 || [...nav.querySelectorAll("a")].some(coupe))) h.setAttribute("data-axs-replie", "");
+  });
   document.querySelectorAll<HTMLElement>(`${EMBED} header :is(.logo, [data-axso-nom])`).forEach((nom) => {
     nom.style.fontSize = "";
     nom.style.letterSpacing = nom.style.marginRight = "";
@@ -159,10 +198,13 @@ export function MenuRailsDesign() {
   useEffect(() => {
     let image = 0;
     const ajuster = () => { cancelAnimationFrame(image); image = requestAnimationFrame(ajusterNoms); };
+    // Zones de l'en-tête qui changent de taille après coup (pastille pays, favoris, polices) : on remesure.
+    const obs = new ResizeObserver(ajuster);
+    const suivre = requestAnimationFrame(() => document.querySelectorAll(`${EMBED} header [data-axs-zone]`).forEach((z) => obs.observe(z)));
     ajuster();
     document.fonts?.ready.then(ajuster);
     addEventListener("resize", ajuster);
-    return () => { cancelAnimationFrame(image); removeEventListener("resize", ajuster); };
+    return () => { cancelAnimationFrame(image); cancelAnimationFrame(suivre); obs.disconnect(); removeEventListener("resize", ajuster); };
   }, [chemin]);
 
   useEffect(() => {
@@ -200,6 +242,26 @@ export function MenuRailsDesign() {
 // une zone de défilement haute comme l'en-tête et coupait le menu ouvert. `clip` coupe pareil
 // à l'horizontale sans créer de zone de défilement (le menu et l'en-tête collant restent visibles).
 const APPLI = `${EMBED} header:has(.brand)`;
+// Menu replié derrière le bouton (téléphone, ou ordinateur trop serré) ; h = en-tête concerné.
+const replie = (h: string) => ``
+  + `${h} [data-axs-menu-btn]{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin:0 -8px 0 4px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}`
+  + `${h} [data-axs-menu-btn]:focus-visible{outline:2px solid currentColor;outline-offset:-2px}`
+  + `${h} nav{display:none!important}`
+  // Le bouton menu s'ajoute aux icônes de droite : on les resserre pour qu'il reste à l'écran
+  // (sélecteur de devise réduit à « XAF », sans globe ni flèche).
+  + `${h} :is(.nav-right,.actions){gap:4px!important;flex-wrap:nowrap}`
+  // Logo, recherche et menu sur une seule ligne (VOLT, entre autres, passait à la ligne sur téléphone).
+  + `${h} :has(>:is(.logo,[data-axso-nom])){flex-wrap:nowrap!important}`
+  + `${h} :is(.logo,[data-axso-nom]){flex:0 1 auto;min-width:0}`
+  + `${h} :is(.nav-right,.actions){margin-left:auto}`
+  + `${h} [data-axs-pays] svg{display:none}`
+  + `${h} [data-axs-menu-texte]{display:none!important}${h} [data-axs-menu-copie]{display:block}`
+  + `${h}[${OUVERT}]{z-index:60}`
+  + `${h}[${OUVERT}] nav{display:flex!important;flex-direction:column;align-items:stretch;gap:0;position:absolute;top:100%;left:0;right:0;width:auto;max-height:calc(100dvh - 120px);overflow:auto;margin:0;padding:4px 20px 12px;border:0;border-radius:0 0 18px 18px;background:var(--axs-menu-fond,#fff);opacity:1;backdrop-filter:none;box-shadow:0 16px 32px rgba(0,0,0,.14);z-index:60;transform:none}`
+  + `${h}[${OUVERT}] nav ul{display:flex!important;flex-direction:column;gap:0;margin:0;padding:0;list-style:none}`
+  + `${h}[${OUVERT}] nav a{display:block;margin:0;padding:14px 0;border:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);border-radius:0;background:transparent;box-shadow:none;white-space:normal;font-size:max(1em,15px)}`
+;
+
 export const CSS = `${EMBED}{overflow-x:clip!important;overflow-y:visible!important}`
   // Designs « appli » : ni carré-icône ni slogan à la place du logo, pas de recherche dans l'en-tête ;
   // logo et nom de la boutique côte à côte ; menu sur la ligne du logo (déplacé par rangerEntete).
@@ -209,25 +271,18 @@ export const CSS = `${EMBED}{overflow-x:clip!important;overflow-y:visible!import
   // Pastille pays / devise : même hauteur et même style que les boutons ronds voisins.
   + `${APPLI} [data-axs-pays]>*{min-height:44px;padding:0 14px!important;gap:6px!important;border-radius:999px!important;font-size:13px!important;background:var(--couleur-surface,#fff);border:1px solid color-mix(in srgb,currentColor 14%,transparent)!important;box-shadow:var(--ombre,0 1px 3px rgba(0,0,0,.08))}`
   + `${EMBED} :is([data-axs-menu-btn],[data-axs-menu-copie]){display:none}`
-  + `@media (max-width:900px){`
-  + `${EMBED} header[data-axs-menu] [data-axs-menu-btn]{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin:0 -8px 0 4px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}`
-  + `${EMBED} header[data-axs-menu] [data-axs-menu-btn]:focus-visible{outline:2px solid currentColor;outline-offset:-2px}`
-  + `${EMBED} header[data-axs-menu] nav{display:none!important}`
-  // Le bouton menu s'ajoute aux icônes de droite : on les resserre pour qu'il reste à l'écran
-  // (sélecteur de devise réduit à « XAF », sans globe ni flèche).
-  + `${EMBED} header[data-axs-menu] :is(.nav-right,.actions){gap:4px!important;flex-wrap:nowrap}`
-  // Logo, recherche et menu sur une seule ligne (VOLT, entre autres, passait à la ligne sur téléphone).
-  + `${EMBED} header[data-axs-menu] :has(>:is(.logo,[data-axso-nom])){flex-wrap:nowrap!important}`
-  + `${EMBED} header[data-axs-menu] :is(.logo,[data-axso-nom]){flex:0 1 auto;min-width:0}`
-  + `${EMBED} header[data-axs-menu] :is(.nav-right,.actions){margin-left:auto}`
-  + `${EMBED} header[data-axs-menu] [data-axs-pays] svg{display:none}`
+  // Trois zones (repererZones) : nom | menu centré sur la page | boutons, chacun à sa largeur, sur une
+  // ligne (jamais de chevauchement). Trop serré (data-axs-serre, ajusterNoms) : disposition d'origine.
+  + `@media (min-width:901px){${EMBED} [data-axs-3zones]:not([data-axs-serre]){display:grid!important;grid-template-columns:minmax(max-content,1fr) max-content minmax(max-content,1fr)!important;align-items:center!important;column-gap:24px!important;justify-content:stretch!important}`
+  + `${EMBED} [data-axs-3zones]:not([data-axs-serre])>[data-axs-zone]{grid-row:1;margin-left:0!important;margin-right:0!important}`
+  + `${EMBED} [data-axs-3zones]:not([data-axs-serre])>[data-axs-zone=logo]{grid-column:1;justify-self:start;white-space:nowrap}`
+  + `${EMBED} [data-axs-3zones]:not([data-axs-serre])>[data-axs-zone=menu]{grid-column:2;justify-self:center}`
+  + `${EMBED} [data-axs-3zones]:not([data-axs-serre])>[data-axs-zone=actions]{grid-column:3;justify-self:end}}`
+  + `@media (max-width:900px){${replie(`${EMBED} header[data-axs-menu]`)}`
   + `${APPLI} [data-axs-pays]>*{min-height:40px;padding:0 10px!important}`
-  + `${EMBED} header[data-axs-menu] [data-axs-menu-texte]{display:none!important}${EMBED} header[data-axs-menu] [data-axs-menu-copie]{display:block}`
-  + `${EMBED} header[data-axs-menu][${OUVERT}]{z-index:60}`
-  + `${EMBED} header[data-axs-menu][${OUVERT}] nav{display:flex!important;flex-direction:column;align-items:stretch;gap:0;position:absolute;top:100%;left:0;right:0;width:auto;max-height:calc(100dvh - 120px);overflow:auto;margin:0;padding:4px 20px 12px;border:0;border-radius:0 0 18px 18px;background:var(--axs-menu-fond,#fff);opacity:1;backdrop-filter:none;box-shadow:0 16px 32px rgba(0,0,0,.14);z-index:60;transform:none}`
-  + `${EMBED} header[data-axs-menu][${OUVERT}] nav ul{display:flex!important;flex-direction:column;gap:0;margin:0;padding:0;list-style:none}`
-  + `${EMBED} header[data-axs-menu][${OUVERT}] nav a{display:block;margin:0;padding:14px 0;border:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);border-radius:0;background:transparent;box-shadow:none;white-space:normal;font-size:max(1em,15px)}`
   + `}`
+  // Ordinateur trop serré pour le menu (ajusterNoms) : replié comme sur téléphone.
+  + replie(`${EMBED} header[data-axs-menu][data-axs-replie]`)
   + `[data-axs-rail-nav]{position:absolute;height:0;z-index:3;pointer-events:none}`
   + `[data-axs-rail-nav][hidden],[data-axs-rail-nav] button[hidden]{display:none!important}`
   + `[data-axs-rail-nav] button{position:absolute;top:0;transform:translateY(-50%);width:44px;height:44px;border-radius:999px;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.94);color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;box-shadow:0 4px 14px rgba(0,0,0,.14);transition:transform .15s,box-shadow .15s;padding:0}`

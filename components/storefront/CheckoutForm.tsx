@@ -764,7 +764,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
           {moyens.enLigne && (
             <div className="space-y-1.5">
               <button onClick={() => commander("en_ligne")} disabled={loading}
-                className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg"
+                className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 motion-safe:active:scale-[0.97] disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg"
                 style={{ background: theme.accent, color: "#fff" }}>
                 {loadingCanal === "en_ligne" ? <Loader2 size={18} className="animate-spin" /> : <Phone size={18} />}
                 {t("Payer maintenant par {0}", operateursEnLigne(paysBoutique).join(" / "))}
@@ -775,7 +775,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
 
           {moyens.whatsapp && (
             <button onClick={() => commander("whatsapp")} disabled={loading}
-              className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg"
+              className="w-full py-4 rounded-2xl font-bold text-base transition-all hover:opacity-90 motion-safe:active:scale-[0.97] disabled:opacity-50 flex items-center justify-center gap-3 shadow-lg"
               style={{ background: "#25D366", color: "#fff", boxShadow: "0 4px 20px rgba(37,211,102,0.4)" }}>
               {loadingCanal === "whatsapp" ? <Loader2 size={18} className="animate-spin" /> : <MessageCircle size={18} />}
               {loadingCanal === "whatsapp" ? t("Création de la commande…") : t("Commander via WhatsApp")}
@@ -784,7 +784,7 @@ function CheckoutPhysique({ theme, slug, devise, tenantId, items, total, codePro
 
           {moyens.livraison && (
             <button onClick={() => commander("direct")} disabled={loading}
-              className="w-full py-3.5 rounded-2xl font-bold text-sm transition-all hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-3 border-2"
+              className="w-full py-3.5 rounded-2xl font-bold text-sm transition-all hover:opacity-90 motion-safe:active:scale-[0.97] disabled:opacity-50 flex items-center justify-center gap-3 border-2"
               style={{ borderColor: theme.accent, color: theme.accent, background: `${theme.accent}08` }}>
               {loadingCanal === "direct" ? <Loader2 size={16} className="animate-spin" /> : <ClipboardList size={16} />}
               {loadingCanal === "direct" ? t("Création de la commande…") : t("Commander · paiement à la livraison")}
@@ -909,7 +909,7 @@ function CheckoutNumerique({ theme, slug, devise, tenantId, items, total, codePr
       </div>
       {erreur && <p className="flex items-start gap-2 text-sm text-red-600"><AlertCircle size={16} className="mt-0.5 flex-none" />{erreur}</p>}
       <button type="submit" disabled={envoi || !pays}
-        className="w-full flex items-center justify-center gap-2 rounded-full py-4 text-[16px] font-bold transition-all disabled:opacity-60"
+        className="w-full flex items-center justify-center gap-2 rounded-full py-4 text-[16px] font-bold transition-all motion-safe:active:scale-[0.97] disabled:opacity-60"
         style={{ background: theme.accent, color: "#fff" }}>
         {envoi ? <Loader2 size={18} className="animate-spin" /> : <Lock size={17} />}
         {envoi ? t("Ouverture du paiement…") : t("Payer {0} par Mobile Money", formatMontant(total, devise))}

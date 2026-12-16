@@ -558,7 +558,7 @@ export function BoutiqueBuilder(p: Props) {
             node={selection}
             collections={tenant.collections ?? []}
             bibliotheque={imagesUtilisees(tree)}
-            reglagesSection={estSection ? <ReglagesSection section={selection} setTree={setTree} /> : undefined}
+            reglagesSection={estSection ? <ReglagesSection section={selection} setTree={setTree} collections={tenant.collections ?? []} /> : undefined}
             titre={nomNoeud(selection)}
             device={device}
             canMoveUp={!!position && position.index > 0}

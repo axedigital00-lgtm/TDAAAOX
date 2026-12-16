@@ -1,4 +1,4 @@
-// Retrait des commissions disponibles du compte connecté vers son Mobile Money (validé à la main par Axso).
+// Retrait des commissions disponibles du compte connecté vers son Mobile Money (versé par pawaPay ; à la main par Axso hors couverture).
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { demanderRetraitAffilie } from "@/lib/affiliation";

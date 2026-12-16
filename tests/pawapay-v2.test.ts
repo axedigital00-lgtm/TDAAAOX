@@ -118,3 +118,14 @@ test("préparation : opérateur fermé ou à code préalable refusé, avec un me
   await assert.rejects(preparerDepot(c, "22670000000"), /code préalable/);
   await assert.rejects(preparerDepot(c, "12"), /numéro Mobile Money/);
 });
+
+test("solde du portefeuille : celui de l'opérateur, sinon celui du pays ; illisible → null", async () => {
+  let url = "";
+  const avec = (corps: unknown, code = 200) => clientPawapay({ PAWAPAY_API_TOKEN: "x" }, (async (u: string) => { url = u; return reponse(corps, code); }) as unknown as typeof fetch)!;
+  const pays = { balances: [{ country: "CMR", balance: "50000.00", currency: "XAF", provider: "" }, { country: "CIV", balance: "9", currency: "XOF", provider: "" }] };
+  assert.equal(await avec(pays).solde("CMR", "XAF", "MTN_MOMO_CMR"), 50000);
+  assert.ok(url.endsWith("/v2/wallet-balances?country=CMR"));
+  assert.equal(await avec({ balances: [...pays.balances, { country: "CMR", balance: "120", currency: "XAF", provider: "MTN_MOMO_CMR" }] }).solde("CMR", "XAF", "MTN_MOMO_CMR"), 120);
+  assert.equal(await avec(pays).solde("CMR", "XOF", "MTN_MOMO_CMR"), null);
+  assert.equal(await avec({ failureReason: { failureCode: "AUTHORISATION_ERROR" } }, 403).solde("CMR", "XAF", "MTN_MOMO_CMR"), null);
+});

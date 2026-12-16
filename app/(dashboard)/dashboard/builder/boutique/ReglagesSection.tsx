@@ -5,6 +5,8 @@ import { moveNode, updateNodeConfig, updateNodeStyle } from "@/lib/block-tree";
 import { CouleurEffacable } from "../canvas/BlockStylePanel";
 import { texteImage } from "@/components/storefront/blocks/styleUtils";
 import { useT } from "@/components/I18nProvider";
+import { aDiaporama } from "@/lib/diaporama";
+import { ReglagesDiaporama } from "./ReglagesDiaporama";
 
 type SetTree = (u: (t: BlockNode[]) => BlockNode[]) => void;
 
@@ -16,7 +18,7 @@ const REMPLISSAGE_CONTENEUR = "40px";
 // Réglages de section façon Shopify, en tête de l'onglet Style : schéma de
 // couleurs pour toute section, et pour une section Texte + Image les réglages
 // de « Image avec texte » (position, largeur, contenu, conteneur).
-export function ReglagesSection({ section, setTree }: { section: BlockNode; setTree: SetTree }) {
+export function ReglagesSection({ section, setTree, collections = [] }: { section: BlockNode; setTree: SetTree; collections?: { slug: string; nom: string; imageUrl?: string | null }[] }) {
   const t = useT();
   const couleurs = section.config?.couleurs ?? {};
   const setSection = (patch: Record<string, any>) => setTree((tr) => updateNodeConfig(tr, section.id, patch));
@@ -43,6 +45,7 @@ export function ReglagesSection({ section, setTree }: { section: BlockNode; setT
 
   return (
     <div className="space-y-4 pb-5 mb-1 border-b border-gray-200">
+      {aDiaporama(section) && <ReglagesDiaporama section={section} setTree={setTree} collections={collections} />}
       {ligne && colImage && colTexte && (
         <>
           <Choix label={t("Position de l'image sur ordinateur")} valeur={ti!.imageAvant ? "gauche" : "droite"}

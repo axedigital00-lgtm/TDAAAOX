@@ -10,6 +10,7 @@ export function SectionContainer({ node, ctx }: { node: BlockNode; ctx: TreeRend
   return (
     <section
       data-axs-id={node.id}
+      data-axs-diaporama={node.config?.diaporamaVitrine ? JSON.stringify(node.config.diaporamaVitrine) : undefined} // lib/diaporama.ts
       style={{ ...fondSection(node), ...blockStyleToCss(node.style) }}
       className={[node.style?.customClass, selectionne ? "ax-libre-selected" : "", ctx.editable ? "ax-libre-hoverable" : ""].filter(Boolean).join(" ")}
       onClick={ctx.editable ? (e) => { e.stopPropagation(); ctx.onSelect?.(node.id); } : undefined}

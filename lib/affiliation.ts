@@ -187,7 +187,7 @@ export function soldesParDevise(commissions: CommissionDuCompte[]): Soldes {
 
 // ─── Retrait de l'affilié ───────────────────────────────────────────────────
 
-/** Retire tout le disponible d'une devise vers un numéro Mobile Money. Transfert fait à la main par Axso. */
+/** Retire tout le disponible d'une devise vers un numéro Mobile Money : versé par pawaPay, ou à la main par Axso hors couverture. */
 export async function demanderRetraitAffilie(p: { userId: string; devise: string; telephone: string }) {
   const dispo = (await commissionsDuCompte(p.userId)).filter((c) => c.devise === p.devise && c.etat === "disponible");
   const montant = arrondiDevise(dispo.reduce((s, c) => s + c.montant, 0), p.devise);
@@ -206,12 +206,18 @@ export async function demanderRetraitAffilie(p: { userId: string; devise: string
     if (pris.count !== ids.length || prisP.count !== idsParrainage.length) throw new Error("Un retrait est déjà en cours — recharge la page");
     return r;
   });
-  await signalerRetraitAffilie(retrait.id).catch((e) => console.error("[affiliation] alerte retrait", retrait.id, e?.message));
+  // Versement automatique pawaPay ; repli manuel (alerte Axso) si le pays ou l'opérateur n'est pas couvert.
+  const { lancerVersementAffilie } = await import("@/lib/paiements/versements-marchands");
+  await lancerVersementAffilie(retrait.id).catch(async (e) => {
+    console.error("[affiliation] versement", retrait.id, e?.message);
+    // Statut inconnu (en_attente ou traitement) : la tâche planifiée relit un « traitement » ; un « en_attente » doit être signalé.
+    if ((await prisma.retraitAffilie.findUnique({ where: { id: retrait.id }, select: { statut: true } }))?.statut === "en_attente") await signalerRetraitAffilie(retrait.id).catch(() => {});
+  });
   return retrait;
 }
 
-/** Prévient Axso qu'un retrait d'affilié attend son transfert (push du Command Center + e-mail). */
-async function signalerRetraitAffilie(retraitId: string) {
+/** Prévient Axso qu'un retrait d'affilié attend son transfert à la main (push du Command Center + e-mail). */
+export async function signalerRetraitAffilie(retraitId: string) {
   const r = await prisma.retraitAffilie.findUniqueOrThrow({ where: { id: retraitId }, include: { user: { select: { name: true, email: true } } } });
   const dejaPayes = await prisma.retraitAffilie.count({ where: { userId: r.userId, destinataire: r.destinataire, statut: "complete" } });
   const montant = `${r.montant.toLocaleString("fr-FR")} ${r.devise}`;
@@ -230,9 +236,25 @@ async function signalerRetraitAffilie(retraitId: string) {
   ]);
 }
 
-/** Clôture par Axso : payé (affilié prévenu) ou refusé (commissions de nouveau disponibles). */
+/** Solde pawaPay insuffisant pour verser un retrait d'affilié : Axso alerté (push + e-mail), une fois par retrait. */
+export async function alerterSoldeInsuffisant(retraitId: string, solde: number | null) {
+  const r = await prisma.retraitAffilie.findUniqueOrThrow({ where: { id: retraitId }, include: { user: { select: { name: true, email: true } } } });
+  const montant = `${r.montant.toLocaleString("fr-FR")} ${r.devise}`;
+  const leSolde = solde === null ? "illisible" : `${solde.toLocaleString("fr-FR")} ${r.devise}`;
+  const nom = r.user.name ?? r.user.email ?? "affilié";
+  await Promise.allSettled([
+    pousserAdmins({ titre: "Solde pawaPay insuffisant", message: `${montant} à verser à ${nom}, solde ${leSolde}`, lien: "/admin/affilies", type: "retrait_a_valider" }),
+    envoyerEmailTexte({
+      a: EMAIL_RETRAITS, repondreA: EMAIL_RETRAITS, boutique: "Axso",
+      sujet: `Solde pawaPay insuffisant pour payer un parrain : ${montant} à verser, solde ${leSolde}`,
+      texte: `Solde pawaPay insuffisant pour payer un parrain : ${montant} à verser, solde ${leSolde}.\n\nBénéficiaire : ${nom}${r.user.email ? ` (${r.user.email})` : ""}, ${r.destinataire}. Réf. AXSO-AFF-${r.id}.\n\nRien à valider : le versement repart tout seul dès que le solde suffit (vérifié à chaque passage de la tâche planifiée). Approvisionnez le portefeuille pawaPay de ce pays.\n\n${SITE_AXSO}/admin/affilies`,
+    }),
+  ]);
+}
+
+/** Clôture (versement pawaPay terminé, ou Axso en circuit manuel) : payé (affilié prévenu) ou échoué (commissions de nouveau disponibles). */
 export async function cloturerRetraitAffilie(retraitId: string, paye: boolean) {
-  const { count } = await prisma.retraitAffilie.updateMany({ where: { id: retraitId, statut: "en_attente" }, data: { statut: paye ? "complete" : "echoue" } });
+  const { count } = await prisma.retraitAffilie.updateMany({ where: { id: retraitId, statut: { in: ["en_attente", "traitement"] } }, data: { statut: paye ? "complete" : "echoue" } });
   if (!count) throw new Error("Ce retrait est déjà traité");
   const r = await prisma.retraitAffilie.findUniqueOrThrow({ where: { id: retraitId }, include: { user: { select: { name: true, email: true } } } });
   if (!paye) {
@@ -241,11 +263,12 @@ export async function cloturerRetraitAffilie(retraitId: string, paye: boolean) {
   }
   if (r.user.email) {
     const montant = `${r.montant.toLocaleString("fr-FR")} ${r.devise}`;
+    const envoye = r.payoutId ? (await import("@/lib/paiements/versements-marchands")).fraisRetrait(r.montant).envoye : r.montant;
     await envoyerEmailTexte({
       a: r.user.email, repondreA: EMAIL_RETRAITS, boutique: "Axso",
       sujet: paye ? `Vos commissions de ${montant} ont été envoyées` : `Votre retrait de ${montant} n'a pas pu être fait`,
       texte: paye
-        ? `Bonjour ${r.user.name ?? ""},\n\nAxso vous a versé ${montant} de commissions d'affiliation sur le ${r.destinataire}.\n\nMerci pour vos recommandations !`
+        ? `Bonjour ${r.user.name ?? ""},\n\nAxso vous a versé ${montant} de commissions sur le ${r.destinataire}${envoye < r.montant ? ` (${envoye.toLocaleString("fr-FR")} ${r.devise} reçus, frais de versement déduits)` : ""}.\n\nMerci pour vos recommandations !`
         : `Bonjour ${r.user.name ?? ""},\n\nLe versement de ${montant} sur le ${r.destinataire} n'a pas pu être fait. Vos commissions sont de nouveau disponibles : vérifiez votre numéro dans votre espace affilié et refaites la demande.`,
     }).catch(() => false);
   }

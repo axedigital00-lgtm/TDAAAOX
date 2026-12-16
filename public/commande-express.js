@@ -59,6 +59,9 @@
     "@keyframes axce-s{0%,70%,100%{transform:translateX(0) rotate(0)}74%,82%,90%{transform:translateX(-6px) rotate(-1.5deg)}78%,86%,94%{transform:translateX(6px) rotate(1.5deg)}}" +
     "@keyframes axce-g{0%,100%{box-shadow:0 0 0 0 " + coul + "99,0 10px 30px rgba(0,0,0,.25)}60%{box-shadow:0 0 0 14px " + coul + "00,0 10px 30px rgba(0,0,0,.25)}}" +
     ".axce-barre button,[data-axso-commande]{animation:" + anim + "}@media (prefers-reduced-motion:reduce){.axce-barre button,[data-axso-commande]{animation:none}}" +
+    // Retour immédiat à l'appui (enfoncement, propriété scale : se cumule avec la pulsation) ; envoi en cours : indicateur rotatif.
+    "@media (prefers-reduced-motion:no-preference){.axce-barre button,[data-axso-commande],.axce-envoi{transition:scale .1s}.axce-barre button:active,[data-axso-commande]:active,.axce-envoi:not(:disabled):active{scale:.97}}" +
+    "@keyframes axce-r{to{transform:rotate(360deg)}}.axce-envoi:disabled::before{content:\"\";display:inline-block;width:16px;height:16px;margin-right:8px;vertical-align:-3px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:axce-r .7s linear infinite}" +
     ".axce-boite textarea{width:100%;box-sizing:border-box;min-height:80px;border:1.5px solid #e3e3e3;border-radius:12px;padding:10px 12px;font:16px/1.4 inherit;font-family:inherit}" +
     ".axce-sous{margin:-6px 0 10px;font-size:13.5px;color:#555}.axce-cons{font-size:11.5px;color:#888;margin:8px 0 0}.axce-chk{display:flex;gap:10px;align-items:center;font-weight:500!important}.axce-chk input{width:20px!important;height:20px!important}";
   // CSS personnalisé du marchand (nettoyé à l'enregistrement), appliqué en dernier.

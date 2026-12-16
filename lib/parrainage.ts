@@ -1,9 +1,10 @@
-// Parrainage des abonnements : un marchand inscrit par un lien rapporte 20 % de chacun de ses
-// paiements d'abonnement à son parrain. Seul un paiement confirmé crée une commission.
+// Parrainage des abonnements : un marchand inscrit par un lien rapporte à son parrain 20 % de son
+// premier paiement d'abonnement, ou 5 % de chacun s'il a été parrainé par un Partenaire Axso.
+// Seul un paiement confirmé crée une commission.
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { deviseAbonnement, PALIER_PRIX } from "@/lib/abonnement-paiement";
-import { commissionAbonnement, codeValide, estAutoParrainage, etatCommissionParrainage, montantPlafonne, nomMasque, SEQUESTRE_PARRAINAGE_HEURES, TAUX_PARRAINAGE } from "@/lib/parrainage-regles";
+import { commissionAbonnement, codeValide, tauxCommission, estAutoParrainage, etatCommissionParrainage, montantPlafonne, nomMasque, SEQUESTRE_PARRAINAGE_HEURES } from "@/lib/parrainage-regles";
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const nouveauCode = () => Array.from(randomBytes(8), (o) => ALPHABET[o % ALPHABET.length]).join("");
@@ -46,14 +47,20 @@ export async function crediterParrainSurAbonnement(p: { tenantId: string; plan: 
   if (!lien) return null;
   const prix = PALIER_PRIX[p.plan];
   if (!prix) return null;
-  const base = montantPlafonne(p.montant, prix, p.jours), montant = commissionAbonnement(base);
+  // Statut du parrain lu au moment du paiement : un compte devenu Partenaire touche 5 % des paiements suivants.
+  const [parrain, dejaCommissionne] = await Promise.all([
+    prisma.codeParrain.findUnique({ where: { userId: lien.parrainUserId }, select: { partenaire: true } }),
+    prisma.commissionParrainage.count({ where: { parrainageId: lien.id, statut: { not: "annulee" } } }),
+  ]);
+  const taux = tauxCommission(!!parrain?.partenaire, dejaCommissionne > 0);
+  const base = montantPlafonne(p.montant, prix, p.jours), montant = commissionAbonnement(base, taux);
   if (!montant) return null;
   const t = await prisma.tenant.findUnique({ where: { id: p.tenantId }, select: { devise: true } });
   try {
     return await prisma.commissionParrainage.create({
       data: {
         parrainageId: lien.id, parrainUserId: lien.parrainUserId, filleulTenantId: p.tenantId, reference: p.reference.slice(0, 120),
-        montantAbonnement: base, taux: TAUX_PARRAINAGE, montant, devise: deviseAbonnement(t?.devise),
+        montantAbonnement: base, taux, montant, devise: deviseAbonnement(t?.devise),
         disponibleLe: new Date(Date.now() + SEQUESTRE_PARRAINAGE_HEURES * 3600_000),
       },
     });
@@ -88,5 +95,33 @@ export async function tableauParrain(userId: string) {
     const gains = commissions.filter((c) => c.tenantId === l.filleulTenantId && c.etat !== "annulee").reduce((s, c) => s + c.montant, 0);
     return { id: l.id, nom: nomMasque(t?.nomBoutique), depuis: l.createdAt, abonne, gains };
   });
-  return { code: code.code, clics: code.clics, filleuls, commissions };
+  return { code: code.code, clics: code.clics, partenaire: code.partenaire, filleuls, commissions };
+}
+
+// ─── Liens d'invitation Partenaire (générés par l'admin, Admin › Affiliés) ───
+// Stockés dans ReglageAdmin « liens_partenaire » : peu nombreux et écrits par l'admin seul.
+export type LienPartenaire = { code: string; libelle: string; usageUnique: boolean; revoque: boolean; creeLe: string };
+export const CLE_LIENS_PARTENAIRE = "liens_partenaire";
+
+export async function liensPartenaire(): Promise<LienPartenaire[]> {
+  const l = await prisma.reglageAdmin.findUnique({ where: { cle: CLE_LIENS_PARTENAIRE } }).catch(() => null);
+  return Array.isArray(l?.valeur) ? (l.valeur as LienPartenaire[]) : [];
+}
+
+export const nouveauCodePartenaire = nouveauCode;
+
+/** Fait d'un compte qui vient de s'inscrire un Partenaire, si son lien d'invitation est valable. Ne bloque jamais l'inscription. */
+export async function devenirPartenaire(userId: string, code: unknown) {
+  try {
+    if (!codeValide(code)) return false;
+    const lien = (await liensPartenaire()).find((l) => l.code === code);
+    if (!lien || lien.revoque) return false;
+    if (lien.usageUnique && (await prisma.codeParrain.count({ where: { lienPartenaire: code } }))) return false;
+    await codeDuCompte(userId);
+    await prisma.codeParrain.update({ where: { userId }, data: { partenaire: true, lienPartenaire: code } });
+    return true;
+  } catch (e) {
+    console.error("[parrainage] statut partenaire", (e as Error)?.message);
+    return false;
+  }
 }

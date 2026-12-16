@@ -16,7 +16,7 @@ import { IconeAvantage } from "./IconeAvantage";
 import {
   Package, AlertTriangle, Lock, RotateCcw, Check, ChevronLeft,
   Star, Minus, Plus, Truck, ZoomIn,
-  MessageCircle, ChevronRight, ShoppingBag,
+  MessageCircle, ChevronRight, ShoppingBag, Loader2,
   ChevronDown, Share2, PlayCircle, Headphones, FileText,
 } from "lucide-react";
 import { useT } from "@/components/I18nProvider";
@@ -641,9 +641,10 @@ function RichtextSection({ config, accent, radius, slug }: { config: Record<stri
   const tx = useT();
   const centre = config.alignement === "centre" ? "mx-auto" : config.alignement === "droite" ? "ml-auto" : "";
   return (
-    <div className="py-12 border-t" style={{ borderColor: `${accent}10` }}>
+    <div className={`py-12 border-t ${config.image ? "@max-[640px]:pt-0 @max-[640px]:border-t-0" : ""}`} style={{ borderColor: `${accent}10` }}>
       <div className={`max-w-3xl space-y-5 ${centre} ${classeAlignement(config.alignement)}`}>
-        {config.image && <Photo src={config.image} legende={config.titre} className="w-full h-auto" style={{ borderRadius: radius }} />}
+        {/* Mobile : l'image commence en haut du bloc (pas d'espace au-dessus) et va bord à bord (100cqw = largeur de la fiche, décalée des marges de la page et du bloc), le texte garde ses marges. */}
+        {config.image && <Photo src={config.image} legende={config.titre} className="w-full h-auto @max-[640px]:w-[100cqw] @max-[640px]:max-w-none @max-[640px]:ml-[calc(50%-50cqw)] @max-[640px]:rounded-none!" style={{ borderRadius: radius }} />}
         {config.titre && <h3 className="text-2xl font-bold">{tx(config.titre)}</h3>}
         {plein(config.texte) && <TexteRiche texte={tx(config.texte)} alignement={config.alignement} className="text-[17px] leading-relaxed opacity-80" />}
         <BoutonSection texte={config.ctaTexte} lien={config.ctaLien} slug={slug} accent={accent} />
@@ -1406,12 +1407,22 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   const qteCfg = cfgDe(qteSec);
   const peutCommander = !!qteSec;
   const barreFixe = peutCommander && qteCfg.barreFixe !== false && !tenant.expressCollant && achatDepasse;
+  // Clic sur « Commander » pris en compte tout de suite : enfoncement (APPUI) puis indicateur rotatif
+  // jusqu'à la page de commande ; second clic ignoré. Retour arrière (bfcache, historique) : bouton rendu.
+  const [enCommande, setEnCommande] = useState<"" | "site" | "whatsapp">("");
+  useEffect(() => {
+    const rendre = () => setEnCommande("");
+    window.addEventListener("pageshow", rendre);
+    window.addEventListener("popstate", rendre);
+    return () => { window.removeEventListener("pageshow", rendre); window.removeEventListener("popstate", rendre); };
+  }, []);
+  const APPUI = "motion-safe:active:scale-[0.97] motion-safe:duration-100";
   const texteCommander = enRupture ? tx("Indisponible") : (tx(qteCfg.texteBouton) || tx(produit.texteBoutonAchat) || tx((vitrineDigitale && boutonDuType(produit.type)) || (estDigital ? "Acheter maintenant" : "Commander")));
   // C2 : rappel « Commander » des sections de contenu : ramène au bloc d'achat ; si la Commande express
   // le remplace (« Quantité & achat » masquée), ouvre directement son formulaire (data-axso-commande).
   const rappelCommander = (sec: ProdSection) => CONTENU.has(sec.type) && sec.config?.boutonCommander === true && (peutCommander || tenant.commandeExpress) ? (
     <button type="button" data-axso-commande={peutCommander ? undefined : ""} onClick={peutCommander ? allerAuBlocAchat : undefined} disabled={enRupture}
-      className={`inline-flex items-center gap-2 font-bold disabled:opacity-40 ${btnHoverClass}`}
+      className={`inline-flex items-center gap-2 font-bold disabled:opacity-40 ${btnHoverClass} ${APPUI}`}
       style={{ ...btnAchatSizing, background: qteCfg.couleurBouton || accent, color: qteCfg.couleurTexteBouton || "#fff" }}>
       <ShoppingBag size={17} />{peutCommander ? texteCommander : tx("Commander")}
     </button>
@@ -1425,7 +1436,8 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
   // Pas de panier : on commande ce produit directement — formulaire de commande
   // puis WhatsApp du marchand ou paiement à la livraison (physique).
   function commander(canal?: "whatsapp") {
-    if (enRupture) return;
+    if (enRupture || enCommande) return;
+    setEnCommande(canal ?? "site");
     const q = new URLSearchParams({ produit: produit.id, quantite: String(quantite) });
     if (canal) q.set("canal", canal); // le formulaire WhatsApp s'ouvre directement
     if (selectedVariante) q.set("variante", `${selectedVariante.nom}: ${selectedVariante.valeur}`);
@@ -1595,8 +1607,8 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
               )}
               {/* Produit numérique : même bouton, le checkout le fait payer en Mobile Money (CheckoutNumerique). */}
               <div ref={achatRef} className="space-y-2.5">
-                <button data-navigue onClick={() => commander()} disabled={enRupture}
-                  className={`w-full font-bold disabled:opacity-35 flex items-center justify-center gap-3 ${btnHoverClass}`}
+                <button data-navigue onClick={() => commander()} disabled={enRupture} aria-busy={enCommande === "site"}
+                  className={`w-full font-bold disabled:opacity-35 flex items-center justify-center gap-3 ${btnHoverClass} ${APPUI} ${enCommande ? "cursor-wait" : ""}`}
                   style={{
                     ...btnAchatSizing,
                     background: enRupture ? "#E0E0E0" : (btnRempli ? btnFond : "transparent"),
@@ -1606,17 +1618,17 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
                     boxShadow: enRupture || !btnRempli ? "none" : `0 6px 24px ${btnFond}40`,
                     ["--ax-accent-glow" as any]: `${btnFond}80`,
                   }}>
-                  <ShoppingBag size={18} />
+                  {enCommande === "site" ? <Loader2 size={18} className="animate-spin" /> : <ShoppingBag size={18} />}
                   {texteCommander}
                 </button>
                 {/* Option « Commander via WhatsApp » de la section (désactivée par défaut, à activer dans le Constructeur ;
                     l'ancien réglage afficherWhatsApp est ignoré) : vraie commande si la boutique accepte la commande
                     WhatsApp (Paramètres → Moyens de paiement), sinon simple « Contacter via WhatsApp ». */}
                 {whatsappFicheActif(cfg, tenant.creeLe) && waNum && (tenant.commandeWhatsApp && produit.type === "physique" ? (
-                  <button data-navigue onClick={() => commander("whatsapp")} disabled={enRupture}
-                    className="flex items-center justify-center gap-2 w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-all hover:opacity-90 disabled:opacity-35"
+                  <button data-navigue onClick={() => commander("whatsapp")} disabled={enRupture} aria-busy={enCommande === "whatsapp"}
+                    className={`flex items-center justify-center gap-2 w-full py-3.5 rounded-2xl font-semibold text-[15px] transition-all hover:opacity-90 disabled:opacity-35 ${APPUI} ${enCommande ? "cursor-wait" : ""}`}
                     style={{ background: "#25D366", color: "#fff" }}>
-                    <MessageCircle size={16} />{" "}{tx("Commander via WhatsApp")}
+                    {enCommande === "whatsapp" ? <Loader2 size={16} className="animate-spin" /> : <MessageCircle size={16} />}{" "}{tx("Commander via WhatsApp")}
                   </button>
                 ) : (
                   <a href={`https://wa.me/${waNum}?text=${waMsg}`} target="_blank" rel="noopener noreferrer"
@@ -1995,11 +2007,11 @@ export function ProductPageClient({ produit, tenant, produitsSimilaires, sansPie
               {remise > 0 && <span className="text-[13px] line-through opacity-40 tabular-nums">{fmt(produit.prixCompareAffiche!, devise)}</span>}
             </p>
           </div>
-          <button type="button" data-navigue disabled={enRupture}
+          <button type="button" data-navigue disabled={enRupture} aria-busy={enCommande === "site"}
             onClick={() => (variantes.length > 0 && !selectedVariante ? allerAuBlocAchat() : commander())}
-            className="flex-shrink-0 inline-flex items-center gap-2 px-5 py-3 font-bold text-[15px] disabled:opacity-40"
+            className={`flex-shrink-0 inline-flex items-center gap-2 px-5 py-3 font-bold text-[15px] disabled:opacity-40 transition-transform ${APPUI} ${enCommande ? "cursor-wait" : ""}`}
             style={{ borderRadius: btnRadiusPx, background: qteCfg.couleurBouton || accent, color: qteCfg.couleurTexteBouton || "#fff" }}>
-            <ShoppingBag size={17} />{texteCommander}
+            {enCommande === "site" ? <Loader2 size={17} className="animate-spin" /> : <ShoppingBag size={17} />}{texteCommander}
           </button>
         </div>,
         document.body,

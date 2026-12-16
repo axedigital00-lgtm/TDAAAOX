@@ -68,7 +68,7 @@ export async function envoyerCodeVerification(email: string, code: string, nom?:
 }
 
 // Code de connexion à l'espace client d'une boutique (acheteur, sans mot de passe).
-export async function envoyerCodeAcheteur(email: string, code: string, boutique: string) {
+export async function envoyerCodeAcheteur(email: string, code: string, boutique: string, newsletter = false) {
   const resend = getResendClient();
   if (!resend) {
     console.warn("Resend non configuré — code acheteur non envoyé");
@@ -78,11 +78,11 @@ export async function envoyerCodeAcheteur(email: string, code: string, boutique:
   const ok = await envoyer(resend, {
     from: "Axso <noreply@axsoafrica.com>",
     to: email,
-    subject: `${code} — Votre code d'accès ${nom}`,
+    subject: newsletter ? `${code} — Confirmez votre inscription à ${nom}` : `${code} — Votre code d'accès ${nom}`,
     html: `
       <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto;">
-        <h2>Accédez à vos achats</h2>
-        <p>Voici votre code pour ouvrir votre espace client sur ${nom} :</p>
+        <h2>${newsletter ? "Confirmez votre inscription" : "Accédez à vos achats"}</h2>
+        <p>${newsletter ? `Voici votre code pour confirmer votre adresse et recevoir les nouveautés de ${nom} :` : `Voici votre code pour ouvrir votre espace client sur ${nom} :`}</p>
         <p style="font-size: 32px; font-weight: bold; letter-spacing: 8px; text-align: center; padding: 16px; background: #f5f5f5; border-radius: 12px;">${code}</p>
         <p style="color: #666; font-size: 13px;">Ce code expire dans 10 minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p>
       </div>

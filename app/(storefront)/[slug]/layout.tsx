@@ -9,7 +9,9 @@ import { FiltresCatalogue } from "@/components/storefront/FiltresCatalogue";
 import { RechercheDesign } from "@/components/storefront/RechercheDesign";
 import { MenuRailsDesign } from "@/components/storefront/MenuRailsDesign";
 import { WidgetsDesign } from "@/components/storefront/WidgetsDesign";
+import { DiaporamaDesign } from "@/components/storefront/DiaporamaDesign";
 import { NavigationDesign } from "@/components/storefront/NavigationDesign";
+import { NewsletterDesign } from "@/components/storefront/NewsletterDesign";
 import { MenuVitrineProvider, PiedMenuVitrine } from "@/components/storefront/StorefrontNavbar";
 import { zoneDe } from "@/lib/block-tree";
 import { AnimationsDesign } from "@/components/storefront/AnimationsDesign";
@@ -119,11 +121,13 @@ async function ContenuVitrine({ children, params }: Props) {
       )}
       {/* Après NavigationDesign : son menu « Minimal » a la priorité sur le menu mobile. */}
       {cfg.builderCss && <MenuRailsDesign />}
+      {cfg.builderCss && <DiaporamaDesign />}
       {animDesign && <AnimationsDesign animations={animDesign} />}
       {tenant.statut === "active" && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(donneesBoutique(tenant)) }} />}
       {!apercu && (
         <>
           <StorefrontPageView slug={slug} />
+          {cfg.builderCss && <NewsletterDesign slug={slug} />}
           <StorefrontPopups slug={slug} accentColor={accent} />
           {tenant.metaPixelId && <MetaPixel pixelIds={listePixels(tenant.metaPixelId)} />}
           {tenant.tiktokPixelId && <TikTokPixel pixelIds={listePixels(tenant.tiktokPixelId)} />}

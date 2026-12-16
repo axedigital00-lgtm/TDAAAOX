@@ -79,6 +79,12 @@ export function AxiaBulle() {
   const [muet, setMuet] = useState(false);
   const [enCours, setEnCours] = useState<string | null>(null);
   const [retour, setRetour] = useState<{ succes: boolean; texte: string } | null>(null);
+  // « C'est fait » s'efface seul (4 s) ; un échec reste 10 s pour avoir le temps de le lire.
+  useEffect(() => {
+    if (!retour) return;
+    const id = setTimeout(() => setRetour(null), retour.succes ? 4000 : 10000);
+    return () => clearTimeout(id);
+  }, [retour]);
   const annonces = useRef(new Set<string>());
   // images : photos jointes par le marchand ; actions : résultats d'outils (mini-formulaire de Stella).
   const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string; images?: string[]; actions?: string[] }[]>([]);

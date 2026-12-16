@@ -1819,7 +1819,8 @@ model RetraitAffilie {
   devise       String
   destinataire String
   operateur    String?
-  statut       String   @default("en_attente") // en_attente | complete | echoue
+  statut       String   @default("en_attente") // en_attente (circuit manuel) | attente_solde (solde pawaPay insuffisant, retenté) | traitement (versement pawaPay parti) | complete | echoue
+  payoutId     String?  @unique // versement pawaPay (lib/paiements/versements-marchands.ts lancerVersementAffilie)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -4394,6 +4395,9 @@ model CodeParrain {
   userId    String   @id
   code      String   @unique
   clics     Int      @default(0)
+  // Partenaire Axso : 5 % de chaque abonnement de ses filleuls (au lieu de 20 % du premier seulement).
+  partenaire     Boolean  @default(false)
+  lienPartenaire String? // code du lien d'invitation Partenaire (ReglageAdmin « liens_partenaire ») utilisé à l'inscription
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -4411,7 +4415,7 @@ model Parrainage {
   @@index([parrainUserId, createdAt])
 }
 
-// 20 % d'un paiement d'abonnement confirmé. `reference` unique : un paiement ne compte qu'une fois.
+// Commission sur un paiement d'abonnement confirmé (20 % du premier, ou 5 % de chacun pour un Partenaire). `reference` unique : un paiement ne compte qu'une fois.
 model CommissionParrainage {
   id                String    @id @default(cuid())
   parrainageId      String

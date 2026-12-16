@@ -1,4 +1,4 @@
-// Gains et retraits : soldes par devise, retrait Mobile Money (validé par Axso), détail des commissions.
+// Gains et retraits : soldes par devise, retrait Mobile Money (versé automatiquement par pawaPay), détail des commissions.
 import { compteAffilie } from "@/app/affilie/session";
 import { prisma } from "@/lib/prisma";
 import { commissionsDuCompte, soldesParDevise } from "@/lib/affiliation";
@@ -20,7 +20,9 @@ const ETAT: Record<string, { label: string; cls: string }> = {
   annulee: { label: "Annulée", cls: "bg-red-50 text-red-600" },
 };
 const RETRAIT: Record<string, { label: string; cls: string }> = {
-  en_attente: { label: "En cours d'envoi", cls: "bg-amber-50 text-amber-700" },
+  en_attente: { label: "Paiement en cours", cls: "bg-amber-50 text-amber-700" },
+  traitement: { label: "Paiement en cours", cls: "bg-amber-50 text-amber-700" },
+  attente_solde: { label: "Paiement en cours", cls: "bg-amber-50 text-amber-700" },
   complete: { label: "Envoyé", cls: "bg-emerald-50 text-emerald-700" },
   echoue: { label: "Non abouti · remis en disponible", cls: "bg-red-50 text-red-600" },
 };

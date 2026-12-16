@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
-import { rattacherFilleul } from "@/lib/parrainage";
-import { COOKIE_PARRAIN } from "@/lib/parrainage-regles";
+import { devenirPartenaire, rattacherFilleul } from "@/lib/parrainage";
+import { COOKIE_PARRAIN, COOKIE_PARTENAIRE } from "@/lib/parrainage-regles";
 import { aiLimiter, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { annoncerInscription } from "@/lib/push";
 import { NextResponse, after } from "next/server";
@@ -178,8 +178,9 @@ export async function POST(request: Request) {
       const motDePasseChiffre = compte.password ? await hash(compte.password, 10) : null;
 
       // Transaction : créer tenant + user + produits
-      const codeParrain = (await cookies()).get(COOKIE_PARRAIN)?.value;
-      const { tenant, produitsCreees } = await prisma.$transaction(async (tx) => {
+      const jar = await cookies();
+      const codeParrain = jar.get(COOKIE_PARRAIN)?.value, codePartenaire = jar.get(COOKIE_PARTENAIRE)?.value;
+      const { tenant, produitsCreees, userId } = await prisma.$transaction(async (tx) => {
         const tenant = await tx.tenant.create({
           data: {
             slug,
@@ -201,11 +202,12 @@ export async function POST(request: Request) {
           },
         });
 
+        let userId = userGoogle;
         if (userGoogle) await tx.user.update({
           where: { id: userGoogle },
           data: { name: compte.name, tenantId: tenant.id, boutiques: { create: { tenantId: tenant.id, role: "owner" } } },
         });
-        else await tx.user.create({
+        else userId = (await tx.user.create({
           data: {
             name: compte.name,
             email: email,
@@ -215,7 +217,8 @@ export async function POST(request: Request) {
             // Lien propriétaire ↔ boutique : sans lui, le multi-boutique ne voit pas cette boutique.
             boutiques: { create: { tenantId: tenant.id, role: "owner" } },
           },
-        });
+          select: { id: true },
+        })).id;
 
         // Slugs uniques avant la boucle : une erreur dans la transaction l'annulerait en entier (Postgres).
         const slugsPris = new Set<string>();
@@ -249,7 +252,7 @@ export async function POST(request: Request) {
           produitsCreees.push({ id: cree.id, nom: p.nom, categorie: p.categorie });
         }
 
-        return { tenant, produitsCreees };
+        return { tenant, produitsCreees, userId };
       }, { maxWait: 10_000, timeout: 20_000 });
       // Tout le reste se fait APRÈS la réponse : le marchand n'attend plus, et un échec
       // (calcul trop long sur le Worker, quota d'images, notification) ne peut plus faire
@@ -265,6 +268,7 @@ export async function POST(request: Request) {
           if (url.startsWith("http") || url.startsWith("/")) await prisma.produit.update({ where: { id: produitsCreees[0].id }, data: { images: [url] } });
         });
         await etape("parrainage", () => rattacherFilleul(tenant.id, { email: email, telephone: compte.whatsapp }, codeParrain));
+        if (codePartenaire && userId) await etape("partenaire", () => devenirPartenaire(userId, codePartenaire));
         // Avant le thème : ses emplacements d'images et ses rayons en dépendent.
         await etape("contexte", () => enregistrerFiche(tenant.id, plan.contexte));
         // Design de la bibliothèque AXSO Design choisi par plan.themeId, avec les vrais produits.

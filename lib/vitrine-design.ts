@@ -14,12 +14,13 @@ import { ordonnerParZone, zoneDe, type Zone } from "./block-tree";
 import { resolveThemeConfigAsync } from "./theme-config-server";
 import { prisma } from "./prisma";
 import { prixClient } from "./pricing";
-import { formatMontant, slugify, echapperHtml as esc } from "./utils";
+import { formatMontant, slugify, echapperHtml as esc, hrefBoutique } from "./utils";
 import { MANIFESTE_LIBRAIRIE } from "./axso-design-manifest";
 import { fichierDepuisSlugTheme } from "./axso-design-library";
 import { LIBELLE_TYPE } from "./types-numeriques";
 import { remplacerTokensCarte } from "./theme-import-clone";
 import { corrigerLiensDesign } from "./liens-design";
+import { aDiaporama, diaposParDefaut, resoudreDiaporama } from "./diaporama";
 import { ratioConversion } from "./devise-convert";
 import { affichageVisiteur, arrondir, lireMarches } from "./commerce/marches";
 import { deviseVisiteur, paysVisiteur } from "./devise-visiteur";
@@ -186,6 +187,26 @@ async function rafraichirGrillesProduits(cfg: ThemeConfig, themeId: string, tena
   };
 }
 
+// Bannière à points de diapositive (lib/diaporama.ts) : réglages résolus posés sur la
+// section (config.diaporamaVitrine, jamais enregistré) ; diapositives par défaut tirées
+// des produits de la boutique, lus seulement si une telle section n'a pas les siennes.
+async function poserDiaporamas(cfg: ThemeConfig, tenantId: string, slug: string | undefined, collections: { slug: string; nom: string; imageUrl: string | null }[]): Promise<ThemeConfig> {
+  const tree = cfg.builderTree ?? [];
+  const sections = tree.filter((n) => n.type === "section" && n.actif !== false && aDiaporama(n));
+  // Constructeur jamais ouvert : accueil rendu d'un bloc (builderHtml), réglages par défaut.
+  const accueil = !tree.length && !!cfg.builderHtml && aDiaporama({ id: "accueil", type: "embed-html", config: { html: cfg.builderHtml } });
+  if ((!sections.length && !accueil) || !slug) return cfg;
+  const defaut = accueil || sections.some((n) => !n.config?.diaporama?.diapos?.length)
+    ? diaposParDefaut(await prisma.produit.findMany({ where: { tenantId, actif: true }, orderBy: [{ featured: "desc" }, { createdAt: "desc" }], take: 12, select: { id: true, nom: true, images: true, categorie: true, description: true, featured: true } }), collections)
+    : [];
+  const resoudre = (d?: Record<string, any>) => resoudreDiaporama(d, defaut, (l) => hrefBoutique(slug, l));
+  if (accueil) return { ...cfg, diaporamaAccueil: resoudre() } as ThemeConfig;
+  return {
+    ...cfg,
+    builderTree: tree.map((n) => (sections.includes(n) ? { ...n, config: { ...n.config, diaporamaVitrine: resoudre(n.config?.diaporama) } } : n)),
+  };
+}
+
 /** À utiliser par toutes les pages de la vitrine à la place de resolveThemeConfigAsync. */
 /** Brouillon du Builder IA si ce navigateur a ouvert un lien d'aperçu valide pour CETTE boutique (lib/builder/apercu.ts). */
 export async function brouillonEnApercu(tenantId: string): Promise<Record<string, any> | null> {
@@ -210,9 +231,9 @@ export async function resolveConfigVitrine(themeId: string, tenantId: string, sa
   const [cfg, collections, tenant] = await Promise.all([
     resolveThemeConfigAsync(themeId, tenantId, apercu ?? (variante ? { ...savedConfig, ...variante } : savedConfig)),
     // Liens du pied de page vers chaque collection (voir lib/liens-design.ts).
-    prisma.collection.findMany({ where: { tenantId, actif: true }, orderBy: { createdAt: "desc" }, select: { slug: true, nom: true } }),
+    prisma.collection.findMany({ where: { tenantId, actif: true }, orderBy: { createdAt: "desc" }, select: { slug: true, nom: true, imageUrl: true } }),
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { slug: true, nomBoutique: true, logoUrl: true } }),
   ]);
-  const design = await appliquerVisuels(await rafraichirGrillesProduits(cfg, themeId, tenantId), tenantId);
+  const design = await poserDiaporamas(await appliquerVisuels(await rafraichirGrillesProduits(cfg, themeId, tenantId), tenantId), tenantId, tenant?.slug, collections);
   return appliquerConstructeur(corrigerLiensDesign(design, { slug: tenant?.slug, collections, digital: cfg.modeBoutique === "digital", nom: tenant?.nomBoutique, logoUrl: tenant?.logoUrl }));
 }

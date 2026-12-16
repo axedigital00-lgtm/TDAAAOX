@@ -1,7 +1,7 @@
 // Parrainage des abonnements : commission, séquestre, anti-fraude et confidentialité.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { codeValide, commissionAbonnement, estAutoParrainage, etatCommissionParrainage, montantPlafonne, nomMasque } from "@/lib/parrainage-regles";
+import { codeValide, commissionAbonnement, tauxCommission, estAutoParrainage, etatCommissionParrainage, montantPlafonne, nomMasque } from "@/lib/parrainage-regles";
 
 test("commission : 20 % du paiement, sans centimes", () => {
   assert.equal(commissionAbonnement(6000), 1200);
@@ -9,6 +9,12 @@ test("commission : 20 % du paiement, sans centimes", () => {
   assert.equal(commissionAbonnement(6001), 1200);
   assert.equal(commissionAbonnement(0), 0);
   assert.equal(commissionAbonnement(-500), 0);
+  assert.equal(commissionAbonnement(6000, 0.05), 300);
+  // Compte ordinaire : 20 % au premier paiement du filleul, puis plus rien. Partenaire : 5 % à chaque paiement.
+  assert.equal(tauxCommission(false, false), 0.2);
+  assert.equal(tauxCommission(false, true), 0);
+  assert.equal(tauxCommission(true, false), 0.05);
+  assert.equal(tauxCommission(true, true), 0.05);
 });
 
 test("montant : plafonné au prix du forfait sur la durée", () => {

@@ -57,7 +57,7 @@ export function AdminRetraitsManuels({ peutTraiter, commissions = false, livreur
       </h2>
       <p className="text-xs mb-4" style={{ color: "#AAAAAA" }}>
         {commissions
-          ? t("Les commissions sont déjà retenues sur la part des marchands. Faites le transfert à la main (détails dans l'e-mail reçu), puis marquez-le payé — ou refusez-le : les commissions redeviennent disponibles pour l'affilié.")
+          ? t("Retraits que pawaPay ne peut pas verser (pays ou opérateur non couvert) : les autres partent automatiquement. Faites le transfert à la main (détails dans l'e-mail reçu), puis marquez-le payé — ou refusez-le : les commissions redeviennent disponibles pour l'affilié.")
           : livreurs
           ? t("Le solde du livreur est déjà débité. Faites le transfert à la main (détails dans l'e-mail reçu), puis marquez-le payé — ou refusez-le pour recréditer le livreur.")
           : t("Le solde du marchand est déjà débité. Faites le transfert à la main (détails dans l'e-mail reçu), puis marquez-le payé — ou refusez-le pour recréditer le marchand.")}

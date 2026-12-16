@@ -16,7 +16,7 @@ export function ImportedLiteralHomePage({ cfg }: Props) {
     <div style={{ containerType: "inline-size" }}>
       {/* CSS du design avec les couleurs/polices choisies dans le Constructeur. */}
       {cfg.builderCss && <style dangerouslySetInnerHTML={{ __html: cssSectionsDesign(cfg as any) }} />}
-      {cfg.builderHtml && <div data-axs-embed-html="1" dangerouslySetInnerHTML={{ __html: cfg.builderHtml }} />}
+      {cfg.builderHtml && <div data-axs-embed-html="1" data-axs-diaporama={(cfg as any).diaporamaAccueil ? JSON.stringify((cfg as any).diaporamaAccueil) : undefined} dangerouslySetInnerHTML={{ __html: cfg.builderHtml }} />}
       {/* CSS libre du marchand (panneau "Avancé" du builder) */}
       {cfg.customCss && <style dangerouslySetInnerHTML={{ __html: cfg.customCss }} />}
     </div>

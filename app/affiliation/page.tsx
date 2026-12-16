@@ -28,12 +28,13 @@ const FAQ = [
   { q: "Combien de temps mon lien est valable ?", r: "30 jours après le clic. Si l'acheteur clique ensuite sur le lien d'un autre affilié, c'est le dernier clic qui compte." },
   { q: "Je suis déjà marchand ?", r: "Connectez-vous avec votre compte habituel : votre espace affilié est inclus, inutile de créer un second compte." },
   { q: "Puis-je acheter avec mon propre lien ?", r: "Oui, mais ces achats ne donnent pas de commission." },
+  { q: "Combien me rapporte un commerçant parrainé ?", r: "20 % de son premier abonnement payé, une seule fois par filleul. Les paiements suivants ne donnent plus de commission." },
 ];
 
 const PARRAINAGE = [
   ["Partage ton lien", "Envoie-le à un commerçant sur WhatsApp ou tes réseaux."],
   ["Il crée sa boutique", "Il devient ton filleul dès son inscription avec ton lien."],
-  ["Tu gagnes à chaque paiement", "20 % de chaque abonnement payé, tant qu'il reste abonné."],
+  ["Tu gagnes sur son premier abonnement", "20 % de son premier abonnement payé."],
 ];
 
 export default async function AffiliationPage() {
@@ -111,12 +112,12 @@ export default async function AffiliationPage() {
         </Section>
       )}
 
-      <Section titre={<>{t("Ton lien te rapporte dès qu’un filleul s’abonne.")}</>} lead={t("Recommande AXSO à d'autres commerçants et touche une commission sur leurs abonnements, à vie.")}>
+      <Section titre={<>{t("Ton lien te rapporte dès qu’un filleul s’abonne.")}</>} lead={t("Recommande AXSO à d'autres commerçants et touche 20 % de leur premier abonnement.")}>
         <div className="axx-duo">
-          <div><p className="axm-stat" style={{ fontSize: "clamp(72px, 12vw, 150px)", color: "#EBA900", margin: 0 }}>20 %</p><p className="axm-lead" style={{ marginTop: 10 }}>{t("de commission sur les abonnements de tes filleuls, à vie.")}</p><p style={{ marginTop: 24 }}><Link href="/affilie/parrainage" className="axm-btn axm-btn--primary">{t("Obtenir mon lien")}</Link></p></div>
+          <div><p className="axm-stat" style={{ fontSize: "clamp(72px, 12vw, 150px)", color: "#EBA900", margin: 0 }}>20 %</p><p className="axm-lead" style={{ marginTop: 10 }}>{t("du premier abonnement payé par chacun de tes filleuls.")}</p><p style={{ marginTop: 24 }}><Link href="/affilie/parrainage" className="axm-btn axm-btn--primary">{t("Obtenir mon lien")}</Link></p></div>
           <ol className="axx-etapes" style={{ gridTemplateColumns: "1fr" }}>{PARRAINAGE.map(([a, b]) => <li key={a}><h3>{t(a)}</h3><p>{t(b)}</p></li>)}</ol>
         </div>
-        <p className="axm-muted" style={{ fontSize: 13, marginTop: 24 }}>{t("Commission versée sur les paiements confirmés, tant que le filleul reste abonné. Abonnements offerts ou remboursés et auto-parrainage exclus.")}</p>
+        <p className="axm-muted" style={{ fontSize: 13, marginTop: 24 }}>{t("Commission versée une seule fois par filleul, sur son premier paiement d'abonnement confirmé. Abonnements offerts ou remboursés et auto-parrainage exclus.")}</p>
       </Section>
 
       <Section clair>

@@ -1,5 +1,9 @@
 // Parrainage des abonnements AXSO : règles pures.
+// Compte ordinaire : 20 % du PREMIER abonnement payé par chaque filleul, rien ensuite.
+// Partenaire Axso (invité par un lien de l'admin) : 5 % de CHAQUE abonnement payé par ses filleuls.
 export const TAUX_PARRAINAGE = 0.2;
+export const TAUX_PARTENAIRE = 0.05;
+export const COOKIE_PARTENAIRE = "axso_partenaire";
 export const SEQUESTRE_PARRAINAGE_HEURES = 48;
 export const COOKIE_PARRAIN = "axso_parrain";
 export const DUREE_COOKIE_JOURS = 60;
@@ -7,7 +11,11 @@ export const DUREE_COOKIE_JOURS = 60;
 export const codeValide = (c: unknown): c is string => typeof c === "string" && /^[A-Z0-9]{6,16}$/.test(c);
 
 /** Commission sur un paiement d'abonnement, à l'unité : les XAF et XOF n'ont pas de centimes. */
-export const commissionAbonnement = (montant: number) => (montant > 0 ? Math.floor(montant * TAUX_PARRAINAGE) : 0);
+export const commissionAbonnement = (montant: number, taux = TAUX_PARRAINAGE) => (montant > 0 ? Math.floor(montant * taux) : 0);
+
+/** Taux dû sur un paiement de filleul, selon le statut ACTUEL du parrain et les commissions déjà acquises sur ce filleul. */
+export const tauxCommission = (partenaire: boolean, filleulDejaCommissionne: boolean) =>
+  partenaire ? TAUX_PARTENAIRE : filleulDejaCommissionne ? 0 : TAUX_PARRAINAGE;
 
 export type EtatParrainage = "en_attente" | "disponible" | "versee" | "annulee";
 export function etatCommissionParrainage(c: { statut: string; disponibleLe: Date }, maintenant: Date): EtatParrainage {

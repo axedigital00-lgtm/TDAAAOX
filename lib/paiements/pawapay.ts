@@ -176,6 +176,18 @@ export function clientPawapay(env: Record<string, string | undefined> = process.
       const r = await f(`${base}/v2/payouts/${id}`, { headers: entetes, signal: AbortSignal.timeout(10_000) });
       return r.ok ? lireVersement(await r.json().catch(() => null)) : { etat: "inconnu" };
     },
+    /**
+     * Solde du portefeuille pawaPay qui paiera un versement (GET /v2/wallet-balances) : celui réservé à
+     * l'opérateur s'il existe, sinon celui du pays dans cette devise. null : solde illisible.
+     */
+    async solde(pays: string, devise: string, operateur: string): Promise<number | null> {
+      const r = await f(`${base}/v2/wallet-balances?country=${encodeURIComponent(pays)}`, { headers: entetes, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+      const d = r?.ok ? await r.json().catch(() => null) : null;
+      const l = (Array.isArray(d?.balances) ? d.balances : []).filter((b: any) => b?.country === pays && b?.currency === devise);
+      const w = l.find((b: any) => b.provider === operateur) ?? l.find((b: any) => !b.provider);
+      const v = Number(w?.balance);
+      return w && Number.isFinite(v) ? v : null;
+    },
     /** Configuration active du compte, gardée 10 minutes. */
     async configuration(sens: "DEPOSIT" | "PAYOUT"): Promise<PaysActif[]> {
       if (!conf || Date.now() - conf.le > 600_000) {
